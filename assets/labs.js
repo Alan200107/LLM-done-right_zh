@@ -84,6 +84,6 @@ function labTwo(){
   bars(3,['词元等权','篇内先平均'],freq,'两行显示各自学到的最优概率。长度为 1 时二者相同。');
   bars(4,['精确 KL','概率坐标近似','对数优势近似'],kl,'单位为 nat。试试把两个概率拉远，观察两种局部近似各自的误差。',8);
  }
- $$('#reader .widget input').forEach(el=>el.oninput=draw);
+ $$('#reader div.widget input').forEach(el=>el.oninput=draw);
  draw();
 }

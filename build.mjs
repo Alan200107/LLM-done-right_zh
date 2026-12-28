@@ -57,16 +57,25 @@ const catalog=chapters.map(c=>{
   const {n,name,need,question,starts,labs,q,paper,topic,bridge,focus,story}=c;
   const pages=c.ps.map(p=>p[0]),ids=new Set(baseIds);
   const page=p=>assert(valid(n,p),'第 '+n+' 章页码越界 '+p);
+  // The fourth field marks pages added during expansion. xref maps original page numbers.
+  assert(c.ps.every(p=>typeof p[3]==='boolean'),'扩写页标记 '+n);
+  assert.deepEqual(c.xref,[0,...c.ps.flatMap((p,i)=>p[3]?[]:[i+1])],'旧版页码映射 '+n);
   assert.equal(starts.length,6);assert.equal(labs.length,starts.length);
   assert(starts.every((p,i)=>!i||p>starts[i-1]));
   assert(new Set(story).size===story.length,'story '+n);
   [...starts,...story,q,q+8,paper,topic[0],...(bridge?[bridge[0]]:[])].forEach(page);
   for(let j=1;j<=pages.length;j++)unique(ids,'p'+j,n);
-  const index={body:[],cards:{}};
+  const index={body:[],cards:{}},widgets=n<3?[]:undefined;
   shards[groups.findIndex(([a,b])=>a<=n&&n<=b)][n]=index;
   for(const [i,[t,m,k,_,b]] of c.ps.entries()){
     const where=n+'/'+(i+1);
     assert(t&&m&&b,where);
+    for(const tag of b.matchAll(/<([\w:-]+)\b[^>]*?\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)){
+      if(!(tag[2]??tag[3]??tag[4]).split(/\s+/).includes('widget'))continue;
+      assert.equal(tag[1].toLowerCase(),'div',where+' 验算容器必须使用 div.widget');
+      assert(widgets&&widgets.at(-1)?.[0]!==i+1,where+' 验算入口重复或与动态实验冲突');
+      widgets.push([i+1,t]);
+    }
     const pids=new Set();
     for(const attr of b.matchAll(/\sdata-pid\b(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/gi)){
       const pid=attr[1]??attr[2]??attr[3]??'';
@@ -114,6 +123,7 @@ const catalog=chapters.map(c=>{
     unique(all,p.id,n);
     assert.equal(p.n,n);
     page(p.page);p.cite.forEach(page);
+    assert.equal(new Set(p.cite).size,p.cite.length,p.id+' 引用页码重复');
     for(const key of ['label','otherLabel'])if(key in p)assert(typeof p[key]==='string'&&p[key].trim(),p.id+' '+key);
     assert(['partial','full'].includes(p.status)&&p.loc&&p.answer&&p.scope,p.id);
     for(const href of [p.url,...(p.other?[p.other]:[]),...(p.support?[p.support[1]]:[])])external(href,p.id);
@@ -123,7 +133,6 @@ const catalog=chapters.map(c=>{
   });
   stats.pages+=pages.length;stats.sections+=labs.length;stats.cases+=eg.length;
   stats.tests+=tests.length;stats.references+=ref.length;
-  const widgets=n<3?c.ps.flatMap(([t,,,,b],i)=>b.includes('<div class="widget"')?[[i+1,t]]:[]):undefined;
   const widget=widgets?.[0]?.[0];
   if(n<3)page(widget);
   let practice;

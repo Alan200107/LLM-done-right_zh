@@ -14,7 +14,7 @@ function context(){
   });
   const run=s=>runInContext(s,ctx);
   for(const file of ['catalog','common','labs','plots'])run(read('assets/'+file+'.js'));
-  return {run,calls,log,study:run('Study')};
+  return {ctx,run,calls,log,study:run('Study')};
 }
 test('28 chapters, no eager scripts, valid no-script entry and paper links',()=>{
   const html=read('read.html');
@@ -200,4 +200,147 @@ test('moving the chapter 14 slider preserves all 998 background samples and uses
   assert.equal(run('dots[0].cx'),'322');
   assert.match(run('svg["aria-label"]'),/500/);
   assert.match(run('labels[1].textContent'),/0.002/);
+});
+
+test('all 32 labs have unambiguous links and stale jump indices cannot override a page',()=>{
+  const {run,study}=context(),destinations=[];
+  for(const c of run('catalog')){
+    const pages=c.widgets?.map(w=>w[0])||[c.practice[1]];
+    for(const p of pages){
+      const position={n:c.n,p,slug:'lab'};
+      const {dest}=study.spot(c,position);
+      destinations.push(dest);
+      assert.equal(dest,'lab'+c.n+(pages.length>1?'p'+p:''));
+      assert(study.matchesSpot(c,position,dest));
+      assert(study.matchesSpot(c,position,'c'+c.n+'p'+p));
+      assert(study.matchesSpot(c,position,'lab'+c.n)); // pre-upgrade link
+      for(const other of pages.filter(x=>x!==p)){
+        assert(!study.matchesSpot(c,{...position,p:other},dest));
+      }
+      assert(!study.matchesSpot(c,{...position,slug:''},dest));
+    }
+  }
+  assert.equal(new Set(destinations).size,32);
+  const pos={n:1,p:22,slug:'lab',pid:'b7pq02',j:0};
+  const node={dataset:{pid:'stopping-widget'},matches:s=>s==='div.widget'};
+  assert.equal(study.locate([node],pos),node);
+  assert.equal(study.locate([node],{...pos,slug:''}),undefined);
+});
+
+test('chapter 1 curve is not a widget and keeps the three probability markers',()=>{
+  const c=JSON.parse(read('chapters/01.js').trim().slice(10,-2));
+  const page=c.ps[21][4],marker=page.match(/<g id="moving"[^>]*>.*?<\/g>/s)[0];
+  assert.doesNotMatch(marker,/widget|<p\b/);
+  assert.equal(marker.match(/<circle\b/g).length,3);
+  assert.equal(page.match(/class="widget"/g).length,1);
+  assert.match(page,/<div class="widget" id="stopping-widget">/);
+});
+
+test('an already read exercise needs a fresh answer when due, without changing other cards',()=>{
+  const {study}=context(),v={id:'q1-0',type:'q'};
+  const r={seen:[],plans:{},show:false};
+  assert(study.needsAnswer(v,r));
+  r.seen.push(v.id);
+  assert(!study.needsAnswer(v,r));
+  study.plan(r,v.id,3);
+  assert(!study.needsAnswer(v,r));
+  r.plans[v.id].at=1;
+  assert(study.needsAnswer(v,r));
+  assert(!study.needsAnswer({type:'e',id:'e1-1'},r));
+  r.show=true;
+  assert(!study.needsAnswer(v,r));
+  study.complete(r,v.id);
+  assert.equal(r.plans[v.id].at,0);
+  assert.deepEqual(r.seen,[v.id]);
+});
+
+test('theme controls still work without matchMedia or persistent storage',()=>{
+  const {run}=context();
+  run("const addEventListener=()=>{},events={};document.documentElement={dataset:{}};document.querySelector=()=>null;document.querySelectorAll=()=>[];document.addEventListener=(k,fn)=>events[k]=fn");
+  run(read('assets/theme.js'));
+  assert.equal(run('document.documentElement.dataset.theme'),'light');
+  run('events.click({target:{closest:()=>true}})');
+  assert.equal(run('document.documentElement.dataset.theme'),'dark');
+});
+
+// Exercise the reader's actual push/replace/pop handlers. These tests only need
+// the menu and review shell, so no layout engine or real browsing data is used.
+function reviewShell(hash){
+  const {ctx,run}=context(),events={},nodes=new Map(),noop=()=>{};
+  function node(id){
+    if(!nodes.has(id))nodes.set(id,{
+      hidden:true,isConnected:true,style:{setProperty:noop},classList:{toggle:noop,add:noop,remove:noop},
+      focus:noop,replaceChildren:noop,addEventListener:noop,querySelectorAll:()=>[]
+    });
+    return nodes.get(id);
+  }
+  Object.assign(ctx.document,{body:node('body'),documentElement:node('html'),getElementById:node,
+    querySelector:node,querySelectorAll:()=>[],addEventListener:noop});
+  const location={hash,search:''},entries=[{hash:'#outside',state:null},{hash,state:null}];
+  let pos=1;
+  function move(step){
+    pos+=step;
+    location.hash=entries[pos].hash;
+    events.popstate({state:entries[pos].state});
+  }
+  const history={
+    get state(){return entries[pos].state},
+    pushState(state,_,hash){entries.splice(++pos,Infinity,{state,hash});location.hash=hash},
+    replaceState(state,_,hash){entries[pos]={state,hash};location.hash=hash},
+    back:()=>move(-1),forward:()=>move(1)
+  };
+  Object.assign(ctx,{URLSearchParams,clearTimeout,innerWidth:1024,scrollY:0,scrollTo:noop,location,history,
+    window:{addEventListener:(k,f)=>events[k]=f},localStorage:{getItem:()=>null,setItem:noop}});
+  run(read('assets/reader.js'));
+  return {run,location,history,entries};
+}
+test('closing an in-book review consumes just its entry, including after Forward',()=>{
+  const {run,location,history,entries}=reviewShell('#recent');
+  run("rvOpen('examples');rvOpen('exercises')");
+  assert.equal(location.hash,'#review-exercises');
+  run("rvMove('book')");
+  assert.equal(location.hash,'#recent');
+  assert.equal(run('reviews.hidden'),true);
+  assert.deepEqual(entries.map(x=>x.hash),['#outside','#recent','#review-exercises']);
+  history.forward();
+  assert.equal(location.hash,'#review-exercises');
+  assert.equal(run('reviews.hidden'),false);
+  run('rvHide()');
+  assert.equal(location.hash,'#recent');
+});
+test('closing a direct review link stays on site and cannot go back to an external entry',()=>{
+  const {run,location,entries}=reviewShell('#review-exercises');
+  run("rvMove('book')");
+  assert.equal(location.hash,'#contents');
+  assert.deepEqual(entries.map(x=>x.hash),['#outside','#contents']);
+});
+test('reader distinguishes shared, stale, matching and refreshed experiment links',()=>{
+  const {run,location,history}=reviewShell('#contents');
+  run("let target; navigate=t=>{target=t}; store.fav=[{n:1,p:8,slug:'lab'},{n:1,p:22,slug:'lab',pid:'stopping-widget',w:390}]");
+  location.hash='#lab1p22';
+  for(const search of ['','?jump=fav0','?jump=fav9']){
+    location.search=search;
+    run('startFromHash()');
+    assert.equal(run('target.p'),22);
+    assert.equal(run('target.focus'),'lab');
+  }
+  location.search='?jump=fav1';
+  run('startFromHash()');
+  assert.equal(run('target.pid'),'stopping-widget');
+  history.replaceState({x:{n:1,p:22,w:390,slug:'lab',pid:'stopping-widget',r:0.4}},'',location.hash);
+  run('startFromHash()');
+  assert.equal(run('target.r'),0.4);
+  location.hash='#lab1p8';
+  run('startFromHash()');
+  assert.equal(run('target.p'),8);
+});
+test('reopening the same overdue exercise clears the answer saved in an earlier visit',()=>{
+  const {run}=reviewShell('#contents');
+  run(read('chapters/01.js'));
+  run("store.review=reviewCheck({kind:'q',last:'q1-0',seen:['q1-0'],show:true,plans:{'q1-0':{set:1,at:2}}});rvOpen('q1-0')");
+  assert.equal(run('revState().show'),false);
+  assert.match(run('rvDock.innerHTML'),/查看答案/);
+  assert(run("Study.due(revState(),'q1-0')"));
+  run('revState().show=true;rvDraw()');
+  assert.match(run('rvDock.innerHTML'),/完成复习/);
 });

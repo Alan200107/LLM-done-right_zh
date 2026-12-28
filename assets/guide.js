@@ -44,8 +44,12 @@ function side(){
 }
 function pageRef(p,i,kind){
  const c=C[p?.n];if(!Number.isInteger(p?.n)||!c||!Number.isInteger(p.p)||!c.pages[p.p-1])return;
- const {title,slug}=Study.spot(c,p);
- return {n:p.n,type:'教材',jump:kind?kind+i:'at'+p.n,dest:slug?slug+p.n:'c'+p.n+'p'+p.p,text:title};
+ const {title,dest}=Study.spot(c,p);
+ return {n:p.n,type:'教材',jump:kind?kind+i:'at'+p.n,dest,text:title};
+}
+function resumeChapter(n,label){
+ const saved=pageRef(state.at?.[n]);
+ return saved?.n===n?link(saved,label,'primary'):readTo('c'+n+'p1',label,'primary');
 }
 function resume(){
  const a=byID.get(review.last),b=pageRef(state.at?.[state.last]),r=state.lastView==='review'?a||b:b||a;
@@ -77,7 +81,7 @@ function home(){
 function route(i){
  const cs=chapters(i),[t,d,goal]=paths[i],first=cs.find(c=>!done(c.n))||cs[0];
  return heading('<a href="#routes">学习路线</a>　/　'+num(i+1)+'　'+groups[i][2],t,d)+
- '<div class="goal"><b>读完试一试</b>　'+goal+'</div>'+readTo('c'+first.n+'p'+(state.at?.[first.n]?.p||1),'从第 '+first.n+' 章开始阅读　→','primary')+
+ '<div class="goal"><b>读完试一试</b>　'+goal+'</div>'+resumeChapter(first.n,'从第 '+first.n+' 章开始阅读　→')+
  head('学习顺序')+cs.map(c=>chapterLine(c,true)).join('')+(i<6?head('下一条路线','route-'+(i+2),paths[i+1][0]):head('全书自测','quiz','挑一道题'));
 }
 function chapterLine(c,long=false){
@@ -87,7 +91,7 @@ function chapter(n){
  const c=C[n],i=chGroup(n),saved=state.at?.[n]?.p;
  return heading('<a href="#route-'+(i+1)+'">'+groups[i][2]+'</a>　/　第 '+num(n)+' 章',escapeHTML(c.name),escapeHTML(c.question))+
  Study.needs(c,(m,t)=>'<a href="#chapter-'+m+'" title="'+escapeHTML(C[m].name)+'">'+t+'</a>')+
- '<div class="actions big">'+readTo('c'+n+'p'+(saved||1),saved?'续读第 '+saved+' 页　→':'开始精读　→','primary')+readTo('lab'+n,'动手验算')+readTo('c'+n+'p'+c.paper,'论文导读')+readTo('c'+n+'p'+c.q,'课后习题')+'</div>'+
+ '<div class="actions big">'+resumeChapter(n,saved?'续读第 '+saved+' 页　→':'开始精读　→')+readTo('lab'+n,'动手验算')+readTo('c'+n+'p'+c.paper,'论文导读')+readTo('c'+n+'p'+c.q,'课后习题')+'</div>'+
  '<div class="goal">'+escapeHTML(c.focus)+'</div>'+head('本章小节')+c.labs.map(([id,name,tag],j)=>'<section class="lesson"><div>'+readTo('c'+n+'p'+c.starts[j],'<small>'+id+'</small>　'+escapeHTML(name))+'<em>'+tag+'</em></div>'+readTo('review-e'+n+'-'+(j+1),'例解　'+escapeHTML(c.eg[j][1])+' →')+'</section>').join('')+
  head('专题与实验')+list(c.eg.slice(6).map(x=>byID.get(x[0])))+readTo('topic'+n,'读专题证明　·　'+escapeHTML(c.topic[1])+' →','accent')+
  head('本章自测')+list(c.tests.map((_,i)=>byID.get('q'+n+'-'+i)))+

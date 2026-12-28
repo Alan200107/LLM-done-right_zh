@@ -29,7 +29,7 @@ function withChapter(n,ready){
 }
 const rail=by('railnav'),desk=by('desk'),view=by('reader'),dialog=by('modal'),pane=by('pane'),pad=i=>String(i).padStart(2,'0'),chName=n=>'第 '+n+' 章　'+C[n].name,pName=t=>C[t.n].ps[t.p-1][0],stamp=t=>new Date(t).toLocaleString('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}),KEY='llm-done-right.zh.2';
 const clean=s=>String(s).replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
-const hash=(n,p)=>'#c'+n+'p'+p,addr=t=>hash(t.n,t.p),valid=(n,p)=>Number.isInteger(n)&&!!C[n]&&Number.isInteger(p)&&p>=1&&p<=C[n].ps.length;
+const hash=(n,p)=>'#c'+n+'p'+p,addr=t=>'#'+Study.spot(C[t.n],t).dest,valid=(n,p)=>Number.isInteger(n)&&!!C[n]&&Number.isInteger(p)&&p>=1&&p<=C[n].ps.length;
 const blank=()=>({format:'math-llm-study-2',last:0,at:{},finish:{},seen:{},fav:[],log:[],font:18,auto:true});
 const oldAnchors={"2/14":[0,1,2,3,4,5,6,7,8,9,11],"4/5":[0,1,2,3,4,5,6,7,8,10],"4/10":[0,1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,25,26,27,28,29],"4/24":[0,1,2,3,4,5,6,7,8,9,11],"4/38":[0,1,2,3,4,5,6,7,8,9,10,12,13],"5/13":[0,1,2,3,6,7,8,9,10,13,14,15],"6/7":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,20,21,22,23,24,26,27,28],"6/20":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,22,23,24,25,26,27],"6/39":[0,1,2,3,4,5,6,7,8,9,10,12,13],"7/4":[0,1,2,3,4,5,6,7,10,11],"7/16":[0,1,2,3,4,5,6,7,8,9,14],"7/25":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,26,27],"8/20":[0,1,2,3,4,5,6,7,8,11,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"8/29":[0,1,2,3,4,5,6,7,8,9,12,13],"9/11":[0,1,2,3,4,5,6,7,10,11],"9/15":[0,1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24],"9/38":[0,1,2,3,4,5,6,7,10,11,12,13,14,15],"10/12":[0,1,2,3,4,5,6,7,8,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27],"10/19":[0,1,2,3,4,6,7,8,9],"10/20":[0,1,2,3,4,5,6,7,11,12],"10/21":[0,1,2,3,4,5,6,7,11,12,13],"11/6":[0,1,4,5,6,7,8,9,10,11],"11/15":[0,1,2,4,5,6,7,8,9,10,11],"11/17":[0,1,2,3,4,5,6,7,10,11],"11/20":[0,1,2,3,4,5,6,9,10,11],"11/29":[0,1,2,3,4,5,6,7,8,9,13],"12/16":[0,1,2,3,4,5,6,7,8,12],"12/25":[0,1,2,3,4,7,8,9,11,12,13,14,15,16,17,18,19,22,23,24,25,26,27],"12/27":[0,1,2,3,4,5,6,7,8,11,12],"13/3":[0,1,2,3,4,5,8,9,10,11,12,13],"13/25":[0,1,2,3,4,5,6,7,9,10,11],"14/16":[0,1,2,3,4,5,6,7,8,9,10,12],"15/24":[0,1,2,3,4,5,6,8,9],"16/11":[0,4,5,5,6,7,8,9,10,11],"17/7":[0,1,2,3,4,5,8,9,10],"17/14":[0,1,2,3,4,5,7,8,9,10],"17/25":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,21,22,23,24,25,26,27],"17/29":[0,1,2,3,4,5,7,8,9,10],"17/39":[0,1,2,3,4,5,6,7,8,9,10,13,14,15],"18/18":[0,1,2,3,6,7,8,9,10,11],"18/23":[0,1,2,5,6,7,8,9,10],"19/14":[0,1,2,3,5,6,7,8,9,10],"19/19":[0,1,2,3,4,5,7,8],"20/11":[0,1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23],"20/16":[0,1,2,3,4,5,6,9,10,11],"20/17":[0,1,2,3,4,5,8,9,10],"20/23":[0,1,2,3,4,5,6,7,9,10],"21/10":[0,1,2,3,4,5,6,7,10],"21/24":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,17,18,19,21,22,23,24,25],"21/25":[0,1,2,3,4,6,7,8,9,10],"21/29":[0,1,2,3,4,5,6,8,9,10],"22/23":[0,1,2,3,4,5,6,7,8,10],"22/26":[0,1,2,3,4,5,8,9,10,11,12],"23/13":[0,1,4,5,6,7,8,9,10,11],"23/18":[0,1,2,3,6,7,8,9,10],"24/14":[0,1,2,3,4,5,8,9],"24/23":[0,1,2,3,4,5,7,8],"25/5":[0,1,2,5,6,7,8,9],"25/7":[0,1,2,3,4,5,6,7,8,13],"25/13":[0,1,2,3,5,6,7,8],"25/20":[0,1,2,3,4,5,6,7,8,11,12],"26/6":[0,1,2,3,4,5,6,7,8,11,12],"26/15":[0,1,2,3,4,5,8,9],"26/18":[0,1,3,4,5,6,7,8,9],"27/9":[0,1,4,5,6,7,8,9,10],"28/6":[0,1,2,3,4,5,11,12,13],"28/9":[0,1,2,3,4,5,6,7,9,10],"28/12":[0,1,2,3,4,5,9],"28/14":[0,1,2,3,4,5,6,7,9,10],"28/29":[0,1,2,3,4,5,8,9]};
 const editionPapers={"6/17":[0,1,2,3,4,5,6,7,9,10,11],"7/3":[0,1,2,4,5,6,7,8,9,10,11,12],"7/27":[0,1,2,3,5,6,7,8,9,10,11,12]};
@@ -90,7 +90,7 @@ function listing(t,j,type){
 function showHome(kind='contents'){
  active=0;page=0;homeKind=kind;session=null;view.hidden=true;view.replaceChildren();desk.hidden=false;document.title='大语言模型的数学原理 · 随身复习版';by('mini').hidden=true;by('done').hidden=by('flag').hidden=true;by('where').textContent=kind==='contents'?'数学博士课程　/　随身复习版':tabNames[kind];by('homeTop').hidden=kind==='contents';
  let t=last(),res=t||at(1);
- let card='<div class="resume"><svg class="artwork" viewBox="0 0 300 200" fill="none" stroke="#84c1b1" stroke-width="1.4">'+Array.from({length:12},(_,i)=>'<path d="M'+(12*i)+' 189 Q '+(148-3*i)+' '+(10+i*6)+' 284 '+(24+i*13)+'"/>').join('')+'</svg><div><small>'+(t?'上次读到　·　'+stamp(t.time):'从第一章开始　/　先看一次词元预测')+'</small><b>'+clean(chName(res.n))+'</b><p>'+(t?'第 '+res.p+' 页　'+clean(spotLabel(res)):clean(C[res.n].question))+'</p></div>'+resumeLink(res.n,t?'继续阅读　→':'读第一章　→','launch')+'</div>';
+ let card='<div class="resume"><svg aria-hidden="true" class="artwork" viewBox="0 0 300 200" fill="none" stroke="#84c1b1" stroke-width="1.4">'+Array.from({length:12},(_,i)=>'<path d="M'+(12*i)+' 189 Q '+(148-3*i)+' '+(10+i*6)+' 284 '+(24+i*13)+'"/>').join('')+'</svg><div><small>'+(t?'上次读到　·　'+stamp(t.time):'从第一章开始　/　先看一次词元预测')+'</small><b>'+clean(chName(res.n))+'</b><p>'+(t?'第 '+res.p+' 页　'+clean(spotLabel(res)):clean(C[res.n].question))+'</p></div>'+resumeLink(res.n,t?'继续阅读　→':'读第一章　→','launch')+'</div>';
  let html='<div class="overline">大语言模型的数学原理</div><h1>'+tabNames[kind]+'</h1>';
  if(kind==='contents'){
     html='<div class="overline">理论推导　·　经典论文　·　习题详解</div><h1>大语言模型的数学原理</h1><p class="guide">7 篇　'+book.length+' 章　'+(book.length*6)+' 小节　'+book.length*12+' 道习题与详解</p>'+card+
@@ -111,14 +111,15 @@ function sideRead(c){
  by('switcher').innerHTML='<select aria-label="切换章节" id="jumpTitle">'+book.map(k=>'<option value="'+k.n+'" '+(k.n===c.n?'selected':'')+'>'+pad(k.n)+'　'+clean(k.name)+'</option>').join('')+'</select>'+
  '<div class="modes">'+[['all','完整教材'],['story','先读直觉'],['test','做习题']].map(([m,v])=>'<button data-mode="'+m+'" class="'+(m===mode?'active':'')+'">'+v+'</button>').join('')+'</div><div class="flags" style="margin-top:10px;gap:12px;font-size:13px"><button data-home="contents">全书</button><button data-home="topics">专题</button><button data-home="recent">历史</button><button data-home="marked">书签</button><button data-home="complete">已读</button></div>';
  by('jumpTitle').onchange=e=>navigate(at(+e.target.value));
- let s='';c.ps.forEach(([t,m,k,x],i)=>{
+ let s='';c.ps.forEach(([t,m,k],i)=>{
     let p=i+1,j=c.starts.indexOf(p);
     if(j>=0)s+='<div class="group">'+(c.labs[j][2].includes('★')?'★ ':'')+k+'　'+clean(c.labs[j][1])+'</div>';
     if(p===c.paper||p===c.q||p===c.q+3)s+='<div class="group">'+(p===c.paper?'论文导读':p===c.q?'课后习题':'习题详解')+'</div>';
     let label=m==='intro'?'开篇':m==='solutions'?(2*(p-c.q-3)+1)+'–'+(2*(p-c.q-3)+2)+'　'+t:t;
     s+='<a href="'+hash(c.n,p)+'" data-page="'+p+'"><span class="id">'+pad(p)+'</span><span>'+clean(label)+'</span></a>';
     for(let key of ['bridge','topic'])if(c[key]?.[0]===p)s+=fLink(c.n,key,'<span class="id">研</span><span>'+clean(c[key][1])+'</span>','railFocus');
-    if(p===labPage(c.n))s+=fLink(c.n,'lab','<span class="id">算</span><span>'+(labs[c.n]?.[1]||'动手验算')+'</span>','railFocus');
+    const lab=Study.spot(c,{p,slug:'lab'});
+    if(lab.slug)s+='<a class="railFocus" href="#'+lab.dest+'"><span class="id">算</span><span>'+clean(c.practice?.[0]||t)+'</span></a>';
  });rail.className='reader';rail.innerHTML=s;
 }
 const modes={intro:'开篇',map:'阅读路线',read:'精读',core:'重点推导',deep:'进阶证明',paper:'原始论文',test:'章末检验',problems:'先独立作答',solutions:'习题详解',summary:'章末复习'};
@@ -127,14 +128,14 @@ const prerequisites=c=>Study.needs(c,(n,t)=>tagLink(n,1,t));
 function renderRead(n){
  const c=C[n];active=n;desk.hidden=true;view.hidden=false;by('done').hidden=by('flag').hidden=by('homeTop').hidden=by('mini').hidden=false;document.title=chName(n)+' · 随身复习版';
  sideRead(c);let head='<div class="readerhead">'+tagLink(n,1,'开篇')+tagLink(n,2,'本章路线')+stage(c)+tagLink(n,c.paper,'论文')+tagLink(n,c.q,'习题')+tagLink(n,c.q+3,'解答')+'<span class="space"></span><span class="meta">'+(mode==='story'?'直觉选读':mode==='test'?'独立练习':'完整教材')+'</span></div>';
- view.innerHTML=head+prerequisites(c)+c.ps.map(([t,m,k,isnew,b],i)=>{
+ view.innerHTML=head+prerequisites(c)+c.ps.map(([t,m,k,,b],i)=>{
     const p=i+1,j=c.labs.findIndex(l=>l[0]===k),label=j<0?chName(n):k+'　'+c.labs[j][1],special=j>=0&&c.labs[j][2].includes('★')&&p===c.starts[j];
     return '<article class="'+m+'" id="p'+p+'" data-p="'+p+'" '+(allowed(c,p,mode)?'':'hidden')+'><header><a href="#p'+(j<0?2:c.starts[j])+'">'+clean(label)+'</a><b>'+(special?'★ 首轮必推':modes[m]||'精读')+'</b></header><div class="text">'+b+'</div><footer>'+tagLink(n,2,'第 '+n+' 章　/　本章路线')+'<span>'+pad(p)+' / '+c.ps.length+'</span></footer></article>'
  }).join('')+
  '<div class="between jumpEnd">'+(C[n-1]?resumeLink(n-1,'← 上一章'):'')+'<button class="primary" data-home="contents">全书目录</button>'+markButton(n)+(C[n+1]?resumeLink(n+1,'下一章 →'):'')+'</div>';
  filtered=$$('#reader article:not([hidden])');$$('#railnav a[data-page]').forEach(a=>a.classList.toggle('ghost',!allowed(c,+a.dataset.page,mode)));
  if(n===1)labOne();if(n===2)labTwo();if(n>=3)showLab(c);
- if(n<=2)for(const box of $$('#reader .widget'))box.insertAdjacentHTML('beforeend',labDownload(n));
+ if(n<=2)for(const box of $$('#reader div.widget'))box.insertAdjacentHTML('beforeend',labDownload(n));
  for(const i of new Set(c.papers.map(v=>v.page))){
   const loc=by('p'+i)?.querySelector('.text');
   if(loc)loc.insertAdjacentHTML('beforeend',rvLines(n,i))
@@ -143,13 +144,33 @@ function renderRead(n){
  const need=by('p2').querySelector('.needed');
  if(need)need.outerHTML=prerequisites(c);
  for(const el of $$('#reader article > .text'))Study.assignIds(el);
- $$('.art').forEach(f=>f.onclick=()=>f.classList.toggle('large'));
+ enableFigures(view);
  $$('.text').forEach(q=>{q.querySelectorAll('.display math').forEach(el=>{const src=el.querySelector('annotation')?.textContent;if(src){el.title='点击查看公式和 LaTeX';el.parentElement.tabIndex=0;el.parentElement.setAttribute('role','button');el.parentElement.setAttribute('aria-label','查看公式与 LaTeX')}})});
  updateDone();progress();
 }
+function enableFigures(root){
+ for(const fig of root.querySelectorAll('figure.art')){
+  const label=fig.querySelector('svg')?.getAttribute('aria-label')||'插图';
+  fig.tabIndex=0;
+  fig.setAttribute('role','button');
+  fig.setAttribute('aria-label','放大图示　'+label);
+  fig.setAttribute('aria-pressed','false');
+  fig.onclick=()=>fig.setAttribute('aria-pressed',String(fig.classList.toggle('large')));
+  fig.onkeydown=e=>{
+   if(e.key!=='Enter'&&e.key!==' ')return;
+   e.preventDefault();if(!e.repeat)fig.click();
+  };
+ }
+}
+function updateMark(btn,n){
+ const ok=!!store.finish[n];
+ btn.textContent=ok?'✓ 已读':'标为已读';
+ btn.setAttribute('aria-pressed',String(ok));
+ if(btn.matches('.mark'))btn.classList.toggle('checked',ok);
+}
 function updateDone(){
- let ok=!!store.finish[active];by('done').textContent=ok?'✓ 已读':'标为已读';by('done').setAttribute('aria-pressed',ok);
- let child=view.querySelector('[data-finish]');if(child)child.outerHTML=markButton(active)
+ updateMark(by('done'),active);
+ updateMark(view.querySelector('[data-finish]'),active);
 }
 function updateFlag(){
  if(!active)return;
@@ -176,7 +197,7 @@ function capture(){
  let a=visible(),p=Number(a.dataset.p),q=guideLine(),box=a.getBoundingClientRect(),arr=Array.from(a.querySelector('.text').children),j=-1,r=0;
  for(let i=0;i<arr.length;i++){let b=arr[i].getBoundingClientRect();if(b.top>q)break;if(b.height>0){j=i;r=(q-b.top)/stepHeight(arr[i])}}
  let slug='';
- for(let i=0;i<=j;i++){if(arr[i].classList.contains('seminar'))slug=arr[i].id;if(arr[i].classList.contains('widget'))slug='lab'}
+ for(let i=0;i<=j;i++){if(arr[i].classList.contains('seminar'))slug=arr[i].id;if(arr[i].matches('div.widget'))slug='lab'}
  return {n:active,p,j,pid:arr[j]?.dataset.pid||'',r,checkedEdition:true,citationEdition:true,slug,s:(q-box.top)/box.height,y:q-box.top,w:innerWidth,h:innerHeight,f:store.font,time:Date.now(),mode}
 }
 function setHistory(t,push){
@@ -227,7 +248,8 @@ function navigate(raw,{pop=false,replace=false,origin=false}={}){
  if(dialog.open)dialog.close();
  if(!C[t.n].loaded)return withChapter(t.n,()=>navigate(raw,{pop,replace,origin}));
  cancelLoading();
- t.focus=raw.focus;let c=C[t.n];if(!allowed(c,t.p,t.mode))t.mode='all';
+ let c=C[t.n];t.focus=raw.focus||(!t.w&&Study.spot(c,t).slug);
+ if(!allowed(c,t.p,t.mode))t.mode='all';
  if(!pop&&!origin)flush();else clearTimeout(saveLater);
  if(dialog.open)dialog.close();toggleRail(false);session=null;navLock=true;let k=++token;
  if(!pop)setHistory(t,!replace);
@@ -241,18 +263,37 @@ function home(kind='contents',pop=false,y=0){
 }
 function finish(n){
  if(store.finish[n])delete store.finish[n];else store.finish[n]=true;
- save();progress();if(active)updateDone();else{let btn=document.querySelector('[data-finish="'+n+'"]');if(homeKind==='complete')showHome('complete');else{if(btn)btn.outerHTML=markButton(n);deskSide()}}
+ save();progress();
+ if(active)updateDone();
+ else if(homeKind==='complete'){
+   const i=$$('#desk [data-finish]').indexOf(document.activeElement);
+   showHome('complete');
+   const buttons=$$('#desk [data-finish]');
+   if(i>=0)(buttons[i]||buttons.at(-1)||by('reviewJump')).focus();
+ }else{
+   updateMark(desk.querySelector('[data-finish="'+n+'"]'),n);
+   deskSide();
+ }
  say(store.finish[n]?'第 '+n+' 章已标为读完':'已撤销第 '+n+' 章的已读标记')
 }
 function star(){let t=capture();if(!t)return;let k=newest(t);if(k>=0)store.fav.splice(k,1);else store.fav.unshift(t);save();updateFlag();say(k>=0?'已移除当前位置的书签':'已保存到当前段落')}
 function modal(title,html){by('modalTitle').textContent=title;pane.innerHTML=html;if(!dialog.open)dialog.showModal();dialog.scrollTop=0}
 function settings(){
- modal('阅读设置','<div class="between"><strong>正文字号</strong><span>'+store.font+' px</span></div><div class="actions"><button id="smaller" '+(store.font<=16?'disabled':'')+'>减小字号</button><button id="larger" '+(store.font>=22?'disabled':'')+'>放大字号</button></div><p>试读　先把样本均值写成一项一项的和，再对每一项取期望。</p><label><input type="checkbox" id="auto" '+(store.auto?'checked':'')+'> 打开教材时自动回到上次阅读的位置</label><p>若链接指定了其他章节或页码，会优先打开链接指向的内容。较长公式可以横向滚动，点击独立公式可展开并复制 LaTeX。</p><button class="primary" id="toData">阅读记录与备份</button>');
- pane.querySelector('p').style.fontSize=store.font+'px';
+ modal('阅读设置','<div class="between"><strong>正文字号</strong><span id="fontLabel" aria-live="polite"></span></div><div class="actions"><button id="smaller">减小字号</button><button id="larger">放大字号</button></div><p>试读　先把样本均值写成一项一项的和，再对每一项取期望。</p><label><input type="checkbox" id="auto" '+(store.auto?'checked':'')+'> 打开教材时自动回到上次阅读的位置</label><p>若链接指定了其他章节或页码，会优先打开链接指向的内容。较长公式可以横向滚动，点击独立公式可展开并复制 LaTeX。</p><button class="primary" id="toData">阅读记录与备份</button>');
+ updateFontControls();
  by('auto').onchange=e=>{store.auto=e.target.checked;save()};
  by('smaller').onclick=()=>resizeFont(-1);by('larger').onclick=()=>resizeFont(1);by('toData').onclick=backup
 }
-function resizeFont(d){let t=capture();store.font=Math.max(16,Math.min(22,store.font+d));font();save();if(t)place(t);settings()}
+function updateFontControls(){
+ by('fontLabel').textContent=store.font+' px';
+ by('smaller').setAttribute('aria-disabled',String(store.font<=16));
+ by('larger').setAttribute('aria-disabled',String(store.font>=22));
+ pane.querySelector('p').style.fontSize=store.font+'px';
+}
+function resizeFont(d){
+ const size=store.font+d;if(size<16||size>22)return;
+ const t=capture();store.font=size;font();save();if(t)place(t);updateFontControls()
+}
 function backup(){
  if(active)flush();
  const count=Object.keys(store.finish).length;
@@ -314,7 +355,7 @@ const trails=[
  ['概率、估计与检验','从停止与可达性走向统计推断，分清样本、轨道和独立的抽样单位。',[1,11,12,13,15,23,25]],
  ['从训练目标到实现','把整段序列的目标分解为可计算的局部步骤，检查近似误差如何传到输出。',[3,19,20,21,22,24,27]]
 ];
-function labPage(n){let c=C[n];return n<3?c.widget:(c.starts[labs[n][0]+1]||c.paper)-1}
+function labPage(n){return C[n].widget||C[n].practice[1]}
 function fLink(n,k,t,cls=''){return '<a class="'+cls+'" data-focus="'+k+'" data-n="'+n+'" href="#'+k+n+'">'+t+'</a>'}
 function stage(c){
  let n=c.n;
@@ -331,22 +372,22 @@ function explore(){
  '<details class="practice"><summary>用 Python 和 Mathematica 复算</summary><p>每段代码都是独立的。先在纸上预估符号和数量级，再复制代码，修改一个输入，观察原结论是否仍成立。</p><p>Python 只用标准库。可将代码粘贴到空白脚本中，保存成 check.py，在同一目录运行 <code>python3 check.py</code>。Mathematica 代码可粘贴到新单元，按 Shift + Enter 求值。</p>'+['Mathematica','Python'].map(l=>'<div class="flags"><b>'+l+'</b>'+book.filter(c=>c.topic[3]===l).map(c=>fLink(c.n,'code','第 '+c.n+' 章')).join('')+'</div>').join('')+'</details>'+
  trails.map(([t,d,L],i)=>'<section class="unit" id="trail'+i+'"><h2><span>路线 '+pad(i+1)+'</span>'+t+'</h2><p class="guide">'+d+'</p>'+L.map(entry).join('')+'</section>').join('')
 }
-function gotoPiece(n,key,origin=false){
+function gotoPiece(n,key,options={}){
  let c=C[n];if(!c)return;
  if(key==='code'&&!c.topic[3])key='topic';
  if(key==='bridge'&&!c.bridge)return;
  const p=key==='lab'?labPage(n):key==='code'?c.topic[0]:c[key][0];
- navigate({n,p,mode:'all',focus:key},{replace:origin,origin})
+ navigate({n,p,mode:'all',focus:key},options)
 }
 function spotLabel(t){return Study.spot(C[t.n],t).title}
 async function copyExample(btn){
- const code=btn.parentElement.nextElementSibling.querySelector('code');
- try{await navigator.clipboard.writeText(code.textContent);say('已复制代码')}
- catch{let r=document.createRange();r.selectNodeContents(code);getSelection().removeAllRanges();getSelection().addRange(r);say('已选中代码，请用系统的复制命令')}
+ const code=btn.parentElement.nextElementSibling.querySelector('code'),kind=btn.dataset.copy==='formula'?'公式':'代码';
+ try{await navigator.clipboard.writeText(code.textContent);say('已复制'+kind)}
+ catch{let r=document.createRange();r.selectNodeContents(code);getSelection().removeAllRanges();getSelection().addRange(r);say('已选中'+kind+'，请用系统的复制命令')}
 }
 function showFormula(box){
  let m=box.querySelector('math'),source=m?.querySelector('annotation')?.textContent;if(!source)return;
- modal('公式与 LaTeX','<div class="display fullEq"></div><div class="codebar"><b>LaTeX</b><button data-copy="1">复制公式</button></div><pre class="eqCode"><code></code></pre>');
+ modal('公式与 LaTeX','<div class="display fullEq"></div><div class="codebar"><b>LaTeX</b><button data-copy="formula">复制公式</button></div><pre class="eqCode"><code></code></pre>');
  pane.querySelector('code').textContent=source;
  let frame=pane.querySelector('.fullEq'),node=m.cloneNode(true);frame.append(node);
  let factor=Math.min(1,frame.clientWidth/(node.getBoundingClientRect().width+2));
@@ -355,10 +396,15 @@ function showFormula(box){
 
 function startFromHash(){
  let s=location.hash.slice(1),t=s.match(/^c(\d+)p(\d+)$/),l=last();
+ // A reload can restore the exact paragraph. A shared link has no such history state.
+ const current=store.auto&&trimLoc(history.state?.x);
+ if(current?.w&&current.slug&&addr(current)===location.hash){
+   navigate(current,{replace:true,origin:true});return
+ }
  const loc=new URLSearchParams(location.search).get('jump')?.match(/^(fav|log|at)([0-9]{1,4})$/);
  if(loc){
    const saved=store[loc[1]]?.[Number(loc[2])];
-   if(saved&&(s==='c'+saved.n+'p'+saved.p||saved.slug&&s===saved.slug+saved.n)){
+   if(saved&&Study.matchesSpot(C[saved.n],saved,s)){
      navigate(saved,{replace:true,origin:true});return
    }
  }
@@ -367,9 +413,9 @@ function startFromHash(){
    navigate({n:+widget[1],p:+widget[2],mode:'all',focus:'lab'},{replace:true,origin:true});return
  }
  const sub=s.match(/^(topic|bridge|lab|code)(\d+)$/);
- if(sub&&C[+sub[2]]&&(sub[1]!=='bridge'||C[+sub[2]].bridge)){gotoPiece(+sub[2],sub[1],true);return}
+ if(sub&&C[+sub[2]]&&(sub[1]!=='bridge'||C[+sub[2]].bridge)){gotoPiece(+sub[2],sub[1],{replace:true,origin:true});return}
  if(t&&valid(+t[1],+t[2])){
-   let a={n:+t[1],p:+t[2]};let target=store.auto&&l&&addr(l)===addr(a)?l:a;
+   let a={n:+t[1],p:+t[2]};let target=store.auto&&l&&l.n===a.n&&l.p===a.p?l:a;
    navigate(target,{replace:true,origin:true})
  }else if(!s&&store.auto&&l)navigate(l,{replace:true,origin:true});
  else{let kind=Object.hasOwn(tabNames,s)?s:'contents';home(kind,true);if(/^part[1-7]$/.test(s))by(s)?.scrollIntoView();setHistory(null,false)}
@@ -393,26 +439,29 @@ document.addEventListener('click',e=>{
  if(d.remove){(d.kind==='marked'?store.fav:store.log).splice(+d.remove,1);save();showHome(homeKind);return}
  if(d.mode){navigate({n:active,p:d.mode==='test'?C[active].q:1,mode:d.mode});return}
  if(!a.matches('a[href^="#"]'))return;
+ if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ if(d.list!=null){e.preventDefault();navigate((d.kind==='marked'?store.fav:store.log)[+d.list]);return}
+ if(d.resume){e.preventDefault();navigate(at(+d.resume));return}
  const h=a.getAttribute('href');
  const lab=h.match(/^#lab(\d+)(?:p(\d+))?$/);
- if(lab&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey){
+ if(lab){
    e.preventDefault();
    if(lab[2])navigate({n:+lab[1],p:+lab[2],mode:'all',focus:'lab'});
    else gotoPiece(+lab[1],'lab');
    return;
  }
- if(h.startsWith('#review-')&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();rvOpen(h.slice(8));return}
+ if(h.startsWith('#review-')){e.preventDefault();rvOpen(h.slice(8));return}
  let m=h.match(/^#(?:c(\d+))?p(\d+)$/);
- if((e.metaKey||e.ctrlKey||e.shiftKey)&&m&&m[1])return;
  e.preventDefault();
  if(/^#trail[0-3]$/.test(h)){by(h.slice(1))?.scrollIntoView();return}
  if(/^#part[1-7]$/.test(h)){toggleRail(false);if(active||homeKind!=='contents')home();by(h.slice(1))?.scrollIntoView();return}
- if(d.list!=null){navigate((d.kind==='marked'?store.fav:store.log)[+d.list]);return}
- if(d.resume){navigate(at(+d.resume));return}
  if(m){let n=+m[1]||active,p=+m[2];navigate({n,p,mode:n===active&&allowed(C[n],p,mode)?mode:'all'})}
 });
 window.addEventListener('popstate',e=>{
- if(!e.state&&location.hash.startsWith('#review-')){rvOpen(location.hash.slice(8),true);return}if(e.state?.rv){rvOpen(e.state.idx?'index':e.state.rv,true);return} if(!reviews.hidden)rvHide(false);
+ rvReturning=false;
+ if(!e.state&&location.hash.startsWith('#review-')){rvOpen(location.hash.slice(8),true);return}
+ if(e.state?.rv){rvOpen(e.state.idx?'index':e.state.rv,true);return}
+ if(!reviews.hidden)rvHide(false);
  if(e.state?.x)navigate(e.state.x,{pop:true});
  else if(e.state?.tab)home(e.state.tab,true,e.state.scroll||0);else startFromHash()
 });
@@ -445,6 +494,7 @@ function reviewCheck(raw){
 }
 const mobileEdition=false,reviews=by('review'),rvScroll=by('rvScroll'),rvDock=by('rvDock'),rvH=by('rvHead');
 let rvTab=false,rvSearch='',rvPrev=[],rvSaved={},rvOnly='',rvOrigin=null,rvData,rvSavedTop=0,rvListPos=0;
+let rvReturning=false;
 const rvKinds={e:'例解',r:'论文',s:'小节',q:'习题'};
 const rvModes={all:'全部',new:'未读',hold:'待复习',due:'到期复习',done:'已读',recent:'最近读过',limited:'部分核对'};
 const rvIcon=(k,size=20)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+({
@@ -524,14 +574,15 @@ function rvLink(v){return '#review-'+v.id}
 function rvURL(){
  if(reviews.hidden||!rvData)return;
  let v=rvCurrent();
- try{history.replaceState({rv:v.id,idx:rvTab},'',rvTab?'#review-'+({e:'examples',s:'sections',r:'paperlist',q:'exercises'}[revState().kind]||'index'):rvLink(v))}catch(_){}
+ const state={rv:v.id,idx:rvTab,fromBook:history.state?.fromBook===true};
+ try{history.replaceState(state,'',rvTab?'#review-'+({e:'examples',s:'sections',r:'paperlist',q:'exercises'}[revState().kind]||'index'):rvLink(v))}catch(_){}
 }
 function rvPick(v,remember=true,stay=false){
  if(!v)return;
  if(!C[v.n].loaded)return withChapter(v.n,()=>rvPick(v,remember,stay));
  let r=revState();r.time=Date.now();
  if(r.last&&r.last!==v.id&&remember){rvPrev.push(r.last);if(rvPrev.length>150)rvPrev.shift()}
- if(v.id!==r.last){r.show=false;rvSavedTop=0}
+ if(v.id!==r.last||v.type==='q'&&Study.due(r,v.id)){r.show=false;rvSavedTop=0}
  r.last=v.id;r.kind=v.type;
  if(!stay){rvOnly='';rvSearch='';rvListPos=0}
  r.hist=[v.id,...r.hist.filter(t=>t!==v.id)].slice(0,180);
@@ -539,15 +590,17 @@ function rvPick(v,remember=true,stay=false){
 }
 function rvOpen(to,entry=false){
  rvInit();
+ const r=revState();
  if(dialog.open)dialog.close();
  if(reviews.hidden){
   rvOrigin=document.activeElement;
   if(!entry)flush();
   toggleRail(false);reviews.hidden=false;
   document.body.classList.add('onRev');by('rail').inert=true;$('main').inert=true;
-  if(!entry)try{history.pushState({rv:true},'','#review')}catch(_){}
+  if(Study.due(r,r.last))r.show=false;
+  if(!entry)try{history.pushState({rv:true,fromBook:true},'','#review')}catch(_){}
  }
- let r=revState();rvSearch='';rvOnly='';rvListPos=0;
+ rvSearch='';rvOnly='';rvListPos=0;
  if(/^chap-\d+$/.test(to)&&C[Number(to.slice(5))]){
   r.kind='r';r.scope='all';r.chapter=Number(to.slice(5));let pool=rvPool();rvPick(pool.find(v=>!r.seen.includes(v.id))||pool[0])
  }else if(to==='index'||['paperlist','examples','exercises','sections'].includes(to)){
@@ -568,14 +621,24 @@ function rvOpen(to,entry=false){
 }
 function rvHide(restore=true){
  if(reviews.hidden)return;
+ // Only the entry pushed by rvOpen has a guaranteed textbook page behind it.
+ // Let popstate restore that page once. A shared review link must stay on this site.
+ if(restore&&history.state?.fromBook){
+  if(rvReturning)return;
+  rvReturning=true;
+  try{history.back();return}catch(_){rvReturning=false}
+ }
  cancelLoading();reviews.hidden=true;document.body.classList.remove('onRev');by('rail').inert=false;$('main').inert=false;
  if(restore)setHistory(active?capture():null,false);
  if(active&&by('reviewJump'))by('reviewJump').setAttribute('title','返回随身复习');
  document.title=active?chName(active)+' · 随身复习版':'大语言模型的数学原理 · 随身复习版';
  if(rvOrigin?.isConnected)rvOrigin.focus({preventScroll:true});
 }
-function rvGoBook(n,p){
- let r=revState();save();rvHide();if(n)navigate({n,p,mode:'all'});
+function rvGoBook(n,p,extra){
+ // A link to a derivation is a new destination. Back should reopen the card.
+ save();rvHide(false);
+ if(extra)gotoPiece(n,extra,{origin:true});
+ else navigate({n,p,mode:'all'},{origin:true});
 }
 function rvLines(n,p){
  const lines=C[n].papers.filter(x=>x.page===p);
@@ -662,9 +725,8 @@ function rvResults(){
     (note.startsWith('正在')?'':'<div class="rvindex">'+empty+'<button data-rc="clear">查看全部</button></div>');
  });
 }
-const needsAnswer=(v,r)=>v.type==='q'&&!r.show&&!r.seen.includes(v.id);
 function primaryLabel(v,r){
- if(needsAnswer(v,r))return '查看答案';
+ if(Study.needsAnswer(v,r))return '查看答案';
  if(Study.due(r,v.id))return '完成复习';
  if(r.scope==='hold')return '掌握了';
  return r.seen.includes(v.id)?'下一条':'读完，下一条';
@@ -703,7 +765,8 @@ function rvDraw(top=0){
   by('rvChapter').onchange=e=>{r.chapter=+e.target.value;save();rvResults();rvScroll.scrollTop=0};
   by('rvMode').onchange=e=>{r.scope=e.target.value;save();rvResults();rvScroll.scrollTop=0};
  }else{
-  for(let el of rvScroll.querySelectorAll('.widget')){el.innerHTML='<button data-rbook="'+v.n+'-'+v.page+'">进入教材做互动验算 →</button>';el.removeAttribute('id')}
+  for(let el of rvScroll.querySelectorAll('div.widget')){el.innerHTML='<button data-rbook="'+v.n+'-'+v.page+'">进入教材做互动验算 →</button>';el.removeAttribute('id')}
+  enableFigures(rvScroll);
   for(let el of rvScroll.querySelectorAll('.text .display')){el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label','展开公式')}
   rvDock.innerHTML='<div class="rvfoot"><button class="rvprev" data-rc="prev" aria-label="上一条">'+rvIcon('prev')+'</button><button data-rc="hold" class="rvhold" aria-pressed="'+isHold+'">'+rvIcon(isHold?'marked':'mark',18)+(isHold?'已收藏':'待复习')+'</button><button data-rc="done" class="rvgo"><span>'+primaryLabel(v,r)+'</span>'+rvIcon('next',17)+'</button></div>'
  }
@@ -726,7 +789,7 @@ function rvMove(action){
  if(action==='size'){
   const steps=[17,18,20,22];r.size=steps[(steps.indexOf(r.size)+1)%steps.length];save();reviews.style.setProperty('--rSize',r.size+'px');say('复习字号 '+r.size+' px');return
  }
- if(action==='solution'||(action==='done'&&needsAnswer(v,r))){
+ if(action==='solution'||(action==='done'&&Study.needsAnswer(v,r))){
   if(v.type==='q')toggleSolution(r);
   return
  }
@@ -770,7 +833,7 @@ function rvMove(action){
 document.addEventListener('click',e=>{
  let el=e.target.closest('[data-recap]');
  if(el){e.preventDefault();e.stopImmediatePropagation();rvOpen(el.dataset.recap);return}
- if(!reviews.contains(e.target))return;
+ if(!reviews.contains(e.target)||e.target.closest('figure.art'))return;
  e.stopPropagation();
  let eq=e.target.closest('.display');if(eq&&!getSelection().toString()){showFormula(eq);return}
  let a=e.target.closest('button,a');if(!a)return;
@@ -793,13 +856,13 @@ document.addEventListener('click',e=>{
   rvPick(pool.find(t=>t.id===rvSaved[r.kind])||pool.find(t=>!r.seen.includes(t.id))||pool[0]);return
  }
  if(d.rid){rvListPos=rvScroll.scrollTop;rvPick(rvData.id[d.rid],true,true);return}
- if(d.rbook&&d.extra){rvHide();gotoPiece(+d.rbook.split('-')[0],d.extra);return}
- if(d.rbook){rvGoBook(...d.rbook.split('-').map(Number));return}
+ if(d.rbook){const [n,p]=d.rbook.split('-').map(Number);rvGoBook(n,p,d.extra);return}
  let m=a.getAttribute('href')?.match(/^#(?:c(\d+))?p(\d+)$/);
  if(m){e.preventDefault();rvGoBook(+m[1]||rvCurrent().n,+m[2])}
 },true);
 document.addEventListener('keydown',e=>{
  if(reviews.hidden||dialog.open)return;
+ if(e.target.matches('figure.art')&&['Enter',' ','ArrowLeft','ArrowRight'].includes(e.key))return;
  if(e.key==='Escape'){if(rvTab)rvMove('index');else rvHide();e.preventDefault()}
  if((e.key==='Enter'||e.key===' ')&&e.target.matches('#review .display[role]')){e.preventDefault();showFormula(e.target)}
  if(Study.shortcut(e)){

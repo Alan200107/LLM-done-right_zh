@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-  const key='llm-done-right.theme',system=matchMedia('(prefers-color-scheme: dark)');
+  const key='llm-done-right.theme',system=typeof matchMedia==='function'?matchMedia('(prefers-color-scheme: dark)'):{matches:false};
   const modes=['auto','dark','light'],names=['随系统','深色','浅色'];
   let mode='auto';
   try{const v=localStorage.getItem(key);if(modes.includes(v))mode=v}catch{}

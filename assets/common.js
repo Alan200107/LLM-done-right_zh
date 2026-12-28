@@ -45,16 +45,22 @@ const Study=(()=>{
     // Section and lab hits refer to a page. Only examples, papers and quizzes have card text.
     return /^[eqr]/.test(r.id||'')?chapter.cards[r.id]||'':chapter.body[r.page-1]||'';
   }
+  const labDest=(c,p)=>'lab'+c.n+(c.widgets?.some(([k])=>k===p)?'p'+p:'');
   function spot(c,p){
     const page=c.pages[p.p-1];
     if(p.slug==='lab'){
       const item=c.practice?.[1]===p.p?c.practice[0]:c.widgets?.find(([k])=>k===p.p)?.[1];
-      if(item||p.p===c.widget)return {slug:'lab',title:'动手验算　'+(item||page)};
+      if(item||p.p===c.widget)return {slug:'lab',dest:labDest(c,p.p),title:'动手验算　'+(item||page)};
     }
     if(['topic','bridge'].includes(p.slug)&&c[p.slug]?.[0]===p.p){
-      return {slug:p.slug,title:(p.slug==='bridge'?'延伸专题　':'专题　')+c[p.slug][1]};
+      return {slug:p.slug,dest:p.slug+c.n,title:(p.slug==='bridge'?'延伸专题　':'专题　')+c[p.slug][1]};
     }
-    return {slug:'',title:page};
+    return {slug:'',dest:'c'+c.n+'p'+p.p,title:page};
+  }
+  function matchesSpot(c,p,hash){
+    // A jump index can go stale. A page-specific hash always takes precedence.
+    const {slug,dest}=spot(c,p);
+    return hash===dest||hash==='c'+c.n+'p'+p.p||(slug==='lab'&&hash==='lab'+c.n);
   }
   const rows=[];
   for(const c of catalog){
@@ -67,7 +73,8 @@ const Study=(()=>{
       add('验算',t,'lab'+c.n,words,'lab'+c.n,p);
     }
     for(const [p,t] of c.widgets||[]){
-      add('验算',t,'lab'+c.n+'p'+p,'','lab'+c.n+'p'+p,p);
+      const dest=labDest(c,p);
+      add('验算',t,dest,'',dest,p);
     }
     for(const [id,title,name,keys] of c.eg)add('例解',title,'review-'+id,[name,...keys].join(' '),id);
     c.labs.forEach(([num,name],i)=>add('小节',num+'　'+name,'c'+c.n+'p'+c.starts[i]));
@@ -162,7 +169,14 @@ const Study=(()=>{
       counts.set(key,idx+1);
     }
   }
-  const locate=(nodes,t)=>t.pid?Array.from(nodes).find(x=>x.dataset.pid===t.pid):nodes[t.j];
+  function locate(nodes,t){
+    const old=nodes[t.j];
+    if(!t.pid)return old;
+    const hit=Array.from(nodes).find(x=>x.dataset.pid===t.pid);
+    if(hit)return hit;
+    // Before the two chapter 1 experiments had IDs, their hashes included live output.
+    if(t.n===1&&t.slug==='lab'&&/^b[a-z0-9]+$/.test(t.pid)&&old?.matches('div.widget'))return old;
+  }
   const unique=(a,b)=>[...new Set([...a,...b])];
   function merged(a,b){
     const s={...a,finish:{...a.finish,...b.finish},at:{...a.at},seen:{...a.seen}};
@@ -192,6 +206,7 @@ const Study=(()=>{
     return s;
   }
   const due=(r,id)=>!!r.plans?.[id]?.at&&r.plans[id].at<=Date.now();
+  const needsAnswer=(v,r)=>v.type==='q'&&!r.show&&(due(r,v.id)||!r.seen.includes(v.id));
   function planLabel(r,id){
     const at=r.plans?.[id]?.at;
     return at?(due(r,id)?'已到期 · ':'计划 · ')+new Date(at).toLocaleDateString('zh-CN'):'';
@@ -221,5 +236,5 @@ const Study=(()=>{
     return '';
   }
   return {esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
-    assignIds,locate,merged,spot,due,planLabel,plan,complete,neighbor,reviewKey};
+    assignIds,locate,merged,spot,matchesSpot,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
 })();
