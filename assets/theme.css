@@ -3,6 +3,7 @@
 .needs a{color:var(--focus);border-bottom:1px dotted}
 #reader>.needs{margin-inline:2px}
 #side [data-theme-switch],#bottom [data-theme-switch]{padding:8px 0;color:var(--focus);font-size:14px;min-height:40px}
+#side [data-theme-switch]{padding-inline:24px;text-align:left;flex-shrink:0}
 #bottom [data-theme-switch]{margin-right:12px}
 #results .found{display:grid;gap:4px;overflow-wrap:anywhere;padding:15px 4px;color:var(--ink);border-top:1px solid var(--line);line-height:1.54}
 .found small,.found span{font-size:14px;color:var(--mutedText)}
@@ -47,12 +48,18 @@ mark{background:#f9e5a6;color:#402b02;border-radius:2px}
  [data-theme="dark"] :is(#opening,aside,#bar,.top,#side,dialog,#modal,.dlgHeader,#rvHead,#rvDock,#review .rvfilter,#review .rvrow,.lab,.paperLite .slip,.experiment,.choices a,.route,.map select,.route a.station,.row,.unit,.primaryBox,.searchbar,.lesson,.chapterEntry,.listline,.practice,.entry){background-color:var(--white)!important;border-color:var(--line)!important;color:var(--ink)!important}
  [data-theme="dark"] :is(#jumpTitle,#query,#review input,#review select,select,input:not([type=range]),.top .find,#side a:hover,#rail .on,.goal,.worked,.notes,.rvlens,.rvsource,.rvshow,.rvshow.rvshown,#review .rvtabs,#review .egcompare,#review .eglimit,#review .egnext,#review .rvmore,.widget,#reader .trial,.srcLine,blockquote,th,.seminar,.sourceMap,.codebar,pre,.rvhold,.toc a:hover,#review .rvrow:hover,#review .rvrow:focus,.rule,.practice,.spot,.project,.modes,.flags a,.railbtn.on){background:var(--tint)!important;border-color:var(--line)!important;color:var(--ink)!important}
  [data-theme="dark"] :is(math,math *,h1,h2,h3,h4,code,.rvtext,.text,td,th,.rvtitle,.egpart b,.rvn,.rvt,.egpart p,.rvlens p,.rvrow b,.rvbox .rvtext p,.rvlabel,.egflow p,.line b,.chapterEntry b,.logo,.experiment p,.worked strong,.widget,.trial .legend,.trial .rule){color:var(--ink)!important}
- [data-theme="dark"] :is(.text a,.text button,.srcLine a,.srcLine button,.rvbox a,.rvbuttons a,#review .rvtabs button[aria-pressed=true],.rvnav,.rvrow em,.egcap,.lead a,.top a,.railbtn,.railbtn b,#side a,#chapterlist .chlink small,.flags button,#reader .readerhead a,.widget b,.rvtext button,.rvauthor,.egline button,.partCheck){color:var(--focus)!important}
- [data-theme="dark"] :is(#review .rvtabs button[aria-pressed=true],.rvn,.rvbuttons a,.egline span,.rvtick,.partCheck,.tag,#side .active,#side .sidetabs a,.rvlabel,.flag,.mark,.rvtools button,.modes button,.egnext small,.egpart .egline button,.find kbd){background-color:var(--paper)!important}
+ [data-theme="dark"] :is(.text a,.text button,.srcLine a,.srcLine button,.rvbox a,.rvbuttons a,#review .rvtabs button[aria-pressed=true],.rvnav,.rvrow em,.egcap,.lead a,.top a,.railbtn,.railbtn b,#side a,#chapterlist .chlink small,.flags button,#reader .readerhead a,.widget b,.rvtext button,.rvauthor,.egline,.egline button,.partCheck){color:var(--focus)!important}
+ [data-theme="dark"] :is(#review .rvtabs button[aria-pressed=true],.rvn,.rvbuttons a,.egline span,.rvtick,.partCheck,.tag,#side .active,#side .sidetabs a,.rvlabel,.flag,.mark,.rvtools button,.modes button,.egnext small,.find kbd){background-color:var(--paper)!important}
  [data-theme="dark"] :is(.rvbox small,.rvloc,.rvhint,.rvtools,#review .rvtabs button:not([aria-pressed=true]),#review .rvrow small,.rvrow em,.line small,.chaptercap small,.route p,.lesson em,.station small,.chapterEntry small,.widget .caption,.rvbuttons,.trial .legend,.actions a:not(.primary),.choices a span,.article header,.sRow,.sName,.rvbox .rvmeta,.egline span,.egnext small,.srcLine,.guide,.id){color:var(--mutedText)!important}
- [data-theme="dark"] :is(.primary,.rvgo,.continue,.resume,.primary b,.continue small,.continue b,.resume a,.resume small){color:white!important}
+ [data-theme="dark"] :is(.resume,.primary b,.resume a,.resume small){color:white!important}
  [data-theme="dark"] .art svg{background:#fafdfc;border-radius:4px}
  [data-theme="dark"] mark{background:#f8d98a;color:#231809}
+[data-theme="dark"] :is(.continue,.skip,#desk .jump a,#desk .jump button,#desk .launch){background:var(--tint)!important;color:var(--ink)!important}
+ [data-theme="dark"] :is(#side summary,#side summary small,.station,#railnav a,#reader .needed,#review .rvtabs small){color:var(--mutedText)!important}
+ [data-theme="dark"] :is(#bar #backToMap,#railnav a.on,#review .rvlogo,#review .rvlens b,#review .rvnav,#review .rvtabs button[aria-pressed=true] small,.resume .launch){color:var(--focus)!important}
+ [data-theme="dark"] :is(.primary,#bar #done,#review .rvfoot .rvgo){background:#09665c!important;color:#fff!important}
+ [data-theme="dark"] #bar #done[aria-pressed=true]{background:#aadeca!important;color:#143632!important}
+ [data-theme="dark"] #railnav a:hover{background:var(--tint)}
 }
 @media print{
  @page{margin:16mm}
@@ -61,7 +68,8 @@ mark{background:#f9e5a6;color:#402b02;border-radius:2px}
  main,#reader,#review:not([hidden]),#rvScroll,.rvcanvas,.rvbox{display:block!important;position:static!important;overflow:visible!important;max-width:none!important;height:auto!important;margin:0!important;padding:0!important;border:0!important;background:#fff!important}
  #reader[hidden],.onRev main{display:none!important}
  #reader article{border:0;margin:0;padding:0;font-size:11pt;line-height:1.68}
- #reader article:not([hidden])~article:not([hidden]){break-before:page}
+ #reader article+article{margin-top:1.6em}
+ #reader article p{orphans:3;widows:3}
  .display,.tabl,figure,blockquote,.worked{break-inside:avoid}
  h1,h2,h3,h4,header{break-after:avoid}
  .display,.tabl,.art,pre{overflow:visible!important;white-space:normal}
@@ -69,11 +77,3 @@ mark{background:#f9e5a6;color:#402b02;border-radius:2px}
  .display math{font-size:.92em}
 }
 .plot .series{display:flex;flex-wrap:wrap;gap:3px 13px;font:600 13px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-@media screen{
- [data-theme="dark"] :is(.continue,.skip,#desk .jump a,#desk .jump button,#desk .launch){background:var(--tint)!important;color:var(--ink)!important}
- [data-theme="dark"] :is(#side summary,#side summary small,.station,#railnav a,#reader .needed,#review .rvtabs small){color:var(--mutedText)!important}
- [data-theme="dark"] :is(#bar #backToMap,#railnav a.on,#review .rvlogo,#review .rvlens b,#review .rvnav,#review .rvtabs button[aria-pressed=true] small,.resume .launch){color:var(--focus)!important}
- [data-theme="dark"] :is(.primary,#bar #done,#review .rvfoot .rvgo){background:#09665c!important;color:#fff!important}
- [data-theme="dark"] #bar #done[aria-pressed=true]{background:#aadeca!important;color:#143632!important}
- [data-theme="dark"] #railnav a:hover{background:var(--tint)}
-}

@@ -28,42 +28,81 @@ const diagrams={
  27:[[1,2],'稳定计算始终得到 44/7。直接计算的点消失表示中间值溢出，数学结果并未跳到零。'],
  28:[[1,2],'两条曲线的竖向差距是补偿带来的收益。收益只看相关系数的绝对值，补偿方向还要看符号。']
 };
-function trialPlot(n,v){
+
+// The axis, samples and line paths depend on the chapter only. Slider movement
+// changes a few attributes in the foreground without replacing the SVG.
+const chartCache=new Map();
+function chartFor(n){
+ if(chartCache.has(n))return chartCache.get(n);
  const [cols,caption]=diagrams[n], [,,desc,unit,lo,hi,step,,,,calc]=labs[n];
- const raw=calc(v);
  const discrete=[4,6,8,14,15,16,18,20,25,26].includes(n);
  const values=Array.from({length:Math.round((hi-lo)/step)+1},(_,i)=>+(lo+i*step).toFixed(6));
  const grid=values.map(x=>calc(x));
+ const maxima=grid[0].map((_,j)=>Math.max(0,...grid.map(row=>Math.abs(row[j][1])).filter(Number.isFinite)));
  const finite=grid.flatMap(row=>cols.map(j=>row[j][1])).filter(Number.isFinite);
  const ymin=Math.min(0,...finite),ymax=Math.max(0,...finite)||(!ymin?1:0);
  const x=a=>+(54+268*(a-lo)/(hi-lo)).toFixed(2);
  const y=b=>+(148-130*(b-ymin)/(ymax-ymin)).toFixed(2);
- const color=['var(--accent)','var(--orange)','currentColor'];
+ const colors=['var(--accent)','var(--orange)','currentColor'];
  const number=a=>Number.isFinite(a)?String(+a.toPrecision(4)):'溢出';
- const summary=cols.map(j=>raw[j][0]+' '+number(raw[j][1])).join('，');
- const label=(a,b,s,align='middle')=>'<text x="'+a+'" y="'+b+'" text-anchor="'+align+'">'+s+'</text>';
- let svg='';
- for(const tick of [...new Set([ymin,0,ymax])]){
-  svg+='<path d="M54 '+y(tick)+'H322" stroke="currentColor" opacity=".28"/>'+label(48,y(tick)+4,number(tick),'end');
+ const label=(a,b,s,align='middle')=>'<text x="'+a+'" y="'+b+'" text-anchor="'+align+'">'+Study.esc(s)+'</text>';
+ let base='<path d="M54 18V148" stroke="currentColor" stroke-dasharray="3 3" opacity=".6"/>';
+ for(const tick of new Set([ymin,0,ymax])){
+  base+='<path d="M54 '+y(tick)+'H322" stroke="currentColor" opacity=".28"/>'+label(48,y(tick)+4,number(tick),'end');
  }
- svg+='<path d="M54 18V148 M'+x(v)+' 18V148" stroke="currentColor" stroke-dasharray="3 3" opacity=".6"/>';
- svg+=label(54,166,lo+unit,'start')+label(322,166,hi+unit,'end');
- if(x(v)>106&&x(v)<278)svg+=label(x(v),166,v+unit);
- let legend='';
+ base+=label(54,166,lo+unit,'start')+label(322,166,hi+unit,'end');
  cols.forEach((j,k)=>{
-  const ink=color[k],series=grid.map((row,i)=>[x(values[i]),row[j][1]]);
-  const point=(px,py,r)=>'<circle cx="'+px+'" cy="'+y(py)+'" r="'+r+'" fill="'+ink+'"/>';
-  if(discrete)svg+=series.map(([px,py])=>point(px,py,values.length>70?.9:2.4)).join('');
-  else{
+  const ink=colors[k];
+  if(discrete){
+   const radius=values.length>70?.9:2.4;
+   base+=grid.map((row,i)=>Number.isFinite(row[j][1])?'<circle cx="'+x(values[i])+'" cy="'+y(row[j][1])+'" r="'+radius+'" fill="'+ink+'"/>':'').join('');
+  }else{
    let pen=false,d='';
-   for(const [px,py] of series){
-    if(!Number.isFinite(py)){pen=false;continue}
-    d+=(pen?'L':'M')+px+' '+y(py);pen=true;
-   }
-   svg+='<path d="'+d+'" fill="none" stroke="'+ink+'" stroke-width="2.2" stroke-dasharray="'+['none','6 3','2 2'][k]+'"/>';
+   grid.forEach((row,i)=>{
+    const val=row[j][1];
+    if(!Number.isFinite(val)){pen=false;return}
+    d+=(pen?'L':'M')+x(values[i])+' '+y(val);pen=true;
+   });
+   base+='<path d="'+d+'" fill="none" stroke="'+ink+'" stroke-width="2.2" stroke-dasharray="'+['none','6 3','2 2'][k]+'"/>';
   }
-  if(Number.isFinite(raw[j][1]))svg+=point(x(v),raw[j][1],5-k);
-  legend+='<span style="color:'+ink+'">'+(discrete?'● ':['━ ','┄ ','⋯ '][k])+raw[j][0]+' '+number(raw[j][1])+'</span>';
  });
- return '<div class="series">'+legend+'</div><svg viewBox="0 0 340 177" role="img" aria-label="'+desc+'为 '+v+unit+' 时，'+summary+'">'+svg+'</svg><figcaption>横轴为'+desc+'。'+caption+'</figcaption>';
+ function frame(v,raw=calc(v)){
+  const px=x(v);
+  const points=cols.map((j,k)=>{
+   const [name,value]=raw[j];
+   const text=name+' '+number(value);
+   return {text,legend:(discrete?'● ':['━ ','┄ ','⋯ '][k])+text,py:Number.isFinite(value)?y(value):null};
+  });
+  return {px,points,axis:px>106&&px<278?v+unit:'',label:desc+'为 '+v+unit+' 时，'+points.map(p=>p.text).join('，')};
+ }
+ const chart={base,colors,frame,maxima,caption:'横轴为'+desc+'。'+caption};
+ chartCache.set(n,chart);
+ return chart;
+}
+function trialPlot(n,v){
+ const {base,colors,frame,caption}=chartFor(n);
+ const {px,points,axis,label}=frame(v);
+ const legend=points.map((p,i)=>'<span style="color:'+colors[i]+'">'+Study.esc(p.legend)+'</span>').join('');
+ const marks=points.map((p,i)=>'<circle cx="'+px+'" cy="'+(p.py??0)+'" visibility="'+(p.py===null?'hidden':'visible')+'" r="'+(5-i)+'" fill="'+colors[i]+'"/>').join('');
+ return '<div class="series">'+legend+'</div><svg viewBox="0 0 340 177" role="img" aria-label="'+Study.esc(label)+'">'+base+
+  '<g class="cursor"><path d="M'+px+' 18V148" stroke="currentColor" stroke-dasharray="3 3" opacity=".6"/>'+
+  '<text x="'+px+'" y="166" text-anchor="middle">'+Study.esc(axis)+'</text>'+marks+'</g></svg><figcaption>'+Study.esc(caption)+'</figcaption>';
+}
+function mountPlot(el,n,v){
+ el.innerHTML=trialPlot(n,v);
+ const {frame}=chartFor(n),svg=el.querySelector('svg'),cursor=el.querySelector('.cursor path'),axis=el.querySelector('.cursor text');
+ const dots=el.querySelectorAll('.cursor circle'),legend=el.querySelectorAll('.series span');
+ return (value,rows)=>{
+  const f=frame(value,rows);
+  svg.setAttribute('aria-label',f.label);
+  cursor.setAttribute('d','M'+f.px+' 18V148');
+  axis.setAttribute('x',f.px);
+  axis.textContent=f.axis;
+  f.points.forEach(({legend:text,py},i)=>{
+   dots[i].setAttribute('cx',f.px);
+   dots[i].setAttribute('cy',py??0);
+   dots[i].setAttribute('visibility',py===null?'hidden':'visible');
+   legend[i].textContent=text;
+  });
+ };
 }

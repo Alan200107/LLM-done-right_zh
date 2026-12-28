@@ -400,7 +400,8 @@ book.push({
       "cite": [
         30
       ],
-      "v": ""
+      "v": "",
+      "otherLabel": "完整证明"
     },
     {
       "ids": [

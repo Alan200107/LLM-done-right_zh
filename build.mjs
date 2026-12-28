@@ -67,6 +67,12 @@ const catalog=chapters.map(c=>{
   for(const [i,[t,m,k,_,b]] of c.ps.entries()){
     const where=n+'/'+(i+1);
     assert(t&&m&&b,where);
+    const pids=new Set();
+    for(const attr of b.matchAll(/\sdata-pid\b(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/gi)){
+      const pid=attr[1]??attr[2]??attr[3]??'';
+      assert(/^[\w.-]{1,100}$/.test(pid),where+' 无效的 data-pid '+pid);
+      unique(pids,pid,where+' data-pid');
+    }
     for(const x of b.matchAll(/\sid\s*=\s*(["'])(.*?)\1/gi))unique(ids,x[2],where);
     for(const x of b.matchAll(/\s(?:href|src)\s*=\s*(["'])([^]*?)\1/gi)){
       const url=x[2],h=url.match(/^#(?:c(\d+))?p(\d+)$/);
@@ -108,6 +114,7 @@ const catalog=chapters.map(c=>{
     unique(all,p.id,n);
     assert.equal(p.n,n);
     page(p.page);p.cite.forEach(page);
+    for(const key of ['label','otherLabel'])if(key in p)assert(typeof p[key]==='string'&&p[key].trim(),p.id+' '+key);
     assert(['partial','full'].includes(p.status)&&p.loc&&p.answer&&p.scope,p.id);
     for(const href of [p.url,...(p.other?[p.other]:[]),...(p.support?[p.support[1]]:[])])external(href,p.id);
     if(p.status==='partial')stats.partial++;
@@ -116,7 +123,8 @@ const catalog=chapters.map(c=>{
   });
   stats.pages+=pages.length;stats.sections+=labs.length;stats.cases+=eg.length;
   stats.tests+=tests.length;stats.references+=ref.length;
-  const widget=n<3?c.ps.findIndex(p=>p[4].includes('<div class="widget"'))+1:undefined;
+  const widgets=n<3?c.ps.flatMap(([t,,,,b],i)=>b.includes('<div class="widget"')?[[i+1,t]]:[]):undefined;
+  const widget=widgets?.[0]?.[0];
   if(n<3)page(widget);
   let practice;
   if(n>=3){
@@ -125,16 +133,16 @@ const catalog=chapters.map(c=>{
     page(p);
     practice=[t,p,[desc,example,rule,...calc(initial).map(x=>x[0]),prompt].join(' ')];
   }
-  return {n,name,question,need,...needOf(c),starts,labs,q,paper,topic,bridge,story,focus,pages,eg,tests,ref,widget,practice};
+  return {n,name,question,need,...needOf(c),starts,labs,q,paper,topic,bridge,story,focus,pages,eg,tests,ref,widget,widgets,practice};
 });
 for(const id of targets)assert(all.has(id),'缺少目标 '+id);
 function slip(p){
   const a=(url,label)=>'<a href="'+esc(url)+'">'+esc(label)+' ↗</a>';
   const alt=p.other&&p.other.split('#')[0]!==p.url.split('#')[0];
   return '<article class="slip" id="lite-'+p.id+'"><h3>'+esc(p.ask)+'</h3><p>'+esc(p.answer)+'</p><small>'+
-    (p.status==='partial'?'部分核对　':'')+esc(p.scope)+'</small>'+a(p.url,p.author+' · '+p.title)+
+    (p.status==='partial'?'部分核对　':'')+esc(p.scope)+'</small>'+a(p.url,p.author+' · '+p.title+(p.label?'（'+p.label+'）':''))+
     '<small>'+esc(p.loc)+'</small>'+(p.support?a(p.support[1],p.support[0])+'　':'')+
-    (alt?a(p.other,p.id==='r02-05'?'原刊节选（可能需登录）':p.id==='r11-01'?'完整证明':'其他来源')+'　':'')+
+    (alt?a(p.other,p.otherLabel||'其他来源')+'　':'')+
     '<a class="minilink" href="#lite">回到目录 ↑</a></article>';
 }
 const lite='<div class="paperLite" id="lite"><h1>大语言模型的数学原理</h1><strong>随身复习 · 论文选读</strong><small>当前为静态阅读模式。选择章节即可阅读论文卡。完整教材、搜索和进度保存需要 JavaScript。</small><div class="ix">'+

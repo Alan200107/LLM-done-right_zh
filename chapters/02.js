@@ -497,7 +497,9 @@ book.push({
       "cite": [
         30
       ],
-      "v": ""
+      "v": "",
+      "label": "原刊 DOI",
+      "otherLabel": "原刊节选（可能需登录）"
     },
     {
       "ids": [

@@ -21,13 +21,40 @@ const Study=(()=>{
 
   const shards=new Set(),full={};
   function addIndex(id,data){Object.assign(full,data);shards.add(id)}
-  function loadIndex(){
-    return Promise.allSettled(groups.map((_,i)=>script('assets/search/'+(i+1)+'.js',()=>shards.has(i+1))));
+  const indexesFor=n=>groups.flatMap(([a,b],i)=>!n||(a<=n&&n<=b)?[i+1]:[]);
+  const fullIndex=n=>indexesFor(n).every(id=>shards.has(id));
+  function loadIndex(n=0){
+    return Promise.allSettled(indexesFor(n).filter(id=>!shards.has(id)).map(id=>
+      script('assets/search/'+id+'.js',()=>shards.has(id))));
+  }
+  // Reuse requests in flight. Cached results render once, even on rapid edits.
+  const searches=new WeakMap();
+  function indexedSearch(box,words,n,paint){
+    const run={};
+    searches.set(box,run);
+    if(!words.length||fullIndex(n))return paint('');
+    paint('正在载入全文索引…　');
+    return loadIndex(n).then(()=>{
+      if(searches.get(box)!==run||!box.isConnected)return;
+      paint(fullIndex(n)?'':'部分索引未载入，可重新输入以重试。');
+    });
   }
   function body(r){
     const chapter=full[r.n];
     if(!chapter)return '';
-    return r.id&&r.id[0]!=='s'?chapter.cards[r.id]||'':chapter.body[r.page-1]||'';
+    // Section and lab hits refer to a page. Only examples, papers and quizzes have card text.
+    return /^[eqr]/.test(r.id||'')?chapter.cards[r.id]||'':chapter.body[r.page-1]||'';
+  }
+  function spot(c,p){
+    const page=c.pages[p.p-1];
+    if(p.slug==='lab'){
+      const item=c.practice?.[1]===p.p?c.practice[0]:c.widgets?.find(([k])=>k===p.p)?.[1];
+      if(item||p.p===c.widget)return {slug:'lab',title:'动手验算　'+(item||page)};
+    }
+    if(['topic','bridge'].includes(p.slug)&&c[p.slug]?.[0]===p.p){
+      return {slug:p.slug,title:(p.slug==='bridge'?'延伸专题　':'专题　')+c[p.slug][1]};
+    }
+    return {slug:'',title:page};
   }
   const rows=[];
   for(const c of catalog){
@@ -39,6 +66,9 @@ const Study=(()=>{
       const [t,p,words]=c.practice;
       add('验算',t,'lab'+c.n,words,'lab'+c.n,p);
     }
+    for(const [p,t] of c.widgets||[]){
+      add('验算',t,'lab'+c.n+'p'+p,'','lab'+c.n+'p'+p,p);
+    }
     for(const [id,title,name,keys] of c.eg)add('例解',title,'review-'+id,[name,...keys].join(' '),id);
     c.labs.forEach(([num,name],i)=>add('小节',num+'　'+name,'c'+c.n+'p'+c.starts[i]));
     c.tests.forEach((title,i)=>add('习题',title,'review-q'+c.n+'-'+i,'自测','q'+c.n+'-'+i));
@@ -46,17 +76,36 @@ const Study=(()=>{
     c.pages.forEach((title,i)=>add('教材',title,'c'+c.n+'p'+(i+1),'第 '+(i+1)+' 页','',i+1));
   }
   const terms=q=>[...new Set(q.toLowerCase().trim().split(/\s+/).filter(Boolean))];
+  // Keep the raw TeX searchable. Only simplify the visible snippet when that
+  // preserves the user's literal search terms.
+  function snippet(content,words,fallback=''){
+    const raw=[content,fallback].filter(Boolean).join('　').replace(/\s+/g,' ').trim();
+    const plain=raw.replace(/\\(?:left|right|bigg?|Bigg?)\b/g,'')
+      .replace(/\\(?:mathrm|mathbf|mathit|operatorname|text)\{([^{}]*)\}/g,'$1')
+      .replace(/\\(?:,|;|!|quad\b|qquad\b)/g,' ').replace(/\s+/g,' ');
+    const lower=plain.toLowerCase(),original=raw.toLowerCase();
+    const s=words.some(w=>original.includes(w)&&!lower.includes(w))?raw:plain;
+    const normalized=s.toLowerCase();
+    const matches=words.map(w=>[normalized.indexOf(w),w.length]).filter(([p])=>p>=0).sort((a,b)=>a[0]-b[0]);
+    if(!matches.length)return s.slice(0,96)+(s.length>96?'…':'');
+    const windows=[],pad=matches.length===1?36:19;
+    for(const [pos,len] of matches){
+      const a=Math.max(0,pos-pad),b=Math.min(s.length,pos+len+pad);
+      const prev=windows.at(-1);
+      if(prev&&a<=prev[1]+6)prev[1]=Math.max(b,prev[1]);
+      else if(windows.length<4)windows.push([a,b]);
+    }
+    return (windows[0][0]?'…':'')+windows.map(([a,b])=>s.slice(a,b)).join(' … ')+(windows.at(-1)[1]<s.length?'…':'');
+  }
   function results(words){
     const found=[];
     for(const r of rows){
       const title=r.title.toLowerCase(),meta=r.meta.toLowerCase(),content=body(r),rest=content.toLowerCase();
       if(!words.every(w=>title.includes(w)||meta.includes(w)||rest.includes(w)))continue;
       const score=words.reduce((s,w)=>s+(title.includes(w)?5:meta.includes(w)?2:1),0);
-      const useText=words.some(w=>rest.includes(w));
-      const ctx=useText?content:r.meta;
-      const indices=words.map(w=>ctx.toLowerCase().indexOf(w)).filter(i=>i>=0);
-      const start=Math.max(0,Math.min(ctx.length,...indices)-27),end=start+96;
-      found.push({...r,score,snippet:(start?'…':'')+ctx.slice(start,end)+(ctx.length>end?'…':'')});
+      const missing=words.filter(w=>!title.includes(w));
+      const context=missing.some(w=>rest.includes(w))?content:'';
+      found.push({...r,score,snippet:snippet(context,missing,r.meta)});
     }
     return found.sort((a,b)=>b.score-a.score);
   }
@@ -77,26 +126,24 @@ const Study=(()=>{
     }
     return out;
   }
-  let serial=0;
   function search(el,count,box,link){
-    const id=++serial,words=terms(el.value);
+    const words=terms(el.value);
     if(!words.length){
+      searches.delete(box);
       count.textContent='可用空格组合多个关键词，例如“梯度 归一化”。';
       box.replaceChildren();return;
     }
     function paint(note){
-      if(id!==serial||!el.isConnected)return;
+      if(!el.isConnected)return;
       const found=results(words);
       count.textContent=note+'找到 '+found.length+' 条'+(found.length>80?'，显示前 80 条。可增加关键词缩小范围。':'');
       box.innerHTML=found.slice(0,80).map(r=>link(r.dest,
         '<small>'+r.type+'　·　第 '+r.n+' 章'+(r.page?'　/　第 '+r.page+' 页':'')+'</small><b>'+
         highlight(r.title,words)+'</b><span>'+highlight(r.snippet,words)+'</span>')).join('');
     }
-    if(shards.size===groups.length)return paint('');
-    paint('正在载入全文索引…　');
-    loadIndex().then(()=>paint(shards.size===groups.length?'':'部分索引未载入，可重新输入以重试。'));
+    return indexedSearch(box,words,0,paint);
   }
-  const editing=e=>e.isComposing||e.target.closest('input,select,textarea,[contenteditable="true"]');
+  const editing=e=>e.isComposing||e.target.isContentEditable||e.target.closest('input,select,textarea');
   const shortcut=e=>!e.altKey&&!editing(e)&&((e.ctrlKey||e.metaKey)?e.key.toLowerCase()==='k':e.key==='/');
   const needs=(c,link)=>'<div class="needs"><b>先修</b>　'+[...c.prereq.map(n=>link(n,'第 '+n+' 章')),esc(c.math)].filter(Boolean).join('、')+'</div>';
 
@@ -137,12 +184,42 @@ const Study=(()=>{
     const r={...(laterFirst?y:x),size:x.size,seen:unique(x.seen,y.seen),later:unique(x.later,y.later),
       hist:(laterFirst?unique(y.hist,x.hist):unique(x.hist,y.hist)).slice(0,180),plans:{...x.plans}};
     for(const [id,plan] of Object.entries(y.plans||{})){
-      if(!r.plans[id]||plan.set>r.plans[id].set)r.plans[id]=plan;
+      const old=r.plans[id];
+      if(!old||plan.set>old.set||(plan.set===old.set&&!plan.at))r.plans[id]=plan;
     }
     s.lastView=(r.time||0)>(s.at[s.last]?.time||0)||(!s.last&&r.last)?'review':'book';
     s.review=r;
     return s;
   }
   const due=(r,id)=>!!r.plans?.[id]?.at&&r.plans[id].at<=Date.now();
-  return {script,addIndex,loadIndex,body,terms,results,highlight,search,editing,shortcut,needs,assignIds,locate,merged,due};
+  function planLabel(r,id){
+    const at=r.plans?.[id]?.at;
+    return at?(due(r,id)?'已到期 · ':'计划 · ')+new Date(at).toLocaleDateString('zh-CN'):'';
+  }
+  function plan(r,id,days){
+    const now=Date.now(),date=new Date(now);
+    date.setDate(date.getDate()+days);date.setHours(0,0,0,0);
+    // Zero is a cancellation record. A merge with an older backup must not revive it.
+    const set=Math.max(now,(r.plans[id]?.set||0)+1);
+    r.plans[id]={at:days?date.getTime():0,set};
+  }
+  function complete(r,id){
+    if(!r.seen.includes(id))r.seen.push(id);
+    if(r.scope==='hold')r.later=r.later.filter(x=>x!==id);
+    if(due(r,id))plan(r,id,0);
+  }
+  function neighbor(pool,current,step){
+    if(!pool.length)return;
+    const i=pool.indexOf(current);
+    return i<0?(step<0?pool.at(-1):pool[0]):pool[(i+step+pool.length)%pool.length];
+  }
+  function reviewKey(e,kind){
+    if(editing(e)||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return '';
+    if(e.key==='ArrowLeft')return 'prev';
+    if(e.key==='ArrowRight')return 'next';
+    if(kind==='q'&&!e.repeat&&e.key.toLowerCase()==='a')return 'solution';
+    return '';
+  }
+  return {esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
+    assignIds,locate,merged,spot,due,planLabel,plan,complete,neighbor,reviewKey};
 })();

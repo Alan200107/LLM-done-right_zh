@@ -98,11 +98,106 @@ test('26 diagrams render endpoints and defaults, including softmax overflow',()=
 test('independent Python checks agree with each displayed default',()=>{
   const {run}=context();
   const lines=execFileSync('python3',['scripts/check.py'],{encoding:'utf8'}).trim().split('\n');
-  assert.equal(lines.length,10);
+  assert.equal(lines.length,28);
   for(const line of lines){
     const [n,...values]=line.split(' ').map(Number),lab=run('labs['+n+']');
-    const rows=lab[10](lab[7]);
+    const rows=n===1?run('prefixTrial(.25,10)').map(x=>['',x]):
+      n===2?run('lossTrial(.75,.25,9,.2,.21).flat()').map(x=>['',x]):lab[10](lab[7]);
     assert.equal(values.length,rows.length);
     values.forEach((x,i)=>assert(Math.abs(x-rows[i][1])<1e-8,'chapter '+n));
   }
+});
+
+test('completion retires a due card, keeps independent favorites and survives backup merge',()=>{
+  const {study}=context(),id='e2-1';
+  const make=()=>({seen:[],later:[id],scope:'due',plans:{[id]:{at:1,set:10}},hist:[id]});
+  const r=make(),old=make(),pool=()=>[id].filter(k=>study.due(r,k));
+  assert.equal(pool().length,1);
+  assert.match(study.planLabel(r,id),/已到期/);
+  study.complete(r,id);
+  assert.equal(pool().length,0);
+  assert.equal(r.plans[id].at,0);
+  assert.deepEqual(r.seen,[id]);assert.deepEqual(r.later,[id]);
+  const state=review=>({seen:{},at:{},finish:{},fav:[],log:[],review});
+  for(const [a,b] of [[r,old],[old,r]])assert(!study.due(study.merged(state(a),state(b)).review,id));
+  study.plan(r,id,3);
+  const scheduled=r.plans[id].at;
+  assert(scheduled>Date.now());assert.match(study.planLabel(r,id),/计划/);
+  study.complete(r,id);
+  assert.equal(r.plans[id].at,scheduled);
+  assert.deepEqual(r.seen,[id]);
+  study.plan(r,id,0);assert.equal(study.planLabel(r,id),'');
+});
+test('review shortcuts leave Space, typing and modifier keys alone, including out-of-pool navigation',()=>{
+  const {study}=context(),pool=['A','B','C'];
+  const key=(key,options={})=>study.reviewKey({key,target:{closest:()=>null},...options},'q');
+  assert.equal(key(' '),'');assert.equal(key('a'),'solution');assert.equal(key('a',{ctrlKey:true}),'');
+  assert.equal(key('a',{isComposing:true}),'');assert.equal(key('a',{repeat:true}),'');
+  assert.equal(key('ArrowRight',{target:{closest:()=>true}}),'');
+  assert.equal(key('ArrowLeft'),'prev');assert.equal(key('ArrowRight'),'next');
+  assert.equal(study.neighbor([],null,-1),undefined);
+  for(const [item,step,want] of [['other',-1,'C'],['other',1,'A'],['A',-1,'C'],['C',1,'A']]){
+    assert.equal(study.neighbor(pool,item,step),want);
+  }
+});
+test('review search loads the chosen part only, drops obsolete requests, recovers from an error, and paints warm results once',async()=>{
+  const {study,log,run}=context(),box={isConnected:true},notes=[];
+  const request=()=>study.indexedSearch(box,['投机'],22,s=>notes.push(s));
+  const a=request(),b=request();
+  assert.equal(log.length,1);assert(log[0].src.endsWith('search/6.js'));
+  log[0].onerror();
+  await Promise.all([a,b]);
+  assert.equal(notes.length,3);
+  assert.match(notes[0],/正在载入/);assert.match(notes.at(-1),/未载入/);
+  const retry=request();
+  run(read('assets/search/6.js'));log[1].onload();
+  await retry;assert.equal(notes.at(-1),'');
+  notes.length=0;
+  await request();assert.deepEqual(notes,['']);assert.equal(log.length,2);
+  assert(study.body({id:'lab22',n:22,page:20}).length>20);
+  assert(study.body({id:'q22-1',n:22}).length>20);
+});
+test('snippets cover far-apart literal hits, preserve searchable TeX and escape markup',()=>{
+  const {study}=context(),raw='目标'+'甲'.repeat(260)+'<img>草稿';
+  const clipped=study.snippet(raw,['目标','草稿']);
+  assert(clipped.length<140);
+  const html=study.highlight(clipped,['目标','草稿']);
+  assert.match(html,/<mark>目标<\/mark>.*&lt;img&gt;<mark>草稿<\/mark>/);
+  const formula='概率 \\left(x\\right)';
+  assert.equal(study.snippet(formula,['概率']),'概率 (x)');
+  assert(study.snippet(formula,['\\left']).includes('\\left'));
+});
+test('both reader and guide use distinct titles for labs, bridges and topics',()=>{
+  const {study,run}=context();
+  const c=run('catalog[5]');
+  for(const slug of ['bridge','topic']){
+    const label=study.spot(c,{p:c[slug][0],slug});
+    assert.equal(label.slug,slug);assert(label.title.includes(c[slug][1]));
+  }
+  assert(study.spot(c,{p:c.practice[1],slug:'lab'}).title.includes(c.practice[0]));
+  const first=run('catalog[0]');
+  assert.equal(first.widgets.length,2);
+  for(const [p,t] of first.widgets)assert.equal(study.spot(first,{p,slug:'lab'}).title,'动手验算　'+t);
+  assert.match(read('read.html'),/<meta name="theme-color"/);
+});
+test('moving the chapter 14 slider preserves all 998 background samples and uses only value updates',()=>{
+  const {run}=context();
+  run(`
+    const el=()=>({setAttribute(k,v){this[k]=String(v)}});
+    const svg=el(),cursor=el(),axis=el(),dots=[el(),el()],labels=[el(),el()];
+    let count=0,art='';
+    const root={
+      set innerHTML(s){count++;art=s},
+      querySelector:s=>s==='svg'?svg:s==='.cursor path'?cursor:axis,
+      querySelectorAll:s=>s==='.cursor circle'?dots:labels
+    };
+    const update=mountPlot(root,14,100),same=chartFor(14);
+    for(let n=2;n<=500;n++)update(n,labs[14][10](n));
+  `);
+  assert.equal(run('count'),1);
+  assert.equal(run('art').match(/<circle /g).length,998+2);
+  assert.equal(run('chartFor(14)===same'),true);
+  assert.equal(run('dots[0].cx'),'322');
+  assert.match(run('svg["aria-label"]'),/500/);
+  assert.match(run('labels[1].textContent'),/0.002/);
 });

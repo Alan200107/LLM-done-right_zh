@@ -97,10 +97,149 @@ def compensate():
     return v, loss(0), loss(v)
 
 
-examples = {3: tokenization, 6: rope, 8: experts, 13: budget, 19: preference,
-            22: rejection, 25: pass_at_k, 26: data_parallel, 27: stable_attention, 28: compensate}
+def prefixes():
+    # 两种转移的平均自信息，和三种停笔模型连续存活十步的概率。
+    h = -fsum(x * log(x, 2) for x in (.25, .75))
+    a = b = c = 1.
+    for t in range(1, 11):
+        a *= .5
+        b *= t / (t + 1)
+        c *= 1 - 1 / (t + 1)**2
+    return h, a, b, c
+
+
+def information():
+    # 四个实验依次为打分、前缀权重、语料平均与局部二次近似。
+    def cross(p, q):
+        return -p * log(q) - (1 - p) * log(1 - q)
+    entropy = cross(.75, .75)
+    first = cross(.75, .25) - entropy
+    p, q = .2, .21
+    change = log(q * (1 - p) / (p * (1 - q)))
+    return (entropy, entropy, first + .75 * log(2), first + .25 * log(2),
+            1 / 10, .5, cross(p, q) - cross(p, p),
+            (q - p)**2 / (2 * p * (1 - p)), .5 * p * (1 - p) * change**2)
+
+
+def negatives():
+    positives, noise = .12, 4 * .02
+    return positives, noise, log(positives / noise), positives / (positives + noise)
+
+
+def tied_scores():
+    weights = [exp(s) for s in (2, 2, 0)]
+    probs = [w / fsum(weights) for w in weights]
+    return probs[0], probs[-1], -fsum(p * log(p) for p in probs)
+
+
+def normalization():
+    # 沿三个方向分别做中心差分，独立验证雅可比的长度倍率。
+    x = [-1, 0, 1]
+    def along(u):
+        def norm(h):
+            z = [a + h * b for a, b in zip(x, u)]
+            centered = [a - fsum(z) / 3 for a in z]
+            scale = sqrt(fsum(a*a for a in centered) / 3 + .1)
+            return [a / scale for a in centered]
+        h = 1e-5
+        diff = [(a-b)/(2*h) for a, b in zip(norm(h), norm(-h))]
+        return sqrt(fsum(d*d for d in diff) / fsum(t*t for t in u))
+    return along([1, 1, 1]), along(x), along([1, -2, 1])
+
+
+def descent():
+    seq = [1.]
+    for _ in range(4):
+        seq.append(seq[-1] - .15 * 4 * seq[-1])
+    return seq[1], seq[2], seq[4]**2
+
+
+def kernel():
+    a, b = exp(-.2), exp(-2)
+    return a, b, (a*a + b*b) / 2
+
+
+def windows():
+    # 每篇先累加 20 个对角项和 20×19 个非对角项。
+    var = 10 * (20 + 20 * 19 * .3) / 200**2
+    return var, 1 / var, sqrt(200 * var)
+
+
+def reweight():
+    p = .1
+    w = .5 / p
+    mean = p * w
+    return w, mean, p * (w - mean)**2 + (1-p) * mean**2
+
+
+def bounded_attention():
+    n = 100
+    return exp(2) / (exp(2) + (n-1) * exp(-2)), 1 / n, log(n-1)
+
+
+def coin():
+    a, b = .75**3 * .25, .25**3 * .75
+    return a/(a+b), b/(a+b), (.75*a + .25*b)/(a+b)
+
+
+def one_step():
+    # 单个标准正态输入的二阶矩和四阶矩分别为 1 与 3。
+    def risk(eta):
+        return 1 - 2 * eta + 3 * eta**2
+    return 1/3, risk(1/3), risk(1)
+
+
+def interaction():
+    def read(a, b):
+        return .2*a + .3*b + .5*a*b
+    remove = read(1, 1) - read(0, 1)
+    add = read(1, 0) - read(0, 0)
+    return remove, add, remove - add
+
+
+def rank():
+    r = 8
+    return 2*64*r, 2*64*r - r*r, 64**2
+
+
+def baseline():
+    # 四个独立对称符号，令奖励等于得分函数，精确枚举 16 组结果。
+    from itertools import product
+    own = leave = 0.
+    for draws in product([-1, 1], repeat=4):
+        x = draws[0]
+        own += x*(x - sum(draws)/4)/16
+        leave += x*(x - sum(draws[1:])/3)/16
+    return own, leave, leave - own
+
+
+def regularized():
+    weights = [.2 * exp(1), .8]
+    p = weights[0] / sum(weights)
+    cost = p * log(p/.2) + (1-p) * log((1-p)/.8)
+    return p, cost, p-cost
+
+
+def voting():
+    p = .4
+    dist = [comb(3, k) * p**k * (1-p)**(3-k) for k in range(4)]
+    return p, sum(dist[2:]), sum(dist[1:])
+
+
+def retrieve():
+    # 先选中东九，再分别沿用原卡或重抽。
+    same, wrong = .5*(.8 + .2*.5), .5*.2*.5
+    return same, wrong, 2 * wrong
+
+
+examples = dict(enumerate([
+    prefixes, information, tokenization, negatives, tied_scores, rope, normalization,
+    experts, descent, kernel, windows, reweight, budget, bounded_attention, coin,
+    one_step, interaction, rank, preference, baseline, regularized, rejection,
+    voting, retrieve, pass_at_k, data_parallel, stable_attention, compensate
+], start=1))
 if __name__ == '__main__':
     for n in (map(int, sys.argv[1:]) if sys.argv[1:] else examples):
         if n not in examples:
             sys.exit('可复算的章号为 ' + ', '.join(map(str, examples)))
-        print(n, ' '.join(f'{v:.10g}' for v in examples[n]()))
+        print(n, ' '.join(f'{v:.13g}' for v in examples[n]()))

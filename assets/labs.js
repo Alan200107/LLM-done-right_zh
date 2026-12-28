@@ -29,3 +29,61 @@ const labs={
 27:[0,'给分数整体加一千','公共平移量','',0,1000,10,0,'开篇三项分数一起加上 c。值仍为 2、5、8。先按前两项与最后一项切块，再把摘要移到共同最大值。','同一平移量在每个差中被约掉。直接取指数的中间值可能溢出。',c=>{let a=c+Math.log(2),b=c+Math.log(4),r=Math.exp(a-b);return [['合并后的指数和',1.5*r+1],['稳定输出',(6*r+8)/(1.5*r+1)],['直接计算',(2*Math.exp(c)+5*Math.exp(a)+8*Math.exp(b))/(Math.exp(c)+Math.exp(a)+Math.exp(b))]]},'向右移到 1000。检查无穷大除以无穷大时，为什么只能相信稳定公式。'],
 28:[4,'补偿方向能减少多少损失','相关系数 ρ','',-.95,.95,.05,.9,'二次目标为 δ₁²+2ρδ₁δ₂+δ₂²，固定第一项改变量 δ₁=−0.49，暂时允许第二项连续取值。','配方得到 (δ₂+ρδ₁)²+(1−ρ²)δ₁²，所以最佳补偿是 0.49ρ。',r=>[['第二项改变量',.49*r],['直接固定的损失',.49**2],['最优补偿后的损失',(1-r*r)*.49**2]],'把相关系数从正改为负。为什么补偿的方向反过来，但节省的损失相同？']
 };
+
+// The first two chapters have multiple experiments rather than a single curve.
+function prefixTrial(p,n){
+ const entropy=p>0&&p<1?-p*Math.log2(p)-(1-p)*Math.log2(1-p):0;
+ return [entropy,2**(-n),1/(n+1),(n+2)/(2*n+2)];
+}
+function lossTrial(r,q,k,p,a){
+ const ln=Math.log,risk=x=>-.75*ln(x)-.25*ln(1-x);
+ const kl=(u,v)=>u*ln(u/v)+(1-u)*ln((1-u)/(1-v)),logit=x=>ln(x/(1-x));
+ const first=kl(.75,q);
+ return [
+  [risk(r),risk(.75)],[first+.75*ln(2),first+q*ln(2)],[1/(1+k),.5],
+  [kl(p,a),(p-a)**2/(2*p*(1-p)),p*(1-p)*(logit(a)-logit(p))**2/2]
+ ];
+}
+function labOne(){
+ function draw(){
+  const p=+$('#errorRate').value/100,n=+$('#steps').value;
+  const [h,...probs]=prefixTrial(p,n);
+  $('#pr').textContent=Math.round(p*100)+'%';
+  $('#length').style.width=h*100+'%';
+  $('#hlong').textContent=h.toFixed(3)+' bit';
+  $('#compare').textContent='多看一位，平均节省 '+(1-h).toFixed(3)+' bit。'+
+   (p===.5?' 此时抄写和翻转的机会相同。':p>.5?' 更常翻转时，反过来猜更有利。':p===0?' 完全照抄，下一位就确定了。':' 试试把翻转概率调到 50%。');
+  $('#step').textContent=n;
+  const marker=$('#moving');
+  marker.setAttribute('transform','translate('+(46+36*n)+' 0)');
+  marker.style.visibility=n<=12?'visible':'hidden';
+  probs.forEach((v,i)=>{
+   marker.querySelectorAll('circle')[i].setAttribute('cy',153-132*v);
+   $(['#aa','#ab','#ac'][i]).textContent='甲乙丙'[i]+'　'+(v<.0001?v.toExponential(2):v.toFixed(4));
+  });
+ }
+ $('#steps').oninput=$('#errorRate').oninput=draw;
+ draw();
+}
+function labTwo(){
+ function bars(n,labels,values,cap,places=4){
+  const scale=Math.max(...values,.000001);
+  $('#b'+n).innerHTML=values.map((x,i)=>'<div class="result"><span>'+labels[i]+'</span><div><i style="width:'+Math.max(0,100*x/scale)+'%"></i></div><b>'+x.toFixed(places)+'</b></div>').join('');
+  $('#c'+n).textContent=cap;
+ }
+ function draw(){
+  const inputs=[1,2,3,4,5].map(i=>{
+   const v=+$('#r'+i).value;
+   $('#v'+i).textContent=i===3?v:v+'%';
+   return i===3?v:v/100;
+  });
+  const [risk,path,freq,kl]=lossTrial(...inputs);
+  const d=path[0]-path[1];
+  bars(1,['期望损失','可达到的最低值'],risk,'偏离真实报价多付 '+Math.max(0,risk[0]-risk[1]).toFixed(4)+' nat。');
+  bars(2,['完整路径 KL','错用模型权重'],path,(d===0?'两种前缀权重恰好一致。':'换权重后'+(d>0?'少算':'多算')+Math.abs(d).toFixed(4)+' nat。')+'只有第一步的模型分布被改变。');
+  bars(3,['词元等权','篇内先平均'],freq,'两行显示各自学到的最优概率。长度为 1 时二者相同。');
+  bars(4,['精确 KL','概率坐标近似','对数优势近似'],kl,'单位为 nat。试试把两个概率拉远，观察两种局部近似各自的误差。',8);
+ }
+ $$('#reader .widget input').forEach(el=>el.oninput=draw);
+ draw();
+}

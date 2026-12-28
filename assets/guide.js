@@ -44,8 +44,8 @@ function side(){
 }
 function pageRef(p,i,kind){
  const c=C[p?.n];if(!Number.isInteger(p?.n)||!c||!Number.isInteger(p.p)||!c.pages[p.p-1])return;
- const extra=['topic','bridge','lab'].includes(p.slug)?p.slug:'';
- return {n:p.n,type:'教材',jump:kind?kind+i:'',dest:extra?extra+p.n:'c'+p.n+'p'+p.p,text:extra==='topic'?c.topic[1]:c.pages[p.p-1]};
+ const {title,slug}=Study.spot(c,p);
+ return {n:p.n,type:'教材',jump:kind?kind+i:'at'+p.n,dest:slug?slug+p.n:'c'+p.n+'p'+p.p,text:title};
 }
 function resume(){
  const a=byID.get(review.last),b=pageRef(state.at?.[state.last]),r=state.lastView==='review'?a||b:b||a;
@@ -97,7 +97,7 @@ function personal(){
  const fav=(state.fav||[]).map((p,i)=>pageRef(p,i,'fav')).filter(Boolean), recent=(state.log||[]).map((p,i)=>pageRef(p,i,'log')).filter(Boolean), use=xs=>(xs||[]).map(x=>byID.get(x)).filter(Boolean);
  const held=use(review.later),history=use(review.hist);
  const planned=use(Object.keys(review.plans||{})).filter(r=>review.plans[r.id].at).sort((a,b)=>review.plans[a.id].at-review.plans[b.id].at);
- const due=planned.filter(r=>Study.due(review,r.id));
+ const due=planned.filter(r=>Study.due(review,r.id)).map(r=>({...r,jump:'due'}));
  const later=planned.filter(r=>!Study.due(review,r.id)).map(r=>({...r,text:new Date(review.plans[r.id].at).toLocaleDateString('zh-CN')+'　'+r.text}));
  const saved=head('到期复习 · '+due.length)+(due.length?list(due):'<p>今天没有到期的卡片。在例解或自测下方可安排下次复习。</p>')+
  (later.length?head('接下来的复习')+list(later):'')+head('待复习 · '+held.length)+list(held)+head('教材书签 · '+fav.length)+list(fav);
@@ -105,7 +105,7 @@ function personal(){
  if(view==='recent')return heading('我的阅读','最近读过','')+last;
  if(view==='bookmarks')return heading('我的阅读','收藏','在复习卡下方点“待复习”，或在教材顶栏点“书签”。')+saved;
  return heading('本机记录','我的阅读','读完一章后，在教材顶栏点“标为已读”。复习卡单独记录进度。')+resume()+
- '<div class="goal">已读 '+catalog.filter(c=>done(c.n)).length+' 章　·　复习 '+use(review.seen).length+' 条　·　待复习 '+held.length+' 条</div><div class="actions big"><a href="#recent">最近读过</a><a href="#bookmarks">全部收藏</a>'+readTo('backup','导入与导出')+readTo('complete','已读章节')+'</div>'+saved;
+ '<div class="goal">已读 '+catalog.filter(c=>done(c.n)).length+' 章　·　复习 '+use(review.seen).length+' 条　·　待复习 '+held.length+' 条　·　到期 '+due.length+' 条</div><div class="actions big"><a href="#recent">最近读过</a><a href="#bookmarks">全部收藏</a>'+readTo('backup','导入与导出')+readTo('complete','已读章节')+'</div>'+saved;
 }
 function selection(){
  const test=view==='quiz',name=test?'自测':'例解';
