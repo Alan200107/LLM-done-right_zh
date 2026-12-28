@@ -1,38 +1,161 @@
-import { readFileSync as read, writeFileSync as write } from "node:fs";
-import { strict as assert } from "node:assert";
-import { fileURLToPath } from "node:url";
-process.chdir(fileURLToPath(new URL(".", import.meta.url)));
-
-const groups = [[1,4,"概率、信息与表示"],[5,8,"Transformer 的数学结构"],[9,13,"预训练、泛化与规模律"],[14,17,"表达能力与上下文学习"],[18,21,"微调、偏好与策略优化"],[22,25,"生成、推理与统计评估"],[26,28,"训练与推理系统"]];
-const ids = new Set(), targets = [], stats = {pages:0, sections:0, cases:0, tests:0, references:0};
-const catalog = Array.from({length:28}, (_,i) => {
-  const n=i+1;
-  const src=read('chapters/'+String(n).padStart(2,'0')+'.js','utf8').trim();
-  assert(src.startsWith('book.push(') && src.endsWith(');'));
-  const c=JSON.parse(src.slice(10,-2));
-  assert.equal(c.n,n);
-  const {name,question,starts,labs,q,paper,topic,focus}=c;
-  const pages=c.ps.map(p=>p[0]);
-  const eg=c.cases.map(({id,title,name,steps,ref})=>{
-    assert(!ids.has(id));
-    ids.add(id);
-    targets.push('e'+ref.replace('.','-'));
-    for(const [p,k,t] of steps)assert(pages[p-1] && k && t);
-    return [id,title,name,steps.map(s=>s[1]),steps[0][0]];
-  });
-  const tests=c.ps.slice(q-1,q+2).flatMap(p=>Array.from(p[4].matchAll(/<h4>\d+[　 ]+([\s\S]*?)<\/h4>/g),m=>m[1].replace(/<[^>]*>/g,'')));
-  assert.equal(tests.length,12);
-  assert.equal(eg.length,c.bridge?8:7);
-  const ref=c.papers.map(p=>[p.id,p.ask,p.title,p.author]);
-  stats.pages+=pages.length;
-  stats.sections+=labs.length;
-  stats.cases+=eg.length;
-  stats.tests+=tests.length;
-  stats.references+=ref.length;
-  return {n,name,question,starts,labs,q,paper,topic,focus,pages,eg,tests,ref};
-});
-for(const id of targets)assert(ids.has(id),id);
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {strict as assert} from 'node:assert';
+import {fileURLToPath} from 'node:url';
+import {Script} from 'node:vm';
+process.chdir(fileURLToPath(new URL('.',import.meta.url)));
+const read=f=>readFileSync(f,'utf8');
+const check=process.argv.includes('--check');
+const out=new Map();
+const groups=[[1,4,"概率、信息与表示"],[5,8,"Transformer 的数学结构"],[9,13,"预训练、泛化与规模律"],[14,17,"表达能力与上下文学习"],[18,21,"微调、偏好与策略优化"],[22,25,"生成、推理与统计评估"],[26,28,"训练与推理系统"]];
+const pad=n=>String(n).padStart(2,'0');
 const json=o=>JSON.stringify(o).replaceAll('<','\\u003c');
-write('assets/catalog.js','const groups='+json(groups)+',catalog='+json(catalog)+';\n');
-write('learn/index.zh.html',read('index.html','utf8').replaceAll('href="assets/','href="../assets/').replaceAll('src="assets/','src="../assets/').replaceAll('href="read.html','href="../read.html'));
-console.log(stats);
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const chapters=Array.from({length:28},(_,i)=>{
+  const file='chapters/'+pad(i+1)+'.js',src=read(file).trim();
+  assert(src.startsWith('book.push(')&&src.endsWith(');'),file);
+  const c=JSON.parse(src.slice(10,-2));
+  assert.equal(c.n,i+1,file);
+  return c;
+});
+const text=s=>s.replace(/<math\b[^]*?<annotation\b[^>]*>([^]*?)<\/annotation>[^]*?<\/math>/gi,' $1 ')
+  .replace(/<[^>]+>/g,' ').replace(/&(amp|lt|gt|quot|nbsp|#39);/g,(_,name)=>({amp:'&',lt:'<',gt:'>',quot:'"',nbsp:' ','#39':"'"}[name]))
+  .replace(/\s+/g,' ').trim();
+const valid=(n,p)=>Number.isInteger(p)&&p>0&&p<=chapters[n-1]?.ps.length;
+const all=new Set(),targets=new Set(),links=new Set();
+function unique(ids,id,label){
+  assert(id&&!ids.has(id),label+' 重复或空 ID '+id);
+  ids.add(id);
+}
+function external(url,label){
+  assert(typeof url==='string'&&/^https:\/\/[^/\s]/i.test(url)&&!/[\s\\<>"\u0000-\u001f]|v\d+v\d+|%(?![0-9a-f]{2})/i.test(url),label+' 外链格式 '+url);
+  const u=new URL(url);
+  assert(u.hostname&&!u.username&&!u.password,label+' URL '+url);
+  if(u.hostname==='arxiv.org'&&u.pathname.startsWith('/pdf/')){
+    assert(!u.hash||/^#page=[1-9]\d*$/.test(u.hash),url);
+  }
+  links.add(url);
+}
+function needOf(c){
+  const prereq=[];
+  const math=c.need.replace(/^第\s*([\d、–-]+)\s*章、?/,(_,list)=>{
+    for(const part of list.split('、')){
+      const [a,b=a]=part.split(/[-–]/).map(Number);
+      assert(a>0&&a<=b&&b<c.n,'前置关系 '+c.n);
+      for(let n=a;n<=b;n++)prereq.push(n);
+    }
+    return '';
+  });
+  assert(!math.startsWith('第')&&new Set(prereq).size===prereq.length,c.need);
+  return {prereq,math};
+}
+const trials=new Script(read('assets/labs.js')+'\n;labs').runInNewContext();
+const stats={pages:0,sections:0,cases:0,tests:0,references:0,partial:0,math:0};
+const template=read('templates/read.html'),baseIds=new Set();
+for(const m of template.matchAll(/\sid="([^"]+)"/g))unique(baseIds,m[1],'模板');
+const shards=groups.map(()=>({}));
+const catalog=chapters.map(c=>{
+  const {n,name,need,question,starts,labs,q,paper,topic,bridge,focus,story}=c;
+  const pages=c.ps.map(p=>p[0]),ids=new Set(baseIds);
+  const page=p=>assert(valid(n,p),'第 '+n+' 章页码越界 '+p);
+  assert.equal(starts.length,6);assert.equal(labs.length,starts.length);
+  assert(starts.every((p,i)=>!i||p>starts[i-1]));
+  assert(new Set(story).size===story.length,'story '+n);
+  [...starts,...story,q,q+8,paper,topic[0],...(bridge?[bridge[0]]:[])].forEach(page);
+  for(let j=1;j<=pages.length;j++)unique(ids,'p'+j,n);
+  const index={body:[],cards:{}};
+  shards[groups.findIndex(([a,b])=>a<=n&&n<=b)][n]=index;
+  for(const [i,[t,m,k,_,b]] of c.ps.entries()){
+    const where=n+'/'+(i+1);
+    assert(t&&m&&b,where);
+    for(const x of b.matchAll(/\sid\s*=\s*(["'])(.*?)\1/gi))unique(ids,x[2],where);
+    for(const x of b.matchAll(/\s(?:href|src)\s*=\s*(["'])([^]*?)\1/gi)){
+      const url=x[2],h=url.match(/^#(?:c(\d+))?p(\d+)$/);
+      if(h)assert(valid(h[1]?+h[1]:n,+h[2]),where+' 内链 '+url);
+      else external(url,where);
+    }
+    for(const x of b.matchAll(/\bdata-recap="([^"]+)"/g))targets.add(x[1]);
+    const math=(b.match(/<math\b/g)||[]).length;
+    assert.equal(math,(b.match(/<annotation\b/g)||[]).length,where+' 公式源码');
+    stats.math+=math;
+    index.body.push([k,c.labs.find(l=>l[0]===k)?.[1],topic[0]===i+1?topic[1]:'',bridge?.[0]===i+1?bridge[1]:'',text(b)].filter(Boolean).join(' '));
+  }
+  const eg=c.cases.map(({id,title,name,steps,ref,lab,alt,lim})=>{
+    unique(all,id,n);
+    targets.add('e'+ref.replace('.','-'));
+    for(const [p,k,t] of steps){page(p);assert(k&&t,id)}
+    index.cards[id]=[...steps.flatMap(([,k,s])=>[k,s]),alt,lim].join(' ');
+    return [id,title,name,steps.map(s=>s[1]),steps[0][0],lab];
+  });
+  assert.equal(eg.length,bridge?8:7);
+  starts.forEach((p,i)=>{
+    assert.equal(eg[i][4],p,'小节例解 '+n);
+    unique(all,'s'+n+'-'+i,n);
+  });
+  const tests=[];
+  for(let j=0;j<9;j++){
+    const b=c.ps[q-1+j][4];
+    const questions=j<3,blocks=[...b.matchAll(/<h4>(\d+)[　 ]+([^]*?)<\/h4>/g)];
+    assert.equal(blocks.length,questions?4:2,'题数 '+n+'/'+j);
+    blocks.forEach((m,i)=>{
+      const k=questions?4*j+i:2*(j-3)+i;
+      assert.equal(+m[1],k+1,'题号 '+n+'/'+j);
+      const id='q'+n+'-'+k;
+      if(questions){unique(all,id,n);tests.push(text(m[2]));index.cards[id]=''}
+      index.cards[id]+=' '+text(b.slice(m.index+m[0].length,blocks[i+1]?.index));
+    });
+  }
+  const ref=c.papers.map(p=>{
+    unique(all,p.id,n);
+    assert.equal(p.n,n);
+    page(p.page);p.cite.forEach(page);
+    assert(['partial','full'].includes(p.status)&&p.loc&&p.answer&&p.scope,p.id);
+    for(const href of [p.url,...(p.other?[p.other]:[]),...(p.support?[p.support[1]]:[])])external(href,p.id);
+    if(p.status==='partial')stats.partial++;
+    index.cards[p.id]=p.scope+' '+p.answer;
+    return [p.id,p.ask,p.title,p.author,p.page,p.loc,p.status];
+  });
+  stats.pages+=pages.length;stats.sections+=labs.length;stats.cases+=eg.length;
+  stats.tests+=tests.length;stats.references+=ref.length;
+  const widget=n<3?c.ps.findIndex(p=>p[4].includes('<div class="widget"'))+1:undefined;
+  if(n<3)page(widget);
+  let practice;
+  if(n>=3){
+    const [section,t,desc,,,,,initial,example,rule,calc,prompt]=trials[n];
+    const p=(starts[section+1]||paper)-1;
+    page(p);
+    practice=[t,p,[desc,example,rule,...calc(initial).map(x=>x[0]),prompt].join(' ')];
+  }
+  return {n,name,question,need,...needOf(c),starts,labs,q,paper,topic,bridge,story,focus,pages,eg,tests,ref,widget,practice};
+});
+for(const id of targets)assert(all.has(id),'缺少目标 '+id);
+function slip(p){
+  const a=(url,label)=>'<a href="'+esc(url)+'">'+esc(label)+' ↗</a>';
+  const alt=p.other&&p.other.split('#')[0]!==p.url.split('#')[0];
+  return '<article class="slip" id="lite-'+p.id+'"><h3>'+esc(p.ask)+'</h3><p>'+esc(p.answer)+'</p><small>'+
+    (p.status==='partial'?'部分核对　':'')+esc(p.scope)+'</small>'+a(p.url,p.author+' · '+p.title)+
+    '<small>'+esc(p.loc)+'</small>'+(p.support?a(p.support[1],p.support[0])+'　':'')+
+    (alt?a(p.other,p.id==='r02-05'?'原刊节选（可能需登录）':p.id==='r11-01'?'完整证明':'其他来源')+'　':'')+
+    '<a class="minilink" href="#lite">回到目录 ↑</a></article>';
+}
+const lite='<div class="paperLite" id="lite"><h1>大语言模型的数学原理</h1><strong>随身复习 · 论文选读</strong><small>当前为静态阅读模式。选择章节即可阅读论文卡。完整教材、搜索和进度保存需要 JavaScript。</small><div class="ix">'+
+  chapters.map(c=>'<a href="#lite-'+c.n+'">'+pad(c.n)+'</a>').join('')+'</div>\n'+
+  chapters.map(c=>'<h2 id="lite-'+c.n+'">第 '+c.n+' 章　'+esc(c.name)+'</h2>\n'+c.papers.map(slip).join('\n')).join('\n')+'</div>';
+assert.equal(template.split('<!--PAPERS-->').length,2);
+out.set('read.html',template.replace('<!--PAPERS-->',()=>lite));
+out.set('assets/catalog.js','const groups='+json(groups)+',catalog='+json(catalog)+';\n');
+shards.forEach((data,i)=>out.set('assets/search/'+(i+1)+'.js','Study.addIndex('+(i+1)+','+json(data)+');\n'));
+out.set('learn/index.zh.html',read('index.html').replaceAll('href="assets/','href="../assets/').replaceAll('src="assets/','src="../assets/').replaceAll('href="read.html','href="../read.html?entry=learn'));
+for(const [f,s] of out){
+  if(f.endsWith('.js'))new Script(s,{filename:f});
+  if(check)assert(read(f)===s,'生成文件未更新 '+f+'，请运行 node build.mjs');
+  else {mkdirSync(f.slice(0,f.lastIndexOf('/')+1)||'.',{recursive:true});writeFileSync(f,s)}
+}
+for(const f of ['index.html','read.html','learn/index.zh.html']){
+  const html=out.get(f)||read(f);
+  for(const m of html.matchAll(/(?:href|src)="(?:\.\.\/)?(assets\/[^"]+)"/g)){
+    const path=m[1].split('?')[0];
+    if(path.endsWith('.js'))new Script(read(path),{filename:path});
+    else assert(read(path).length>0,path);
+  }
+}
+console.log(check?'校验通过':'已重新生成',stats,'外链格式',links.size);

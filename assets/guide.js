@@ -13,7 +13,7 @@ const paths=[
 ];
 const key='llm-done-right.zh.2', reading=$('content'), drawer=$('side'), rows=[], byID=new Map();
 let state={},review={},view='routes',filter=0,term='';
-const readTo=(dest,title,cls='',jump='')=>'<a class="'+cls+'" href="'+root+'read.html?from='+encodeURIComponent(view)+(jump?'&amp;jump='+jump:'')+'#'+dest+'">'+title+'</a>';
+const readTo=(dest,title,cls='',jump='')=>'<a class="'+cls+'" href="'+root+'read.html?from='+encodeURIComponent(view)+(root?'&amp;entry=learn':'')+(jump?'&amp;jump='+jump:'')+'#'+dest+'">'+title+'</a>';
 const arrow='<span class="arrow" aria-hidden="true">→</span>';
 const link=(r,label,cls)=>readTo(r.dest,label||escapeHTML(r.text),cls,r.jump);
 for(const c of catalog){
@@ -37,7 +37,7 @@ function side(){
  const n=+view.split('-')[1], idx=view.startsWith('chapter-')?chGroup(n):view.startsWith('route-')?n-1:chGroup(+state.last||1);
  $('chapterlist').innerHTML='<a class="all" href="#routes">学习路线</a><a class="all smallScreen" href="#questions">概念例解</a><a class="all smallScreen" href="#quiz">自测题</a>'+groups.map(([a,b,name],i)=>
  '<details '+(idx===i?'open':'')+'><summary><small>'+num(i+1)+'</small>'+name+'</summary>'+chapters(i).map(c=>'<a class="chlink" href="#chapter-'+c.n+'"><small>'+num(c.n)+'</small><span>'+escapeHTML(c.name)+'</span>'+(done(c.n)?'✓':'')+'</a>').join('')+'</details>').join('')+
- '<a class="all" href="#index">全部章节</a>'+readTo('star','首轮重点','all')+readTo('topics','研究专题','all')+readTo('review-paperlist','论文索引','all');
+ '<a class="all" href="#index">全部章节</a><a class="all" href="#symbols">符号与记号</a>'+readTo('star','首轮重点','all')+readTo('topics','研究专题','all')+readTo('review-paperlist','论文索引','all');
  const count=catalog.filter(c=>done(c.n)).length;
  $('progress').innerHTML='<span>已读章节 <b>'+count+' / 28</b></span>'+progress(count,28)+readTo('backup','阅读记录与备份 ↗');
  for(const a of document.querySelectorAll('.top a,.sidetabs a,#chapterlist a'))a.classList.toggle('active',a.getAttribute('href')==='#'+view);
@@ -69,6 +69,7 @@ function home(){
  return heading('大语言模型的数学原理　 /　 中文教材','学习路线','从下一词的概率出发，一直推到模型的训练、评估与部署。')+resume()+
  '<div class="choices"><a href="#route-1"><b>从第一章读起'+arrow+'</b><span>7 条路线，28 章教材</span></a><a href="#questions"><b>从问题切入'+arrow+'</b><span>198 组例解与反例</span></a><a href="#index"><b>按章节查找'+arrow+'</b><span>168 小节，336 道自测</span></a></div>'+
  head('按顺序学习','index','完整目录')+'<div class="routes">'+paths.slice(0,2).map((_,i)=>tile(i)).join('')+'</div>'+experiment()+'<div class="routes">'+paths.slice(2).map((_,i)=>tile(i+2)).join('')+'</div>'+
+ head('先修关系','symbols','查符号')+dependencyMap()+
  head('带着问题读','questions')+list(['e1-1','e5-6','e9-6','e15-6','e18-5','e22-5','e28-5'].map(k=>byID.get(k)))+
  head('全部章节','index','展开目录')+groups.map(([a,b,t],i)=>'<details class="compact"><summary>'+num(i+1)+'　'+t+'</summary>'+chapters(i).map(station).join('')+'</details>').join('')+
  head('阅读与备份')+'<p>书签、历史、已读和待复习保存在当前浏览器。换设备前可在'+readTo('backup','阅读记录与备份')+'导出 JSON，再到另一台设备导入。</p>';
@@ -85,6 +86,7 @@ function chapterLine(c,long=false){
 function chapter(n){
  const c=C[n],i=chGroup(n),saved=state.at?.[n]?.p;
  return heading('<a href="#route-'+(i+1)+'">'+groups[i][2]+'</a>　/　第 '+num(n)+' 章',escapeHTML(c.name),escapeHTML(c.question))+
+ Study.needs(c,(m,t)=>'<a href="#chapter-'+m+'" title="'+escapeHTML(C[m].name)+'">'+t+'</a>')+
  '<div class="actions big">'+readTo('c'+n+'p'+(saved||1),saved?'续读第 '+saved+' 页　→':'开始精读　→','primary')+readTo('lab'+n,'动手验算')+readTo('c'+n+'p'+c.paper,'论文导读')+readTo('c'+n+'p'+c.q,'课后习题')+'</div>'+
  '<div class="goal">'+escapeHTML(c.focus)+'</div>'+head('本章小节')+c.labs.map(([id,name,tag],j)=>'<section class="lesson"><div>'+readTo('c'+n+'p'+c.starts[j],'<small>'+id+'</small>　'+escapeHTML(name))+'<em>'+tag+'</em></div>'+readTo('review-e'+n+'-'+(j+1),'例解　'+escapeHTML(c.eg[j][1])+' →')+'</section>').join('')+
  head('专题与实验')+list(c.eg.slice(6).map(x=>byID.get(x[0])))+readTo('topic'+n,'读专题证明　·　'+escapeHTML(c.topic[1])+' →','accent')+
@@ -94,7 +96,11 @@ function chapter(n){
 function personal(){
  const fav=(state.fav||[]).map((p,i)=>pageRef(p,i,'fav')).filter(Boolean), recent=(state.log||[]).map((p,i)=>pageRef(p,i,'log')).filter(Boolean), use=xs=>(xs||[]).map(x=>byID.get(x)).filter(Boolean);
  const held=use(review.later),history=use(review.hist);
- const saved=head('待复习 · '+held.length)+list(held)+head('教材书签 · '+fav.length)+list(fav);
+ const planned=use(Object.keys(review.plans||{})).filter(r=>review.plans[r.id].at).sort((a,b)=>review.plans[a.id].at-review.plans[b.id].at);
+ const due=planned.filter(r=>Study.due(review,r.id));
+ const later=planned.filter(r=>!Study.due(review,r.id)).map(r=>({...r,text:new Date(review.plans[r.id].at).toLocaleDateString('zh-CN')+'　'+r.text}));
+ const saved=head('到期复习 · '+due.length)+(due.length?list(due):'<p>今天没有到期的卡片。在例解或自测下方可安排下次复习。</p>')+
+ (later.length?head('接下来的复习')+list(later):'')+head('待复习 · '+held.length)+list(held)+head('教材书签 · '+fav.length)+list(fav);
  const last=head('最近复习')+list(history)+head('最近阅读')+list(recent);
  if(view==='recent')return heading('我的阅读','最近读过','')+last;
  if(view==='bookmarks')return heading('我的阅读','收藏','在复习卡下方点“待复习”，或在教材顶栏点“书签”。')+saved;
@@ -113,9 +119,45 @@ function updateSelection(){
 }
 function match(r,q){return q.toLowerCase().trim().split(/\s+/).every(w=>r.lookup.includes(w))}
 function search(){
- const q=$('query').value.trim(),hits=q?rows.filter(r=>match(r,q)):['e2-1','e5-1','e9-3','e18-3','e21-3','e27-1'].map(id=>byID.get(id));
- $('hits').textContent=q?'找到 '+hits.length+' 条'+(hits.length>80?'，显示前 80 条，输入多个词可缩小范围':''):'可以从这几个例子开始';
- $('results').innerHTML=hits.length?list(hits.slice(0,80)):'<p class="empty">没有匹配项。试试换一个关键词。</p>';
+ Study.search($('query'),$('hits'),$('results'),(dest,label)=>readTo(dest,label,'found'));
+}
+function dependencyMap(){
+ const current=C[+state.last]?.n||7;
+ return '<section class="map"><label>想学哪一章？ <select id="chooseChapter">'+catalog.map(c=>'<option value="'+c.n+'" '+(c.n===current?'selected':'')+'>'+num(c.n)+'　'+escapeHTML(c.name)+'</option>').join('')+'</select></label><div id="depend" aria-live="polite"></div></section>';
+}
+function dependencies(){
+ const n=+$('chooseChapter').value,c=C[n],next=catalog.filter(t=>t.prereq.includes(n));
+ const links=arr=>arr.map(k=>'<a href="#chapter-'+k+'"><small>'+num(k)+'</small> '+escapeHTML(C[k].name)+(done(k)?'　✓':'')+'</a>').join('');
+ const col=(label,body)=>'<div><b>'+label+'</b>'+body+'</div>';
+ $('depend').innerHTML=col('先修',links(c.prereq)+(c.math?'<span>'+escapeHTML(c.math)+'</span>':''))+
+  '<i aria-hidden="true">→</i>'+col('当前章节',links([n]))+'<i aria-hidden="true">→</i>'+col('直接用到本章',links(next.map(t=>t.n))||'<span>暂无后续依赖</span>');
+}
+function symbols(){
+ const lines=[
+ ['概率与信息',[
+  ['P，Q 与 p，q','分布及其质量函数或密度。先标清哪个描述数据，哪个负责预测。把事件概率与条件概率分开。',1,3],
+  ['EOS，T','EOS 是终止符。计算长度的期望前，先看 T 是否把最后一次停笔算在内。',1,6],
+  ['H，KL','交叉熵按前一分布取平均。KL(P ‖ Q) 在 Q 漏掉 P 的正质量时为无穷大。自然对数的单位为 nat。',2,3],
+  ['G，F','度量张量和 Fisher 信息矩阵。只有可逆时才能直接写逆，冗余参数会产生零方向。',2,27],
+  ['BPB','每字节比特数。把整段负对数概率换算成 bit，再除以原始字节数。',3,21]]],
+ ['结构与优化',[
+  ['Q，K，V','查询、键、值。分数由查询和键计算，值参与加权求和。这里的 K 和核矩阵含义不同。',5,3],
+  ['Δ，θ','相对位置与旋转频率。先约定键的位置减查询的位置，交换次序会改变正弦项符号。',6,16],
+  ['ε','归一化分母中的稳定常数。先看它放在根号里还是外面，再求导。',7,12],
+  ['η，λ','η 常记学习率，λ 在不同式中可能指正则化系数或特征值。先看它乘的对象。',9,8],
+  ['K，r','冻结核的残差满足 dr/dt = −Kr。第 10 章第 19 页的 r 是残差，对读的参数化论文中 r 表示尺度指数。',10,19],
+  ['b，r','本章分带示例用 b 条带，每带 r 行。对读论文把两个字母反过来。记住一带内全相同、至少一带命中。',12,8],
+  ['N，D，C','参数量、训练词元量和计算量。C ≈ κND 的系数取决于哪些计算被计入。',13,12],
+  ['r','低秩适配中的秩上限。两个因子的列或行数为 r，乘积的实际秩可能更小。',18,17]]],
+ ['偏好、采样与推理',[
+  ['σ，s','σ(s)=1/(1+exp(−s))。两两比较的 s 是分数差，给两个候选同时加常数不改变胜率。',19,3],
+  ['π，πref，β','策略、参考策略与 KL 惩罚系数。奖励固定且 β 为正时，指数倾斜中的奖励要除以 β。',21,3],
+  ['p，q，TV','投机采样先辨认目标分布与草稿分布。单步按最大耦合接受时，拒绝概率等于两者的全变差距离。',22,16],
+  ['n，c，k','pass@k 的组合估计中，n 次生成里有 c 次通过。从这批结果选 k 个，取 k ≤ n。',25,3],
+  ['m，ℓ','分块 softmax 的行最大值与平移后的指数和。合并分块前先把两个和换到同一个最大值。',27,3]]]
+ ];
+ return heading('全书　/　速查','符号与记号','同一个字母可以有不同的含义。点击符号回到相应推导，以该页定义为准。')+
+  lines.map(([title,items])=>head(title)+'<dl class="symbols">'+items.map(([k,d,n,p])=>'<div><dt>'+readTo('c'+n+'p'+p,k+' ↗')+'<small>第 '+n+' 章</small></dt><dd>'+d+'</dd></div>').join('')+'</dl>').join('');
 }
 function menu(open){
  drawer.classList.toggle('open',open);$('shade').hidden=!open;document.querySelector('.menu').setAttribute('aria-expanded',String(open));document.body.classList.toggle('menu-open',open)
@@ -123,12 +165,13 @@ function menu(open){
 function draw(top=true){
  loadState();menu(false);
  view=location.hash.slice(1)||'routes';
- if(!/^(routes|index|mine|questions|quiz|recent|bookmarks|route-[1-7]|chapter-([1-9]|1\d|2[0-8]))$/.test(view))view='routes';
+ if(!/^(routes|index|mine|questions|quiz|recent|bookmarks|symbols|route-[1-7]|chapter-([1-9]|1\d|2[0-8]))$/.test(view))view='routes';
  side();
  const i=Number(view.split('-')[1]);
- reading.innerHTML=(view==='routes'?home():view==='index'?heading('7 篇　/　28 章','全部章节','选章名查看小节导览，或直接读正文、看例解、做自测。')+groups.map(([a,b,t],i)=>head(num(i+1)+'　'+t,'route-'+(i+1),'阅读路线')+chapters(i).map(c=>chapterLine(c)).join('')).join(''):['quiz','questions'].includes(view)?selection():view.startsWith('chapter-')?chapter(i):view.startsWith('route-')?route(i-1):personal())+
+ reading.innerHTML=(view==='routes'?home():view==='symbols'?symbols():view==='index'?heading('7 篇　/　28 章','全部章节','选章名查看小节导览，或直接读正文、看例解、做自测。')+groups.map(([a,b,t],i)=>head(num(i+1)+'　'+t,'route-'+(i+1),'阅读路线')+chapters(i).map(c=>chapterLine(c)).join('')).join(''):['quiz','questions'].includes(view)?selection():view.startsWith('chapter-')?chapter(i):view.startsWith('route-')?route(i-1):personal())+
  '<footer><a href="#routes">大语言模型的数学原理</a><a href="https://github.com/Alan200107/LLM-done-right_zh">GitHub ↗</a></footer>';
  document.title=reading.querySelector('h1').textContent+' · 大语言模型的数学原理';
+ if($('chooseChapter')){$('chooseChapter').onchange=dependencies;dependencies()}
  if($('filter')){
   try{[filter,term]=JSON.parse(sessionStorage.getItem(key+'.'+view)||'[0,""]')}catch{filter=0;term=''}
   $('filter').value=term;$('chapterfilter').value=filter;
@@ -148,7 +191,7 @@ $('shade').onclick=()=>menu(false);document.querySelector('.menu').onclick=()=>m
 drawer.onclick=e=>{if(e.target.closest('a'))menu(false)};
 addEventListener('keydown',e=>{
  if(e.key==='Escape')menu(false);
- if(((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k')||(e.key==='/'&&!e.target.matches('input,select'))){e.preventDefault();$('find').click()}
+ if(!$('lookup').open&&Study.shortcut(e)){e.preventDefault();$('find').click()}
 });
 addEventListener('hashchange',()=>draw());addEventListener('pageshow',e=>{if(e.persisted)draw(false)});
 addEventListener('storage',e=>{if(e.key===key&&!document.hidden)draw(false)});

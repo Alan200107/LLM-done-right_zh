@@ -1,27 +1,32 @@
 # 大语言模型的数学原理
 
-[学习路线](https://alan200107.github.io/LLM-done-right_zh/) · [从问题切入](https://alan200107.github.io/LLM-done-right_zh/#questions) · [全部章节](https://alan200107.github.io/LLM-done-right_zh/#index) · [自测题](https://alan200107.github.io/LLM-done-right_zh/#quiz)
+[学习路线](https://alan200107.github.io/LLM-done-right_zh/) · [概念例解](https://alan200107.github.io/LLM-done-right_zh/#questions) · [全部章节](https://alan200107.github.io/LLM-done-right_zh/#index) · [符号与记号](https://alan200107.github.io/LLM-done-right_zh/#symbols) · [课后自测](https://alan200107.github.io/LLM-done-right_zh/#quiz) · [论文索引](https://alan200107.github.io/LLM-done-right_zh/read.html#review-paperlist)
 
-一套从概率、信息几何与优化出发的中文 LLM 教材。全书 7 篇、28 章、168 小节，附 198 组例解、336 道习题与详解。可以直接阅读，无需登录。
+一套从概率论、信息几何与优化出发的中文 LLM 教材。全书 7 篇、28 章、168 小节，附 198 组例解、336 道习题与详解和 95 张论文定位卡。无需登录。
 
 ## 如何读
 
-- 想完整学习，可以沿七条路线精读，点击教材中的公式可展开并查看 LaTeX。
-- 只有几分钟，可以先读[为什么同样猜对八次，概率报得不同，损失就不同](https://alan200107.github.io/LLM-done-right_zh/read.html#review-e2-1)。每个例解可返回对应推导，也可以沿反例进入相关概念。
-- 想检验自己，先独立完成一道自测题，再展开推导。论文卡注明原文链接和核对范围。
-- 站内搜索支持章节、概念、题目和论文。按斜杠或 ⌘ K / Ctrl K 打开搜索。
+- 沿学习路线精读，或在首页的「先修关系」选一章，查看它依赖哪些章节，哪些后续章节会直接用到它。点击独立公式可展开并复制 LaTeX。
+- 只有几分钟时，可以试试[同样猜对八次，为什么损失不同](https://alan200107.github.io/LLM-done-right_zh/read.html#review-e2-1)。例解附方法比较、反例和推导入口。
+- [投机采样的互动图](https://alan200107.github.io/LLM-done-right_zh/read.html#lab22)演示了草稿概率如何影响拒绝率。第 3 至 28 章的「动手验算」都可以边调参数边看图。
+- 按 `/`、`⌘ K` 或 `Ctrl K` 搜索。导览和正文可搜全书，多个关键词用空格分开。复习模式搜索当前类别。用 `←` 和 `→` 切卡，习题卡按空格展开或收起答案。输入框和控件保留原有键盘操作。
+- 从目录下方切换随系统、深色或浅色。打印时只保留当前可见内容，打印整章前请选择「完整教材」。
+- 论文卡标出原文定位和核对范围。「部分核对」会说明实际可核实的内容。关闭 JavaScript 时可从 [静态论文列表](https://alan200107.github.io/LLM-done-right_zh/read.html#lite) 阅读各章论文卡。
 
-## 阅读记录
+## 本机阅读记录
 
-这个静态站只使用当前浏览器的本地存储。换设备时，打开「我的阅读」中的「导入与导出」，导出 JSON，再在另一端导入。导入前请先备份，静态站的导入会替换原有记录。请勿将个人备份提交到仓库。
+- 位置、书签、已读、待复习和复习日期都保存在当前浏览器。例解和习题可约定 1、3、7 或 30 天后复习，到期日按本机日历计算。在「我的阅读」查看到期和未来的安排。计划与收藏相互独立。
+- 换设备时，在「我的阅读 → 导入与导出」下载 JSON，在另一台设备导入。这里没有账号或后台自动同步。请勿把个人备份提交到仓库。
+- 建议先导出本机备份，再选择「合并记录」。合并会取两份已读、待复习、书签的并集，同章位置和同页同类书签保留较新的记录。计划按最后一次设置或取消的时间决定。阅读历史保留最近 120 条。选择「替换本机记录」会覆盖当前记录。
 
 ## 运行与维护
 
-直接打开 index.html 或在项目目录运行 `python3 -m http.server 8000` 后访问 http://localhost:8000/ 。使用支持 MathML 的现代浏览器。教材、公式、交互例题与搜索都由本仓库提供，访问外部论文需要网络。
+下载整个仓库并解压，直接打开 `index.html`，或运行 `python3 -m http.server 8000 --bind 127.0.0.1` 后访问 http://127.0.0.1:8000/ 。请使用支持 MathML 的现代浏览器。正文、公式、实验和搜索随仓库提供，外部论文需联网。
 
-- `index.html` 和 `learn/index.zh.html` 是两个入口，共用 `assets/guide.js` 和 `assets/style.css`。
-- `read.html` 加载 `assets/reader.js` 和按章存放的 `chapters/*.js`。正文和例解在同一个章文件中，按章节和页码保留跳转关系。
-- 修改章节标题、例解或索引后，运行 `node build.mjs` 重建轻量目录并检查链接。
-- GitHub Pages 发布来源为 main 分支根目录，不需要安装前端依赖。
+- 章节源文件是 `chapters/01.js` 至 `28.js`。每个文件用 `book.push(...)` 包裹一份多行 JSON。阅读器按需加载章节。编辑入口用 `index.html`，编辑阅读器外壳用 `templates/read.html`。可为重要段落显式设置唯一的 `data-pid`，其余段落按内容识别。早期的数字位置书签仍可读取。
+- 修改资料后用 Node.js 22 或更新版本运行 `node build.mjs`，提交重新生成的 `read.html`、`learn/index.zh.html`、`assets/catalog.js` 和 `assets/search/*.js`。这 7 份索引只在使用搜索时加载。
+- 提交前运行 `node build.mjs --check` 和 `node --test scripts/*.test.mjs`。前者检查内部跳转、题号、外链格式与生成文件一致性。外链格式检查无法判断第三方网站的网络可用性或授权情况。
+- 运行 `python3 scripts/check.py` 可独立复算 10 个互动例子的初始值，追加章号可单独验算，例如 `python3 scripts/check.py 22`。只使用 Python 标准库。
+- GitHub Pages 从 main 分支根目录发布。
 
-学习路线的组织方式参考 [AGI 大锅烩的中文学习路线](https://tianyi-zhang-02.github.io/cooking-agi/learn/index.zh.html)。数值例子为教学构造，论文原有的实验与定理请按各章链接查阅。
+学习路线的组织方式参考 [AGI 大锅烩的中文学习路线](https://tianyi-zhang-02.github.io/cooking-agi/learn/index.zh.html)。数值例子为教学构造。引用论文的实验、定理和使用条款请查阅各自原文。本仓库尚未为教材正文或站点代码指定开放许可。

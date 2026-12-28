@@ -35,7 +35,34 @@ function reset(){
 if($('#r1')){$$('.widget input').forEach(el=>el.oninput=reset);reset()}
 
 }
-const C=Object.fromEntries(book.map(c=>[c.n,c])),parts=[[1,4,'概率、信息与表示'],[5,8,'Transformer 的数学结构'],[9,13,'预训练、泛化与规模律'],[14,17,'表达能力与上下文学习'],[18,21,'微调、偏好与策略优化'],[22,25,'生成、推理与统计评估'],[26,28,'训练与推理系统']];
+
+const parts=groups,book=catalog.map(c=>({...c,ps:c.pages.map(t=>[t])}));
+const C=Object.fromEntries(book.map(c=>[c.n,c]));
+// Chapter scripts register into the same objects used by menus and the review index.
+Object.defineProperty(book,'push',{value(chapter){
+ const c=C[chapter.n];
+ if(!c||c.pages.length!==chapter.ps.length)throw Error('章节与目录版本不匹配');
+ Object.assign(c,chapter);
+ if(rvData)hydrate(c);
+ c.loaded=true;
+}});
+let requestId=0;
+function cancelLoading(){
+ requestId++;by('opening').hidden=true;
+}
+function withChapter(n,ready){
+ const key=++requestId,box=by('opening');
+ if(C[n].loaded){box.hidden=true;ready();return}
+ box.hidden=false;box.textContent='正在打开第 '+n+' 章…';
+ Study.script('chapters/'+String(n).padStart(2,'0')+'.js',()=>C[n].loaded).then(()=>{
+   if(key===requestId){box.hidden=true;ready()}
+ },()=>{
+   if(key!==requestId)return;
+   box.innerHTML='<p>第 '+n+' 章未能载入，请检查网络或文件是否完整。</p><button class="primary">重试</button><a href="index.html">回到学习路线</a>';
+   box.querySelector('a').href=by('backToMap').href;
+   box.querySelector('button').onclick=()=>withChapter(n,ready);
+ });
+}
 const rail=by('railnav'),desk=by('desk'),view=by('reader'),dialog=by('modal'),pane=by('pane'),pad=i=>String(i).padStart(2,'0'),chName=n=>'第 '+n+' 章　'+C[n].name,pName=t=>C[t.n].ps[t.p-1][0],stamp=t=>new Date(t).toLocaleString('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}),KEY='llm-done-right.zh.2';
 const clean=s=>String(s).replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
 const hash=(n,p)=>'#c'+n+'p'+p,addr=t=>hash(t.n,t.p),valid=(n,p)=>Number.isInteger(n)&&!!C[n]&&Number.isInteger(p)&&p>=1&&p<=C[n].ps.length;
@@ -49,7 +76,7 @@ function trimLoc(t){
  if(!t.checkedEdition && j>=0 && map && map[j]!==undefined)j=map[j];
  const map2=editionPapers[t.n+'/'+t.p];
  if(!t.citationEdition && j>=0 && map2 && map2[j]!==undefined)j=map2[j];
- return {n:t.n,p:t.p,checkedEdition:true,citationEdition:true,slug:['lab','topic','bridge'].includes(t.slug)?t.slug:'',j,r:fit(t.r),s:fit(t.s),y:fit(t.y),w:fit(t.w),h:fit(t.h),f:fit(t.f),time:Number.isFinite(t.time)&&t.time>0&&t.time<=8640000000000000?t.time:Date.now(),mode:['all','story','test'].includes(t.mode)?t.mode:'all'}
+ return {n:t.n,p:t.p,pid:typeof t.pid==='string'&&/^[\w.-]{1,100}$/.test(t.pid)?t.pid:'',checkedEdition:true,citationEdition:true,slug:['lab','topic','bridge'].includes(t.slug)?t.slug:'',j,r:fit(t.r),s:fit(t.s),y:fit(t.y),w:fit(t.w),h:fit(t.h),f:fit(t.f),time:Number.isFinite(t.time)&&t.time>0&&t.time<=8640000000000000?t.time:Date.now(),mode:['all','story','test'].includes(t.mode)?t.mode:'all'}
 }
 function verify(obj){
  if(!obj||obj.format!=='math-llm-study-2'||!Array.isArray(obj.fav)||!Array.isArray(obj.log)||!obj.at||!obj.finish||!obj.seen)throw Error('无效的阅读记录');
@@ -63,7 +90,7 @@ function verify(obj){
  s.lastView=obj.lastView;s.review=reviewCheck(obj.review);s.log=obj.log.map(trimLoc).filter(Boolean).slice(0,120);s.fav=obj.fav.map(trimLoc).filter(Boolean).slice(0,1500);return s;
 }
 let store=blank(),readOnly=false;try{const v=localStorage.getItem(KEY);if(v)store=verify(JSON.parse(v));localStorage.setItem(KEY,JSON.stringify(store))}catch(_){readOnly=true;by('warn').hidden=false}
-let active=0,page=0,mode='all',homeKind='contents',homeY=0,session=null,navLock=false,saveLater,token=0,toastTimer,filtered=[],marker=null,searchIndex=null,armed=false;
+let active=0,page=0,mode='all',homeKind='contents',homeY=0,session=null,navLock=false,saveLater,token=0,toastTimer,filtered=[],marker=null,armed=false;
 const at=n=>store.at[n]||{n,p:1,mode:'all'},last=()=>store.at[store.last],font=()=>document.documentElement.style.setProperty('--f',store.font+'px');
 font();if('scrollRestoration' in history)history.scrollRestoration='manual';
 function save(){try{if(typeof reviews!='undefined'&&!reviews.hidden&&!rvTab&&store.review?.last)store.lastView='review';else if(active&&reviews.hidden)store.lastView='book';localStorage.setItem(KEY,JSON.stringify(store));by('warn').hidden=true}catch(_){by('warn').hidden=false}}
@@ -88,7 +115,7 @@ function reason(c,j){
 }
 function item(c){
  const n=c.n,t=store.at[n],seen=store.seen[n]?.length||0;
- return '<div class="row" id="row'+n+'"><div class="n">'+pad(n)+'</div><div class="stack"><div class="between"><h3>'+tagLink(n,1,'<span class="narrow">第 '+n+' 章　</span>'+clean(c.name))+'</h3>'+markButton(n)+'</div><p>'+clean(c.question)+'</p><div class="flags">'+
+ return '<div class="row" id="row'+n+'"><div class="n">'+pad(n)+'</div><div class="stack"><div class="between"><h3>'+tagLink(n,1,'<span class="narrow">第 '+n+' 章　</span>'+clean(c.name))+'</h3>'+markButton(n)+'</div><p>'+clean(c.question)+'</p>'+prerequisites(c)+'<div class="flags">'+
  (t?resumeLink(n,'续读第 '+t.p+' 页 →','featured'):'')+tagLink(n,2,'本章路线')+stage(c)+tagLink(n,c.paper,'论文导读')+'<button data-recap="e'+n+'-1">本章例解</button><button data-recap="'+('chap-'+c.n)+'">复习本章</button>'+tagLink(n,c.q,'12 道习题')+tagLink(n,c.q+3,'习题详解')+'</div>'+
  (seen?'<div class="tail"><div class="track"><i style="width:'+100*seen/c.ps.length+'%"></i></div><small>已浏览 '+seen+' / '+c.ps.length+' 页</small></div>':'')+
  '<details '+(n===3?'open':'')+'><summary>展开 6 个小节</summary><div class="rowgrid">'+c.labs.map((_,i)=>reason(c,i)).join('')+'</div></details></div></div>'
@@ -132,10 +159,11 @@ function sideRead(c){
 }
 const modes={intro:'开篇',map:'阅读路线',read:'精读',core:'重点推导',deep:'进阶证明',paper:'原始论文',test:'章末检验',problems:'先独立作答',solutions:'习题详解',summary:'章末复习'};
 function allowed(c,p,m){return m==='all'||(m==='story'?c.story.includes(p):p>=c.q&&p<c.q+3)}
+const prerequisites=c=>Study.needs(c,(n,t)=>tagLink(n,1,t));
 function renderRead(n){
  const c=C[n];active=n;desk.hidden=true;view.hidden=false;by('done').hidden=by('flag').hidden=by('homeTop').hidden=by('mini').hidden=false;document.title=chName(n)+' · 随身复习版';
  sideRead(c);let head='<div class="readerhead">'+tagLink(n,1,'开篇')+tagLink(n,2,'本章路线')+stage(c)+tagLink(n,c.paper,'论文')+tagLink(n,c.q,'习题')+tagLink(n,c.q+3,'解答')+'<span class="space"></span><span class="meta">'+(mode==='story'?'直觉选读':mode==='test'?'独立练习':'完整教材')+'</span></div>';
- view.innerHTML=head+c.ps.map(([t,m,k,isnew,b],i)=>{
+ view.innerHTML=head+prerequisites(c)+c.ps.map(([t,m,k,isnew,b],i)=>{
     const p=i+1,j=c.labs.findIndex(l=>l[0]===k),label=j<0?chName(n):k+'　'+c.labs[j][1],special=j>=0&&c.labs[j][2].includes('★')&&p===c.starts[j];
     return '<article class="'+m+'" id="p'+p+'" data-p="'+p+'" '+(allowed(c,p,mode)?'':'hidden')+'><header><a href="#p'+(j<0?2:c.starts[j])+'">'+clean(label)+'</a><b>'+(special?'★ 首轮必推':modes[m]||'精读')+'</b></header><div class="text">'+b+'</div><footer>'+tagLink(n,2,'第 '+n+' 章　/　本章路线')+'<span>'+pad(p)+' / '+c.ps.length+'</span></footer></article>'
  }).join('')+
@@ -147,6 +175,9 @@ function renderRead(n){
   if(loc)loc.insertAdjacentHTML('beforeend',rvLines(n,i))
  }
  inlineLessons(c);
+ const need=by('p2').querySelector('.needed');
+ if(need)need.outerHTML=prerequisites(c);
+ for(const el of $$('#reader article > .text'))Study.assignIds(el);
  $$('.art').forEach(f=>f.onclick=()=>f.classList.toggle('large'));
  $$('.text').forEach(q=>{q.querySelectorAll('.display math').forEach(el=>{const src=el.querySelector('annotation')?.textContent;if(src){el.title='点击查看公式和 LaTeX';el.parentElement.tabIndex=0;el.parentElement.setAttribute('role','button');el.parentElement.setAttribute('aria-label','查看公式与 LaTeX')}})});
  updateDone();progress();
@@ -181,7 +212,7 @@ function capture(){
  for(let i=0;i<arr.length;i++){let b=arr[i].getBoundingClientRect();if(b.top>q)break;if(b.height>0){j=i;r=(q-b.top)/stepHeight(arr[i])}}
  let slug='';
  for(let i=0;i<=j;i++){if(arr[i].classList.contains('seminar'))slug=arr[i].id;if(arr[i].classList.contains('widget'))slug='lab'}
- return {n:active,p,j,r,checkedEdition:true,citationEdition:true,slug,s:(q-box.top)/box.height,y:q-box.top,w:innerWidth,h:innerHeight,f:store.font,time:Date.now(),mode}
+ return {n:active,p,j,pid:arr[j]?.dataset.pid||'',r,checkedEdition:true,citationEdition:true,slug,s:(q-box.top)/box.height,y:q-box.top,w:innerWidth,h:innerHeight,f:store.font,time:Date.now(),mode}
 }
 function setHistory(t,push){
  const link=t?addr(t):'#'+homeKind,st=t?{x:t}:{tab:homeKind,scroll:scrollY};
@@ -214,8 +245,9 @@ function place(t){
  }
  if(t.p===1&&!t.w){scrollTo(0,0);return}
  if(t.w){
-    if(t.j>=0){
-     let child=a.querySelector('.text').children[t.j];
+    if(t.pid||t.j>=0){
+     offset=t.s*a.getBoundingClientRect().height-28;
+     let child=Study.locate(a.querySelector('.text').children,t);
      if(child){
        let rect=child.getBoundingClientRect();
        offset=rect.top-a.getBoundingClientRect().top+stepHeight(child)*t.r-28
@@ -227,6 +259,9 @@ function place(t){
 }
 function navigate(raw,{pop=false,replace=false,origin=false}={}){
  let t=trimLoc(raw);if(!t)return;
+ if(dialog.open)dialog.close();
+ if(!C[t.n].loaded)return withChapter(t.n,()=>navigate(raw,{pop,replace,origin}));
+ cancelLoading();
  t.focus=raw.focus;let c=C[t.n];if(!allowed(c,t.p,t.mode))t.mode='all';
  if(!pop&&!origin)flush();else clearTimeout(saveLater);
  if(dialog.open)dialog.close();toggleRail(false);session=null;navLock=true;let k=++token;
@@ -237,7 +272,7 @@ function navigate(raw,{pop=false,replace=false,origin=false}={}){
  requestAnimationFrame(()=>requestAnimationFrame(finish));
 }
 function home(kind='contents',pop=false,y=0){
- if(!pop)flush();clearTimeout(saveLater);token++;navLock=false;toggleRail(false);if(dialog.open)dialog.close();showHome(kind);scrollTo(0,y);if(!pop)setHistory(null,true)
+ cancelLoading();if(!pop)flush();clearTimeout(saveLater);token++;navLock=false;toggleRail(false);if(dialog.open)dialog.close();showHome(kind);scrollTo(0,y);if(!pop)setHistory(null,true)
 }
 function finish(n){
  if(store.finish[n])delete store.finish[n];else store.finish[n]=true;
@@ -265,70 +300,41 @@ by('loadFile').onchange=async e=>{
  let f=e.target.files[0];if(!f)return;e.target.value='';
  try{
    if(f.size>3000000)throw Error();let v=verify(JSON.parse(await f.text()));
-   modal('确认导入','<p>备份中有 '+Object.keys(v.finish).length+' 个已读章节、'+v.fav.length+' 个书签和 '+v.log.length+' 条阅读历史，另有 '+v.review.seen.length+' 条复习已读记录。导入将替换当前记录。</p><div class="actions"><button id="approve">确认替换</button><button id="cancel">保留当前记录</button></div>');
-   by('cancel').onclick=backup;by('approve').onclick=()=>{token++;active=0;navLock=false;clearTimeout(saveLater);store=v;save();font();home('contents',true);setHistory(null,false);say('已导入阅读记录')}
+   modal('确认导入','<p>备份中有 '+Object.keys(v.finish).length+' 个已读章节、'+v.fav.length+' 个书签和 '+v.log.length+' 条阅读历史，另有 '+v.review.seen.length+' 条复习已读记录。建议合并，保留两边的已读、书签和待复习。同章续读与同页同类书签取较新位置，复习计划取较新的设置。阅读历史保留最近 120 条。选择替换将覆盖本机记录。</p><div class="actions"><button class="primary" id="merge">合并记录</button><button id="approve">替换本机记录</button><button id="cancel">保留当前记录</button></div>');
+   by('cancel').onclick=backup;
+   function restore(next){
+     try{localStorage.setItem(KEY,JSON.stringify(next))}
+     catch{backup();by('fileNote').textContent='存储空间不足或不可用，未改动记录。';return}
+     token++;active=0;navLock=false;clearTimeout(saveLater);
+     store=next;save();font();home('contents',true);setHistory(null,false);say('已导入阅读记录')
+   }
+   by('approve').onclick=()=>restore(v);
+   by('merge').onclick=()=>{
+     const next=Study.merged(store,v);
+     if(next.fav.length>1500){backup();by('fileNote').textContent='合并后超过 1500 个书签，未改动记录。';return}
+     restore(next);
+   }
  }catch(_){backup();by('fileNote').textContent='无法读取。请选择本书导出的 JSON 备份。'}
 };
 function search(){
- if(!searchIndex){
-   searchIndex=[];for(let c of book)for(let [j,[t,m,k,x,b]] of c.ps.entries()){
-    let extra=c.cases.filter(v=>v.steps.some(s=>s[0]===j+1)).map(v=>[v.title,v.name,...v.steps.filter(s=>s[0]===j+1).flat(),v.alt,v.lim].join(' ')).join(' ');
-    let raw=(b.replace(/<[^>]*>/g,' ')+' '+extra).replace(/\s+/g,' ');if(c.topic[0]===j+1)t+='　·　'+c.topic[1];if(c.bridge?.[0]===j+1)t+='　·　'+c.bridge[1];
-    let sec=c.labs.find(l=>l[0]===k)?.[1]||'';
-    searchIndex.push([c.n,j+1,t,(k+' '+t+' '+sec).toLowerCase(),(k+' '+sec+' '+raw).toLowerCase()])
-   }
- }
- modal('搜索全书','<input type="search" id="query" placeholder="输入关键词、论文名或小节号" aria-label="搜索全书"><p id="hits"></p><div id="results"></div>');let q=by('query');
- q.oninput=()=>{
-   let term=q.value.toLowerCase().trim();if(!term){by('hits').textContent='可用空格组合多个关键词，例如“梯度 归一化”。';by('results').innerHTML='';return}
-   let list=searchIndex.filter(x=>term.split(/\s+/).every(w=>x[4].includes(w)));
-   list.sort((a,b)=>Number(b[3].includes(term))-Number(a[3].includes(term)));
-   by('hits').textContent='找到 '+list.length+' 页';
-   by('results').innerHTML=list.map(([n,p,t])=>'<div class="listline">'+tagLink(n,p,'<span>'+clean(chName(n))+'　·　第 '+p+' 页</span><b>'+clean(t)+'</b>')+(C[n].topic[0]===p?fLink(n,'topic','专题 ↗','direct'):C[n].bridge?.[0]===p?fLink(n,'bridge','选读 ↗','direct'):'')+'</div>').join('')
- };q.oninput();q.focus()
+ modal('搜索全书','<input type="search" id="query" placeholder="输入关键词、论文名或小节号" aria-label="搜索全书"><p id="hits" aria-live="polite"></p><div id="results"></div>');
+ const q=by('query');
+ q.oninput=()=>Study.search(q,by('hits'),by('results'),(dest,label)=>dest.startsWith('lab')?fLink(+dest.slice(3),'lab',label,'found'):'<a class="found" href="#'+dest+'">'+label+'</a>');
+ q.oninput();q.focus()
 }
-const scale=(x,a,b)=>Math.max(a,Math.min(b,x)),sig=x=>1/(1+Math.exp(-x)),sq=x=>x*x;
-function choose(n,k){if(k<0||n<k)return 0;let a=1;for(let i=1;i<=Math.min(k,n-k);i++)a=a*(n-i+1)/i;return Math.round(a)}
-const labs={
-3:[5,'同一段文字，两种切法','生成词元 ab 的概率','%',1,49,1,25,'每次独立抽卡，a、b 各占 1/4，ab 占 p，结束占 1/2−p。观察漏掉 a 接 b 的代价。','单卡路径为 p × (1/2−p)，双卡路径为 (1/4)² × (1/2−p)。',x=>{let p=x/100,h=.5-p;return [['单卡路径',p*h],['双卡路径',h/16],['全文概率',(p+1/16)*h]]},'调到 25%，两条相加是否为 5/64？'],
-4:[2,'负例数怎样移动最优打分','每个正例的负例数','',1,16,1,4,'某词对的正例质量为 0.12，每次噪声抽样的对应质量为 0.02。打分可以独立调整。','最优分数 s = ln(6/k)，最优二分类概率为 6/(6+k)。',k=>[['正例质量',.12],['总负例质量',.02*k],['最优分数',Math.log(6/k)],['正例概率',6/(6+k)]],'找到使两类质量相等的 k，检查最优分数的符号。'],
-5:[3,'降温后，两项并列第一会怎样','温度','',.05,4,.05,1,'打分为 (2, 2, 0)。先减行最大值，再算三个概率与熵。','令 t = exp(−2/T)，前两项各为 1/(2+t)，末项为 t/(2+t)。',T=>{let t=Math.exp(-2/T),p=1/(2+t),q=t*p;return [['第一项与第二项各',p],['第三项',q],['熵（nat）',-2*p*Math.log(p)-q*Math.log(q)]]},'降温到接近零，熵趋近 ln 2。为什么还保留一份二选一的不确定性？'],
-6:[3,'旋转的相位差','键位置减查询位置','',-12,12,1,3,'单个二维块，查询 (1,0)，键 (0,1)。每步旋转 π/6，固定查询位置 3。这里让位置取任意整数，不加因果掩码。下方是未经缩放的点积。','一起平移 7 步前后都应得到 −sin(Δπ/6)。',d=>{let t=Math.PI/6,f=m=>Math.sin(m*t)*Math.cos((m+d)*t)-Math.cos(m*t)*Math.sin((m+d)*t);return [['原坐标',d%6?f(3):0],['一起平移后',d%6?f(10):0],['相对位移公式',d%6?-Math.sin(d*t):0]]},'把 +3 改为 −3。两次距离相同，点积为什么变号？'],
-7:[2,'归一化到底消掉了哪些方向','稳定常数 ε','',0,2,.01,.1,'输入 (−1,0,1)，方差为 2/3，忽略可学习增益和偏置。比较三个方向上线性化后的长度倍率。','令 s = √(2/3+ε)。平移、中心化径向和切向倍率依次为 0、ε/s³、1/s。',e=>{let s=Math.sqrt(2/3+e);return [['全一方向',0],['中心化径向',e/s**3],['正交切向',1/s]]},'将 ε 设为 0，看看零空间维数何时改变。'],
-8:[4,'均匀分配也可能超载','单个专家容量',' 个词元',1,16,1,6,'16 个词元，4 个专家，每次只选一个。比较独立均匀路由和 16 个词元共同选中同一位专家的情形。只观察指定专家。','独立时对 Bin(16,1/4) 的大于容量部分求和。完全相关时只可能收到 0 或 16 项。',k=>{let r=0;for(let i=k+1;i<=16;i++)r+=choose(16,i)*.25**i*.75**(16-i);return [['独立时超载率',r],['完全相关时超载率',k===16?0:.25]]},'两种方案下每个专家的平均负载都是 4，尾部概率还会相同吗？'],
-9:[1,'梯度下降什么时候越过谷底','步长 η','',0,.65,.01,.15,'一维二次函数 f(x)=2x²，从 x₀=1 开始，梯度为 4x。','第 t 步坐标 xₜ=(1−4η)ᵗ，损失比为 (1−4η)²ᵗ。',a=>[['第一步坐标',1-4*a],['第二步坐标',(1-4*a)**2],['第四步损失比',(1-4*a)**8]],'依次试 0.25、0.4、0.5、0.6。区分振荡收敛、等幅振荡和发散。'],
-10:[1,'同样的时间，两条谱方向学到多少','梯度流时间','',0,10,.1,1,'核矩阵固定，两个特征值分别为 0.2 和 2。梯度流满足残差导数等于负核矩阵乘残差。两个方向初始残差都是 1。','第 i 个方向的剩余比例为 exp(−λᵢ t)。',t=>[['慢方向残差',Math.exp(-.2*t)],['快方向残差',Math.exp(-2*t)],['剩余平方范数比',(Math.exp(-.4*t)+Math.exp(-4*t))/2]],'为什么训练误差很小时，某些小特征值方向仍可能没学好？'],
-11:[1,'重叠窗口究竟提供了多少信息','窗口间的相同相关系数','',0,1,.01,.3,'10 篇独立文档，每篇给 20 个窗口。窗口方差为 1，同篇内任意两个不同窗口的相关系数为 ρ。','均值方差为 (1+19ρ)/200。按相同方差换算有效独立样本数。',r=>[['实际均值方差',(1+19*r)/200],['有效独立样本数',200/(1+19*r)],['相对独立时标准误倍数',Math.sqrt(1+19*r)]],'调到 ρ=1，观察 200 条记录还剩几个独立单位的精度。'],
-12:[2,'稀有领域的权重会有多大','领域 A 的抽样比例','%',1,99,1,10,'目标分布对两个领域等权。A 的损失恒为 1，B 恒为 0。样本独立，使用未自归一化的重要性权重。','A 的权重为 1/(2p)。单样本加权损失的方差等于 1/(4p)−1/4。',x=>{let p=x/100;return [['A 的权重',.5/p],['期望损失',.5],['单样本方差',.25/p-.25]]},'抽样概率趋近零时仍可无偏，但会发生什么？'],
-13:[2,'同一算力下，参数和数据怎样分','归一化参数量 N','',2,60,.5,20,'约束 ND=400，假定可约损失为 1/√N + 1/√D。这组数仅用于验证最优性条件。','代入 D=400/N。两项的乘积固定为 1/20，和在两项相等时最小。',n=>[['参数项',1/Math.sqrt(n)],['数据项',Math.sqrt(n)/20],['总可约损失',1/Math.sqrt(n)+Math.sqrt(n)/20]],'比较 N=10、20、40，解释两侧为什么给出相同或不同的损失。'],
-14:[4,'一个位置最多能占多少权重','可见位置数','',2,500,1,100,'所有注意力打分都在 [−2,2]。让一个目标词取得 2，其余全部为 −2。','最大份额为 1/[1+(n−1) exp(−4)]。对照均匀权重 1/n。',n=>[['最大可得份额',1/(1+(n-1)*Math.exp(-4))],['均匀份额',1/n],['达到一半所需分差',Math.log(n-1)]],'现有分差最大为 4。第几个可见位置加入后，目标词再也拿不到一半？'],
-15:[1,'看到多少次正面才该相信甲','四次投掷中的正面次数','',0,4,1,3,'甲、乙硬币的正面概率分别为 3/4、1/4。先验各半，抽定一枚后连续投掷。','四次中 k 次正面，甲对乙的似然比为 3^(2k−4)。下一次正面概率是两枚硬币按后验的加权平均。',k=>{let r=3**(2*k-4),p=r/(1+r);return [['甲的后验',p],['乙的后验',1-p],['下次正面概率',.25+.5*p]]},'两正两反时试着交换抛掷次序。为什么后验不变？'],
-16:[3,'有限样本最优步长','独立示例数 n','',1,60,1,1,'一维无噪声模型 yᵢ=xᵢ，xᵢ 独立标准正态。从 0 出发，按平均半平方损失走一步，目标权重为 1。','样本二阶矩均值为 1，方差为 2/n。风险为 (η−1)²+2η²/n，最优 η=n/(n+2)。',n=>[['最佳步长',n/(n+2)],['最小均方误差',2/(n+2)],['直接取步长 1 的误差',2/n]],'只有一条示例时，走完整一步为什么可能比不走更差？'],
-17:[3,'必要性与充分性可能相差多大','两条路径的交互系数','',-1,1,.05,.5,'两条路径开关 a,b 只取 0 或 1。固定读出 f(a,b)=0.2a+0.3b+γab，观察路径 a。','移除 a 造成的损失按关掉前减去关掉后计算，即 f(1,1)−f(0,1)。单独接通 a 的增益取 f(1,0)−f(0,0)。',g=>[['移除损失',.2+g],['单独加入增益',.2],['两者之差',g]],'当 γ 小于 −0.2 时，移除一条路径反而能提高读出。这和它单独有效矛盾吗？'],
-18:[3,'秩约束能节省多少参数','秩 r','',1,64,1,8,'一个 64×64 的更新矩阵恰好为秩 r。比较两因子的存储与矩阵本身的自由度。','分解存 128r 个数。中间可逆换基带来 r² 个冗余自由度。',r=>[['两个因子参数量',128*r],['秩 r 自由度',128*r-r*r],['完整矩阵参数量',4096]],'当 r 超过 32，因子参数比完整矩阵还多。函数约束与存储约束有什么区别？'],
-19:[2,'多数偏好何时反而难以估计','第一项相对第二项的分差','',-8,8,.1,1,'同一对候选比较一次，采用 Bradley–Terry 模型。负对数似然在分差方向的二阶导数与实际胜负无关。','若 p=1/(1+exp(−s))，曲率为 p(1−p)。',s=>{let p=sig(s);return [['第一项胜率',p],['单次曲率',p*(1-p)],['爆冷时损失',-Math.log(s>=0?1-p:p)]]},'比较分差 0 与 6。哪一种比较在当前参数附近提供更多局部信息？'],
-20:[4,'把自己的奖励也算入基线','组内独立采样数 G','',2,32,1,4,'固定提示，从当前策略独立同分布抽样，假设真实梯度为 1，得分函数均值为 0。只减组均值，不除标准差，不截断。','包含自身时，期望被乘以 (G−1)/G。去掉自身的平均值只依赖独立的其他样本。',g=>[['含自身组均值',1-1/g],['留一基线',1],['两者期望差',1/g]],'当组大小是 2，原梯度有多大比例被自身项抵消？'],
-21:[0,'奖励和参考策略的拉力','KL 惩罚系数 β','',.1,5,.1,1,'A、B 两个回答的参考概率为 0.2、0.8，奖励为 1、0。目标是期望奖励减 β 倍的 KL（待优化策略 ‖ 参考策略）。','最优 A 概率为 sigmoid(1/β−ln 4)。最优目标值为 β ln(0.2 exp(1/β)+0.8)。',b=>{let p=sig(1/b-Math.log(4)),v=b*Math.log(.2*Math.exp(1/b)+.8);return [['最优 A 概率',p],['KL 惩罚值',p-v],['最优目标值',v]]},'滑动到 A 的概率跨过一半，再解方程求恰好等于一半的 β。'],
-22:[3,'草稿被接受的概率','草稿给 A 的概率','%',1,99,1,40,'目标分布给 A、B 的概率为 0.7、0.3。先抽草稿，按目标概率与草稿概率之比截到 1 决定是否接受。','两个词各自的接受质量为两分布对应概率的较小者。总拒绝率是全变差。',x=>{let q=x/100;return [['直接接受 A',Math.min(.7,q)],['直接接受 B',Math.min(.3,1-q)],['需要重新抽取',Math.abs(.7-q)]]},'令草稿先低估再高估 A。拒绝之后的剩余质量应分给哪一个词？'],
-23:[2,'更多票一定更好吗','单次答对率','%',1,99,1,40,'同一道二元题独立抽三次。分别看正确答案出现过和最终被选中。','多数票成功率为 3p²(1−p)+p³。至少一次答对的概率为 1−(1−p)³。',x=>{let p=x/100;return [['单次答对',p],['三票多数答对',sq(p)*(3-2*p)],['至少一次答对',1-(1-p)**3]]},'为什么当 p 小于一半时，多抽两次对这两个目标的作用方向相反？'],
-24:[2,'能不能把展厅和时间拼错','沿用原卡的概率 λ','%',0,100,1,80,'第一张卡等概率抽取，第二次以概率 λ 沿用原卡，否则重抽，仍可能抽回原卡。','东九与西十各占 (1+λ)/4，两种错误拼接各占 (1−λ)/4。',x=>{let l=x/100;return [['东九的概率',(1+l)/4],['东十的概率',(1-l)/4],['总拼错概率',(1-l)/2]]},'移动滑块时始终把前两项相加。只检查展厅出现频率能区分两种生成机制吗？'],
-25:[0,'用十份答卷估计三次尝试','十次里的通过数 c','',0,10,1,2,'在同一道题上按相同规则独立生成十份，估计沿用该规则再独立生成三份时至少一份通过的概率。','组合估计为 1−C(10−c,3)/C(10,3)，代入法为 1−(1−c/10)³。',c=>[['组合估计',1-choose(10-c,3)/120],['代入法',1-(1-c/10)**3],['全错三元组比例',choose(10-c,3)/120]],'哪几个 c 使组合估计为 1？它代表未来必定通过吗？'],
-26:[0,'按卡平均可能把方向弄反','乙卡有效词元数','',1,24,1,9,'甲卡有 1 个有效词元，梯度为 4。乙卡每个有效词元的梯度为 −1。','按有效词元平均为 (4−n)/(1+n)，两卡均值再平均为 (4−1)/2。',n=>[['词元等权梯度',(4-n)/(1+n)],['两卡均值的平均',1.5],['前者与后者之差',(4-n)/(1+n)-1.5]],'乙卡增加到多少个有效词元时，两个更新方向首次相反？'],
-27:[0,'给分数整体加一千','公共平移量','',0,1000,10,0,'开篇三项分数一起加上 c。值仍为 2、5、8。先按前两项与最后一项切块，再把摘要移到共同最大值。','同一平移量在每个差中被约掉。直接取指数的中间值可能溢出。',c=>{let a=c+Math.log(2),b=c+Math.log(4),r=Math.exp(a-b);return [['合并后的指数和',1.5*r+1],['稳定输出',(6*r+8)/(1.5*r+1)],['直接计算',(2*Math.exp(c)+5*Math.exp(a)+8*Math.exp(b))/(Math.exp(c)+Math.exp(a)+Math.exp(b))]]},'向右移到 1000。检查无穷大除以无穷大时，为什么只能相信稳定公式。'],
-28:[4,'补偿方向能减少多少损失','相关系数 ρ','',-.95,.95,.05,.9,'二次目标为 δ₁²+2ρδ₁δ₂+δ₂²，固定第一项改变量 δ₁=−0.49，暂时允许第二项连续取值。','配方得到 (δ₂+ρδ₁)²+(1−ρ²)δ₁²，所以最佳补偿是 0.49ρ。',r=>[['第二项改变量',.49*r],['直接固定的损失',.49**2],['最优补偿后的损失',(1-r*r)*.49**2]],'把相关系数从正改为负。为什么补偿的方向反过来，但节省的损失相同？']
-};
 function showLab(c){
  if(!labs[c.n])return;
  const [sec,title,desc,unit,lo,hi,step,val,example,rule,calc,prompt]=labs[c.n];
  let i=(c.starts[sec+1]||c.paper)-1,el=by('p'+i).querySelector('.text');
  const box=document.createElement('div');box.className='widget trial';box.id='tryMe';
- box.innerHTML='<h4>动手验算　·　'+title+'</h4><p>'+example+'</p><label>'+desc+'　<output id="number"></output><input id="slide" type="range" min="'+lo+'" max="'+hi+'" step="'+step+'" value="'+val+'"></label><div id="bars" aria-live="polite"></div><div class="legend">每行条长按该行可取的最大有限绝对值缩放。橙色表示负数，跨行比较请看数值。</div><p class="rule">'+rule+'</p><p><strong>想一想</strong>　'+prompt+'</p>';
+ box.innerHTML='<h4>动手验算　·　'+title+'</h4><p>'+example+'</p><label>'+desc+'　<output id="number"></output><input id="slide" type="range" min="'+lo+'" max="'+hi+'" step="'+step+'" value="'+val+'"></label><div id="bars" aria-live="polite"></div><div class="legend">每行条长按该行可取的最大有限绝对值缩放。橙色表示负数，跨行比较请看数值。</div><figure class="plot" id="trialPlot"></figure><p class="rule">'+rule+'</p><p><strong>想一想</strong>　'+prompt+'</p>';
+ if([3,6,8,13,19,22,25,26,27,28].includes(c.n))box.insertAdjacentHTML('beforeend','<p class="legend"><a href="scripts/check.py" download>下载 Python 验算脚本</a>　保存后运行 <code>python3 check.py '+c.n+'</code>，核对初始值。</p>');
  el.append(box);const slider=by('slide');let str=v=>!Number.isFinite(v)?'超出范围':v===0?'0':Math.abs(v)<1e-5?v.toExponential(2):String(+v.toFixed(5));
  const maxima=calc(val).map(()=>0);
  for(let i=0;i<=Math.round((hi-lo)/step);i++)calc(+(lo+step*i).toFixed(6)).forEach(([,a],j)=>{if(Number.isFinite(a))maxima[j]=Math.max(maxima[j],Math.abs(a))});
  function recalc(){
     let v=+slider.value,rows=calc(v);
-    by('number').textContent=v+unit;
+    by('number').textContent=v+unit;by('trialPlot').innerHTML=trialPlot(c.n,v);
     by('bars').innerHTML=rows.map(([label,a],j)=>{
         const limit=maxima[j]||1;
         return '<div class="result '+(a<0?'negative':'')+'"><span>'+label+'</span><div><i style="width:'+(Number.isFinite(a)?100*Math.abs(a)/limit:0)+'%"></i></div><b>'+str(a)+'</b></div>'
@@ -343,7 +349,7 @@ const trails=[
  ['概率、估计与检验','从停止与可达性走向统计推断，分清样本、轨道和独立的抽样单位。',[1,11,12,13,15,23,25]],
  ['从训练目标到实现','把整段序列的目标分解为可计算的局部步骤，检查近似误差如何传到输出。',[3,19,20,21,22,24,27]]
 ];
-function labPage(n){let c=C[n];return n<3?c.ps.findIndex(p=>p[4].includes('<div class="widget"'))+1:(c.starts[labs[n][0]+1]||c.paper)-1}
+function labPage(n){let c=C[n];return n<3?c.widget:(c.starts[labs[n][0]+1]||c.paper)-1}
 function fLink(n,k,t,cls=''){return '<a class="'+cls+'" data-focus="'+k+'" data-n="'+n+'" href="#'+k+n+'">'+t+'</a>'}
 function stage(c){
  let n=c.n;
@@ -411,8 +417,7 @@ document.addEventListener('keydown',e=>{
  if(dialog.open)return;
  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.display[role]')){e.preventDefault();showFormula(e.target);return}
  if(e.key==='Escape'){toggleRail(false);return}
- if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest('input,select,textarea'))return;
- if(e.key==='/'){e.preventDefault();search()}
+ if(Study.shortcut(e)){e.preventDefault();search()}
 });
 document.addEventListener('click',e=>{
  let formula=e.target.closest('#reader .display[role]');if(formula&&!getSelection().toString()){showFormula(formula);return}
@@ -424,7 +429,9 @@ document.addEventListener('click',e=>{
  if(d.remove){(d.kind==='marked'?store.fav:store.log).splice(+d.remove,1);save();showHome(homeKind);return}
  if(d.mode){navigate({n:active,p:d.mode==='test'?C[active].q:1,mode:d.mode});return}
  if(!a.matches('a[href^="#"]'))return;
- const h=a.getAttribute('href');let m=h.match(/^#(?:c(\d+))?p(\d+)$/);
+ const h=a.getAttribute('href');
+ if(h.startsWith('#review-')&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey){e.preventDefault();rvOpen(h.slice(8));return}
+ let m=h.match(/^#(?:c(\d+))?p(\d+)$/);
  if((e.metaKey||e.ctrlKey||e.shiftKey)&&m&&m[1])return;
  e.preventDefault();
  if(/^#trail[0-3]$/.test(h)){by(h.slice(1))?.scrollIntoView();return}
@@ -459,12 +466,16 @@ function reviewCheck(raw){
  const r=raw&&typeof raw==='object'?raw:{};
  const ok=x=>typeof x==='string'&&/^[ersq][a-z0-9-]{2,20}$/.test(x);
  const ids=x=>Array.isArray(x)?[...new Set(x.filter(ok))].slice(0,1000):[];
- return {last:ok(r.last)?r.last:'',kind:['e','r','s','q'].includes(r.kind)?r.kind:'e',seen:ids(r.seen),later:ids(r.later),hist:ids(r.hist).slice(0,180),size:[17,18,20,22].includes(r.size)?r.size:18,chapter:Number.isInteger(r.chapter)&&r.chapter>=1&&r.chapter<=28?r.chapter:0,show:r.show===true,scope:['all','new','hold','done','recent','limited'].includes(r.scope)?r.scope:'all',autoHide:!!r.autoHide}
+ const plans={};
+ for(const [id,t] of Object.entries(r.plans||{})){
+  if(/^[eq]\d{1,2}-\d{1,2}$/.test(id)&&t&&Number.isSafeInteger(t.set)&&Number.isSafeInteger(t.at)&&t.at>=0&&t.at<=8640000000000000)plans[id]={at:t.at,set:t.set};
+ }
+ return {plans,time:Number.isSafeInteger(r.time)?r.time:0,last:ok(r.last)?r.last:'',kind:['e','r','s','q'].includes(r.kind)?r.kind:'e',seen:ids(r.seen),later:ids(r.later),hist:ids(r.hist).slice(0,180),size:[17,18,20,22].includes(r.size)?r.size:18,chapter:Number.isInteger(r.chapter)&&r.chapter>=1&&r.chapter<=28?r.chapter:0,show:r.show===true,scope:['all','new','hold','done','recent','limited','due'].includes(r.scope)?r.scope:'all',autoHide:!!r.autoHide}
 }
 const mobileEdition=false,reviews=by('review'),rvScroll=by('rvScroll'),rvDock=by('rvDock'),rvH=by('rvHead');
 let rvTab=false,rvSearch='',rvPrev=[],rvSaved={},rvOnly='',rvOrigin=null,rvData,rvSavedTop=0,rvListPos=0;
 const rvKinds={e:'例解',r:'论文',s:'小节',q:'习题'};
-const rvModes={all:'全部',new:'未读',hold:'待复习',done:'已读',recent:'最近读过',limited:'部分核对'};
+const rvModes={all:'全部',new:'未读',hold:'待复习',due:'到期复习',done:'已读',recent:'最近读过',limited:'部分核对'};
 const rvIcon=(k,size=20)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+({
  logo:'M4 6.5 17 3l2 6 M5 9h14q2 0 2 2v9H5q-2 0-2-2v-7q0-2 2-2ZM7 13h6M7 16h9',
  next:'M9 5l7 7-7 7',prev:'M15 5l-7 7 7 7',check:'M4 12l5 5L20 6',
@@ -499,13 +510,26 @@ function worked(v){
 
 function rvInit(){
  if(rvData)return;
- rvData={e:[],r:[],s:[],q:[],id:{}};
+ rvData={e:[],r:[],s:[],q:[],id:Object.create(null)};
  for(const c of book){
   const n=c.n;
-  rvData.e.push(...lessonRows(c));
-  for(let x of c.papers)rvData.r.push({...x,type:'r'});
-  c.starts.forEach((page,j)=>rvData.s.push({id:'s'+n+'-'+j,n,page,type:'s',ask:c.ps[page-1][0],title:c.labs[j][0]+'　'+c.labs[j][1],tag:c.labs[j][2]}));
-  const split=(p,k)=>{
+  for(const [id,ask,name,keys,page,lab] of c.eg){
+   rvData.e.push({id,ask,name,n,type:'e',page,title:lab+'　'+name,steps:keys.map(k=>[page,k]),terms:keys.join(' ')});
+  }
+  for(const [id,ask,title,author,page,loc,status] of c.ref)rvData.r.push({id,ask,title,author,page,loc,status,n,type:'r'});
+  c.starts.forEach((page,j)=>rvData.s.push({id:'s'+n+'-'+j,n,page,type:'s',ask:c.pages[page-1],title:c.labs[j][0]+'　'+c.labs[j][1],tag:c.labs[j][2]}));
+  c.tests.forEach((ask,j)=>rvData.q.push({id:'q'+n+'-'+j,n,type:'q',page:c.q+Math.floor(j/4),sol:c.q+3+Math.floor(j/2),ask,title:'习题 '+(j+1)}));
+ }
+ for(const k of Object.keys(rvKinds))for(const v of rvData[k]){
+  v.search=[v.n,v.terms,C[v.n].name,v.title,v.ask,v.author,v.loc,v.tag].join(' ').toLowerCase();
+  rvData.id[v.id]=v;
+ }
+ for(const c of book)if(c.loaded)hydrate(c);
+}
+function hydrate(c){
+ const n=c.n;
+ for(const v of [...lessonRows(c),...c.papers])Object.assign(rvData.id[v.id],v);
+  const split=p=>{
    const text=c.ps[p-1][4],blocks=[...text.matchAll(/<h4>(\d+)[　 ]+([^]*?)<\/h4>/g)];
    return blocks.map((m,i)=>({num:+m[1],name:m[2],html:text.slice(m.index+m[0].length,blocks[i+1]?.index).replace(/<a href="#p\d+">(?:解答[^<]*|返回[^<]*)<\/a>/g,'').replace(/<p>\s*<\/p>/g,''),intro:text.slice(0,blocks[0].index).replace(/<h2>.*?<\/h2>/,'')}))
   };
@@ -514,19 +538,14 @@ function rvInit(){
   for(let j=0;j<6;j++) solutions.push(...split(c.q+3+j));
   for(let j=0;j<12;j++){
    let x=questions[j],y=solutions[j]; if(!x||!y||x.num!==j+1||y.num!==j+1)throw Error('题号不匹配 '+n+'-'+j);
-   rvData.q.push({id:'q'+n+'-'+j,n,type:'q',page:c.q+Math.floor(j/4),sol:c.q+3+Math.floor(j/2),ask:x.name,title:'习题 '+(j+1),question:x.intro+x.html,solution:'<h4>'+y.name+'</h4>'+y.html})
+   Object.assign(rvData.id['q'+n+'-'+j],{question:x.intro+x.html,solution:'<h4>'+y.name+'</h4>'+y.html});
   }
- }
- for(const k of Object.keys(rvKinds))for(let v of rvData[k]){
-  v.search=[v.n,v.terms,C[v.n].name,v.title,v.ask,v.author,v.loc,v.tag,v.scope,v.answer,v.question?.replace(/<[^>]+>/g,' ')].join(' ').toLowerCase();
-  rvData.id[v.id]=v
- }
 }
 const revState=()=>store.review||(store.review=reviewCheck());
 function rvMatch(kind,scope,chapter){
  const r=revState();let base=rvData[kind];
  if(scope==='recent')base=r.hist.map(x=>rvData.id[x]).filter(v=>v&&v.type===kind);
- return base.filter(v=>(!chapter||v.n===chapter)&&(scope==='all'||scope==='recent'||(scope==='hold'&&r.later.includes(v.id))||(scope==='new'&&!r.seen.includes(v.id))||(scope==='done'&&r.seen.includes(v.id))||(scope==='limited'&&v.status==='partial')))
+ return base.filter(v=>(!chapter||v.n===chapter)&&(scope==='all'||scope==='recent'||(scope==='due'&&Study.due(r,v.id))||(scope==='hold'&&r.later.includes(v.id))||(scope==='new'&&!r.seen.includes(v.id))||(scope==='done'&&r.seen.includes(v.id))||(scope==='limited'&&v.status==='partial')))
 }
 function rvPool(){const r=revState();return rvMatch(r.kind,r.scope,r.chapter)}
 function rvCurrent(){let r=revState();return rvData.id[r.last]||rvData[r.kind][0]}
@@ -538,7 +557,8 @@ function rvURL(){
 }
 function rvPick(v,remember=true,stay=false){
  if(!v)return;
- let r=revState();
+ if(!C[v.n].loaded)return withChapter(v.n,()=>rvPick(v,remember,stay));
+ let r=revState();r.time=Date.now();
  if(r.last&&r.last!==v.id&&remember){rvPrev.push(r.last);if(rvPrev.length>150)rvPrev.shift()}
  if(v.id!==r.last){r.show=false;rvSavedTop=0}
  r.last=v.id;r.kind=v.type;
@@ -573,7 +593,7 @@ function rvOpen(to,entry=false){
 }
 function rvHide(restore=true){
  if(reviews.hidden)return;
- reviews.hidden=true;document.body.classList.remove('onRev');by('rail').inert=false;$('main').inert=false;
+ cancelLoading();reviews.hidden=true;document.body.classList.remove('onRev');by('rail').inert=false;$('main').inert=false;
  if(restore)setHistory(active?capture():null,false);
  if(active&&by('reviewJump'))by('reviewJump').setAttribute('title','返回随身复习');
  document.title=active?chName(active)+' · 随身复习版':'大语言模型的数学原理 · 随身复习版';
@@ -588,8 +608,9 @@ function rvLines(n,p){
  return '<div class="sourceMap"><strong>原文与本章</strong>'+lines.map(x=>'<div class="sRow"><span class="sName">'+clean(x.author)+'　<a target="_blank" rel="noopener noreferrer" href="'+clean(x.url)+'">'+(x.status==='partial'?'部分核对':'原文定位')+' ↗</a></span>'+x.loc+'<br>'+x.scope+' <button data-recap="'+x.id+'">复习这条 →</button></div>').join('')+'</div>'
 }
 function rvStartPage(){
- const from=new URLSearchParams(location.search).get('from')||'';
- if(/^(routes|index|mine|questions|quiz|recent|bookmarks|route-[1-7]|chapter-([1-9]|1\d|2[0-8]))$/.test(from)){document.querySelectorAll('[data-map]').forEach(a=>{a.href='index.html#'+from;a.textContent=from==='routes'?'路线':'返回'})}
+ const params=new URLSearchParams(location.search),from=params.get('from')||'routes';
+ const map=params.get('entry')==='learn'?'learn/index.zh.html':'index.html';
+ if(/^(routes|index|mine|questions|quiz|recent|bookmarks|symbols|route-[1-7]|chapter-([1-9]|1\d|2[0-8]))$/.test(from)){document.querySelectorAll('[data-map]').forEach(a=>{a.href=map+'#'+from;a.textContent=from==='routes'?'路线':'返回'})}
  let raw=location.hash.slice(1),on=raw.startsWith('review-')||raw==='review'||(mobileEdition&&!raw);
  if(on){
   const original=raw.slice(7);
@@ -601,15 +622,22 @@ function rvTabs(){
  let r=revState();
  return '<div class="rvtabs" role="group" aria-label="选择复习内容">'+Object.entries(rvKinds).map(([k,name])=>'<button data-rvkind="'+k+'" aria-pressed="'+(r.kind===k)+'">'+name+'<small>'+rvData[k].length+'</small></button>').join('')+'</div>'
 }
+function planControls(v,r){
+ if(!['q','e'].includes(v.type))return '';
+ const due=r.plans[v.id]?.at;
+ return '<div class="plans"><b>下次复习</b>　'+(due?new Date(due).toLocaleDateString('zh-CN'):'尚未安排')+
+ '<div>'+[1,3,7,30].map(d=>'<button data-days="'+d+'">'+d+' 天后</button>').join('')+
+ (due?'<button data-days="0">取消</button>':'')+'</div></div>';
+}
 function rvDetail(v){
  let r=revState(),sub=v.n+' 章　'+C[v.n].name;
  let body='',title=clean(v.ask),more='';
  if(v.type==='r'){
   let secondary=v.other&&v.other.split('#')[0]!==v.url.split('#')[0];
-  let label=v.id==='r02-05'?'阅读节选':v.status==='partial'?(v.id==='r01-08'?'查看原刊首页':'查看原刊条目'):'打开原文';
+  let label=v.id==='r02-05'?'原刊 DOI':v.status==='partial'?(v.id==='r01-08'?'查看原刊首页':'查看原刊条目'):'打开原文';
   let href='<a rel="noopener noreferrer" target="_blank" href="'+clean(v.url)+'">';
   body='<div class="rvtext">'+v.answer+'</div><div class="rvlens"><b>'+(v.status==='partial'?'核对范围':'原文与推导')+'</b><p>'+v.scope+'</p></div>';
-  body+='<div class="rvsource"><div class="rvauthor">'+clean(v.author)+(v.v&&!v.loc.startsWith(v.v)&&!v.author.includes(v.v)?' · '+clean(v.v):'')+(v.status==='partial'?' <span class="partCheck">部分核对</span>':'')+'</div><a class="rvtitle" rel="noopener noreferrer" target="_blank" href="'+clean(v.url)+'">'+clean(v.title)+'</a><div class="rvloc">'+v.loc+'</div><div class="rvbuttons">'+href+label+' ↗</a>'+(v.support?'<a target="_blank" rel="noopener noreferrer" href="'+clean(v.support[1])+'">'+clean(v.support[0])+' ↗</a>':'')+(secondary?'<a target="_blank" rel="noopener noreferrer" href="'+clean(v.other)+'">'+(v.id==='r11-01'?'完整证明':v.other.includes('arxiv.org/abs/')?'版本记录':'来源页')+' ↗</a>':'')+'</div></div>';
+  body+='<div class="rvsource"><div class="rvauthor">'+clean(v.author)+(v.v&&!v.loc.startsWith(v.v)&&!v.author.includes(v.v)?' · '+clean(v.v):'')+(v.status==='partial'?' <span class="partCheck">部分核对</span>':'')+'</div><a class="rvtitle" rel="noopener noreferrer" target="_blank" href="'+clean(v.url)+'">'+clean(v.title)+'</a><div class="rvloc">'+v.loc+'</div><div class="rvbuttons">'+href+label+' ↗</a>'+(v.support?'<a target="_blank" rel="noopener noreferrer" href="'+clean(v.support[1])+'">'+clean(v.support[0])+' ↗</a>':'')+(secondary?'<a target="_blank" rel="noopener noreferrer" href="'+clean(v.other)+'">'+(v.id==='r02-05'?'原刊节选（可能需登录）':v.id==='r11-01'?'完整证明':v.other.includes('arxiv.org/abs/')?'版本记录':'来源页')+' ↗</a>':'')+'</div></div>';
  }else if(v.type==='e'){sub=clean(v.title);body=worked(v)
  }else if(v.type==='s'){
   sub=clean(v.title)+'　'+clean(v.tag);
@@ -620,19 +648,25 @@ function rvDetail(v){
   body='<div class="text rvtext">'+v.question+'</div><button data-rc="solution" aria-expanded="'+r.show+'" class="rvshow '+(r.show?'rvshown':'')+'">'+(r.show?'收起详解':'查看推导与答案')+'</button><div id="rvSol" class="text rvtext" '+(r.show?'':'hidden')+'>'+v.solution+'</div>';
   if(r.show)more='<button class="rvmore" data-rbook="'+v.n+'-'+v.sol+'"><span>整页详解 · 第 '+v.sol+' 页</span>'+rvIcon('next',17)+'</button>'
  }
- return '<div class="rvbox"><div class="rvmeta"><span class="rvn">'+pad(v.n)+'</span><span class="rvlabel">'+(v.type==='r'?clean(C[v.n].name):sub)+'</span>'+(r.seen.includes(v.id)?'<button data-rc="unread" class="rvtick" aria-label="取消已读">'+rvIcon('check',15)+' 已读</button>':'')+'</div><h1 class="rvt">'+title+'</h1>'+body+'<button class="rvmore" data-rbook="'+v.n+'-'+v.page+'"'+(v.extra?' data-extra="'+v.extra+'"':'')+'>'+rvIcon('book',18)+'<span>'+(v.type==='q'?'查看原题与上下文':v.type==='s'?'接着读这一节':v.extra?'阅读完整专题':'回到教材推导')+' · 第 '+v.page+' 页</span>'+rvIcon('next',16)+'</button>'+more+'</div>'
+ return '<div class="rvbox"><div class="rvmeta"><span class="rvn">'+pad(v.n)+'</span><span class="rvlabel">'+(v.type==='r'?clean(C[v.n].name):sub)+'</span>'+(r.seen.includes(v.id)?'<button data-rc="unread" class="rvtick" aria-label="取消已读">'+rvIcon('check',15)+' 已读</button>':'')+'</div><h1 class="rvt">'+title+'</h1>'+body+'<button class="rvmore" data-rbook="'+v.n+'-'+v.page+'"'+(v.extra?' data-extra="'+v.extra+'"':'')+'>'+rvIcon('book',18)+'<span>'+(v.type==='q'?'查看原题与上下文':v.type==='s'?'接着读这一节':v.extra?'阅读完整专题':'回到教材推导')+' · 第 '+v.page+' 页</span>'+rvIcon('next',16)+'</button>'+more+planControls(v,r)+'</div>'
 }
 function rvFilter(){
  let r=revState();
- return '<div class="rvfilter"><input type="search" autocomplete="off" aria-label="检索复习条目" id="rvFind" placeholder="'+(r.kind==='r'?'搜索论文、作者、定理或关键词':'搜索标题、章节或关键词')+'" value="'+clean(rvSearch)+'"><div class="rvflex"><select id="rvChapter" aria-label="选择章节"><option value="0">全书 · 28 章</option>'+book.map(c=>'<option value="'+c.n+'" '+(r.chapter===c.n?'selected':'')+'>'+pad(c.n)+'　'+clean(c.name)+'</option>').join('')+'</select><select id="rvMode" aria-label="选择复习进度">'+Object.entries(rvModes).filter(([k])=>k!=='limited'||r.kind==='r').map(([k,t])=>'<option value="'+k+'" '+(r.scope===k?'selected':'')+'>'+t+'</option>').join('')+'</select></div></div><div id="rvCount" aria-live="polite"></div><div id="rvList"></div>'
+ return '<div class="rvfilter"><input type="search" autocomplete="off" aria-label="检索复习条目" id="rvFind" placeholder="'+(r.kind==='r'?'搜索论文、作者、定理或关键词':'搜索标题、章节或关键词')+'" value="'+clean(rvSearch)+'"><div class="rvflex"><select id="rvChapter" aria-label="选择章节"><option value="0">全书 · 28 章</option>'+book.map(c=>'<option value="'+c.n+'" '+(r.chapter===c.n?'selected':'')+'>'+pad(c.n)+'　'+clean(c.name)+'</option>').join('')+'</select><select id="rvMode" aria-label="选择复习进度">'+Object.entries(rvModes).filter(([k])=>k!=='limited'||r.kind==='r').filter(([k])=>k!=='due'||['e','q'].includes(r.kind)).map(([k,t])=>'<option value="'+k+'" '+(r.scope===k?'selected':'')+'>'+t+'</option>').join('')+'</select></div></div><div id="rvCount" aria-live="polite"></div><div id="rvList"></div>'
 }
-function rvResults(){
- let r=revState(),terms=rvSearch.toLowerCase().trim().split(/\s+/),pool=rvPool().filter(v=>terms.every(s=>v.search.includes(s)));
+function rvResults(ready=false){
+ const box=by('rvList'),query=rvSearch,terms=Study.terms(query),r=revState();
+ const pool=rvPool().filter(v=>terms.every(s=>v.search.includes(s)||Study.body(v).toLowerCase().includes(s)));
+ if(terms.length&&!ready)Study.loadIndex().then(()=>{
+  if(rvTab&&box.isConnected&&query===rvSearch)rvResults(true)
+ });
  by('rvCount').textContent=pool.length+' 条'+(r.kind==='r'?'　·　按教材章节收录，跨章引用分列':'');
  by('rvList').innerHTML=pool.map(v=>'<button class="rvrow" data-rid="'+v.id+'"><span><small>第 '+v.n+' 章　'+clean(v.author||v.title)+(r.later.includes(v.id)?'　待复习':'')+(r.seen.includes(v.id)?'　✓ 已读':'')+(v.status==='partial'?'<span class="partCheck">　部分核对</span>':'')+'</small><b>'+clean(v.ask)+'</b>'+(v.type==='e'?'<em>'+clean(v.steps.map(s=>s[1]).join(' · '))+'</em>':v.type==='r'?'<em>'+clean(v.title)+'</em><em>'+v.loc+'</em>':'')+'</span>'+rvIcon('next',16)+'</button>').join('')||'<div class="rvindex">没有符合条件的条目。<button data-rc="clear">查看全部</button></div>';
 }
 function rvDraw(top=0){
  let r=revState(),v=rvCurrent(),pool=rvPool(),index=pool.indexOf(v),seen=rvData[r.kind].filter(t=>r.seen.includes(t.id)).length;
+ if(!rvTab&&!C[v.n].loaded)return withChapter(v.n,()=>rvDraw(top));
+ cancelLoading();
  let isHold=r.later.includes(v.id);
  reviews.style.setProperty('--rSize',r.size+'px');
  document.title=(rvTab?'复习目录':v.ask)+' · 随身复习';
@@ -715,10 +749,19 @@ document.addEventListener('click',e=>{
  let eq=e.target.closest('.display');if(eq&&!getSelection().toString()){showFormula(eq);return}
  let a=e.target.closest('button,a');if(!a)return;
  let d=a.dataset;
+ if(d.days){
+  const r=revState(),v=rvCurrent(),date=new Date(),days=+d.days;
+  date.setDate(date.getDate()+days);date.setHours(0,0,0,0);
+  r.plans[v.id]={at:days?date.getTime():0,set:Date.now()};
+  save();
+  if(r.scope==='due'){const next=rvPool()[0];if(next)rvPick(next);else{rvTab=true;rvDraw()}}
+  else rvDraw(rvScroll.scrollTop);
+  say(days?'已安排 '+days+' 天后复习':'已取消复习计划');return;
+ }
  if(d.rc){rvMove(d.rc);return}
  if(d.rvkind){
   let r=revState();r.kind=d.rvkind;rvSearch='';rvListPos=0;
-  if(r.scope==='limited'&&r.kind!=='r')r.scope='all';
+  if(r.scope==='due'&&!['e','q'].includes(r.kind)||r.scope==='limited'&&r.kind!=='r')r.scope='all';
   if(rvTab){save();rvDraw();return}
   let pool=rvPool();
   if(!pool.length){rvTab=true;rvDraw();return}
@@ -734,10 +777,21 @@ document.addEventListener('keydown',e=>{
  if(reviews.hidden||dialog.open)return;
  if(e.key==='Escape'){if(rvTab)rvMove('index');else rvHide();e.preventDefault()}
  if((e.key==='Enter'||e.key===' ')&&e.target.matches('#review .display[role]')){e.preventDefault();showFormula(e.target)}
- if(e.key==='/'&&!e.target.closest('input')){e.preventDefault();if(!rvTab)rvMove('index');by('rvFind').focus()}
+ if(Study.shortcut(e)){
+  e.preventDefault();if(!rvTab)rvMove('index');by('rvFind').focus()
+ }else if(!rvTab&&!Study.editing(e)&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&by('opening').hidden){
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   e.preventDefault();
+   const pool=rvPool(),i=pool.indexOf(rvCurrent()),step=e.key==='ArrowLeft'?-1:1;
+   if(pool.length)rvPick(pool[(i+step+pool.length)%pool.length],false)
+  }
+  if(e.key===' '&&!e.repeat&&!e.target.closest('a,button,summary,[role="button"]')&&rvCurrent().type==='q'){
+   e.preventDefault();rvMove('solution')
+  }
+ }
  e.stopImmediatePropagation()
 },true);
 
 if(book.length!==28||book.some((c,i)=>c.n!==i+1))throw Error('章节数据不完整');
+cancelLoading();
 rvStartPage();
-by('opening').remove();
