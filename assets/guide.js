@@ -13,9 +13,9 @@ const paths=[
 ];
 const key='llm-done-right.zh.2', reading=$('content'), drawer=$('side'), rows=[], byID=new Map();
 let state={},review={},view='routes',filter=0,term='';
-const readTo=(dest,title,cls='')=>'<a class="'+cls+'" href="'+root+'read.html?from='+encodeURIComponent(view)+'#'+dest+'">'+title+'</a>';
+const readTo=(dest,title,cls='',jump='')=>'<a class="'+cls+'" href="'+root+'read.html?from='+encodeURIComponent(view)+(jump?'&amp;jump='+jump:'')+'#'+dest+'">'+title+'</a>';
 const arrow='<span class="arrow" aria-hidden="true">→</span>';
-const link=(r,label,cls)=>readTo(r.dest,label||escapeHTML(r.text),cls);
+const link=(r,label,cls)=>readTo(r.dest,label||escapeHTML(r.text),cls,r.jump);
 for(const c of catalog){
  const add=(type,text,dest,words='',id='')=>{const r={n:c.n,type,text,dest,id,lookup:[type,c.name,text,words].join(' ').toLowerCase()};rows.push(r);if(id)byID.set(id,r);return r};
  add('章节',c.name,'c'+c.n+'p1',c.question);
@@ -42,10 +42,10 @@ function side(){
  $('progress').innerHTML='<span>已读章节 <b>'+count+' / 28</b></span>'+progress(count,28)+readTo('backup','阅读记录与备份 ↗');
  for(const a of document.querySelectorAll('.top a,.sidetabs a,#chapterlist a'))a.classList.toggle('active',a.getAttribute('href')==='#'+view);
 }
-function pageRef(p){
- const c=C[p?.n];if(!c||!Number.isInteger(p.p)||!c.pages[p.p-1])return;
+function pageRef(p,i,kind){
+ const c=C[p?.n];if(!Number.isInteger(p?.n)||!c||!Number.isInteger(p.p)||!c.pages[p.p-1])return;
  const extra=['topic','bridge','lab'].includes(p.slug)?p.slug:'';
- return {n:p.n,type:'教材',dest:extra?extra+p.n:'c'+p.n+'p'+p.p,text:extra==='topic'?c.topic[1]:c.pages[p.p-1]};
+ return {n:p.n,type:'教材',jump:kind?kind+i:'',dest:extra?extra+p.n:'c'+p.n+'p'+p.p,text:extra==='topic'?c.topic[1]:c.pages[p.p-1]};
 }
 function resume(){
  const a=byID.get(review.last),b=pageRef(state.at?.[state.last]),r=state.lastView==='review'?a||b:b||a;
@@ -92,7 +92,7 @@ function chapter(n){
  '<div class="heading">'+(n>1?'<a href="#chapter-'+(n-1)+'">← 上一章</a>':'')+'<a href="#route-'+(i+1)+'">回到路线</a>'+(n<28?'<a href="#chapter-'+(n+1)+'">下一章 →</a>':'')+'</div>';
 }
 function personal(){
- const fav=(state.fav||[]).map(pageRef).filter(Boolean), recent=(state.log||[]).map(pageRef).filter(Boolean), use=xs=>(xs||[]).map(x=>byID.get(x)).filter(Boolean);
+ const fav=(state.fav||[]).map((p,i)=>pageRef(p,i,'fav')).filter(Boolean), recent=(state.log||[]).map((p,i)=>pageRef(p,i,'log')).filter(Boolean), use=xs=>(xs||[]).map(x=>byID.get(x)).filter(Boolean);
  const held=use(review.later),history=use(review.hist);
  const saved=head('待复习 · '+held.length)+list(held)+head('教材书签 · '+fav.length)+list(fav);
  const last=head('最近复习')+list(history)+head('最近阅读')+list(recent);

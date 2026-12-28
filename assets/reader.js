@@ -272,7 +272,8 @@ by('loadFile').onchange=async e=>{
 function search(){
  if(!searchIndex){
    searchIndex=[];for(let c of book)for(let [j,[t,m,k,x,b]] of c.ps.entries()){
-    let raw=b.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');if(c.topic[0]===j+1)t+='　·　'+c.topic[1];if(c.bridge?.[0]===j+1)t+='　·　'+c.bridge[1];
+    let extra=c.cases.filter(v=>v.steps.some(s=>s[0]===j+1)).map(v=>[v.title,v.name,...v.steps.filter(s=>s[0]===j+1).flat(),v.alt,v.lim].join(' ')).join(' ');
+    let raw=(b.replace(/<[^>]*>/g,' ')+' '+extra).replace(/\s+/g,' ');if(c.topic[0]===j+1)t+='　·　'+c.topic[1];if(c.bridge?.[0]===j+1)t+='　·　'+c.bridge[1];
     let sec=c.labs.find(l=>l[0]===k)?.[1]||'';
     searchIndex.push([c.n,j+1,t,(k+' '+t+' '+sec).toLowerCase(),(k+' '+sec+' '+raw).toLowerCase()])
    }
@@ -388,6 +389,13 @@ function showFormula(box){
 
 function startFromHash(){
  let s=location.hash.slice(1),t=s.match(/^c(\d+)p(\d+)$/),l=last();
+ const loc=new URLSearchParams(location.search).get('jump')?.match(/^(fav|log)([0-9]{1,4})$/);
+ if(loc){
+   const saved=store[loc[1]]?.[Number(loc[2])];
+   if(saved&&(s==='c'+saved.n+'p'+saved.p||saved.slug&&s===saved.slug+saved.n)){
+     navigate(saved,{replace:true,origin:true});return
+   }
+ }
  const sub=s.match(/^(topic|bridge|lab|code)(\d+)$/);
  if(sub&&C[+sub[2]]&&(sub[1]!=='bridge'||C[+sub[2]].bridge)){gotoPiece(+sub[2],sub[1],true);return}
  if(t&&valid(+t[1],+t[2])){
@@ -426,7 +434,7 @@ document.addEventListener('click',e=>{
  if(m){let n=+m[1]||active,p=+m[2];navigate({n,p,mode:n===active&&allowed(C[n],p,mode)?mode:'all'})}
 });
 window.addEventListener('popstate',e=>{
- if(e.state?.rv){rvOpen(e.state.idx?'index':e.state.rv,true);return} if(!reviews.hidden)rvHide(false);
+ if(!e.state&&location.hash.startsWith('#review-')){rvOpen(location.hash.slice(8),true);return}if(e.state?.rv){rvOpen(e.state.idx?'index':e.state.rv,true);return} if(!reviews.hidden)rvHide(false);
  if(e.state?.x)navigate(e.state.x,{pop:true});
  else if(e.state?.tab)home(e.state.tab,true,e.state.scroll||0);else startFromHash()
 });
@@ -474,9 +482,9 @@ function inlineLessons(c){
   for(const [p,topic,line] of x.steps){
    if(ids.has(p))continue;ids.add(p);
    const text=by('p'+p).querySelector('.text');
-   let html='<aside class="worked"><div class="egcap">'+(x.extra?'延伸例解':'本页例解')+'　·　'+clean(topic)+'</div><strong>'+clean(x.title)+'</strong>';
+   let html='<div class="worked" role="note"><div class="egcap">'+(x.extra?'延伸例解':'本页例解')+'　·　'+clean(topic)+'</div><strong>'+clean(x.title)+'</strong>';
    if(line!==x.steps[0][2])html+='<div class="egsetup">'+clean(x.steps[0][2])+'</div>';
-   html+='<p>'+clean(line)+'</p><button data-recap="'+x.id+'">看完整计算、方法对比与反例　→</button></aside>';
+   html+='<p>'+clean(line)+'</p><button data-recap="'+x.id+'">看完整计算、方法对比与反例　→</button></div>';
    text.insertAdjacentHTML('beforeend',html)
   }
  }
@@ -581,7 +589,7 @@ function rvLines(n,p){
 }
 function rvStartPage(){
  const from=new URLSearchParams(location.search).get('from')||'';
- if(/^(routes|index|mine|questions|quiz|recent|bookmarks|route-[1-7]|chapter-([1-9]|1\d|2[0-8]))$/.test(from)){document.querySelectorAll('[data-map]').forEach(a=>a.href='index.html#'+from)}
+ if(/^(routes|index|mine|questions|quiz|recent|bookmarks|route-[1-7]|chapter-([1-9]|1\d|2[0-8]))$/.test(from)){document.querySelectorAll('[data-map]').forEach(a=>{a.href='index.html#'+from;a.textContent=from==='routes'?'路线':'返回'})}
  let raw=location.hash.slice(1),on=raw.startsWith('review-')||raw==='review'||(mobileEdition&&!raw);
  if(on){
   const original=raw.slice(7);
@@ -647,7 +655,7 @@ function rvDraw(top=0){
   rvDock.innerHTML='<div class="rvfoot"><button class="rvprev" data-rc="prev" aria-label="上一条">'+rvIcon('prev')+'</button><button data-rc="hold" class="rvhold" aria-pressed="'+isHold+'">'+rvIcon(isHold?'marked':'mark',18)+(isHold?'已收藏':'待复习')+'</button><button data-rc="done" class="rvgo">'+(r.kind==='q'&&!r.show&&!r.seen.includes(v.id)?'查看答案':r.scope==='hold'?'掌握了':r.seen.includes(v.id)?'下一条':'读完，下一条')+rvIcon('next',17)+'</button></div>'
  }
  rvScroll.scrollTop=top;
- for(const a of rvH.querySelectorAll('[data-map]'))a.href=by('backToMap').href;rvURL()
+ for(const a of rvH.querySelectorAll('[data-map]')){a.href=by('backToMap').href;if(by('backToMap').textContent==='返回')a.innerHTML=rvIcon('prev',18)+'返回导览'}rvURL()
 }
 function rvMove(action){
  const v=rvCurrent(),r=revState(),pool=rvPool(),i=pool.indexOf(v);
