@@ -2,6 +2,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {strict as assert} from 'node:assert';
 import {fileURLToPath} from 'node:url';
 import {Script} from 'node:vm';
+import {createHash} from 'node:crypto';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const read=f=>readFileSync(f,'utf8');
 const check=process.argv.includes('--check');
@@ -158,10 +159,19 @@ const lite='<div class="paperLite" id="lite"><h1>大语言模型的数学原理<
   chapters.map(c=>'<a href="#lite-'+c.n+'">'+pad(c.n)+'</a>').join('')+'</div>\n'+
   chapters.map(c=>'<h2 id="lite-'+c.n+'">第 '+c.n+' 章　'+esc(c.name)+'</h2>\n'+c.papers.map(slip).join('\n')).join('\n')+'</div>';
 assert.equal(template.split('<!--PAPERS-->').length,2);
-out.set('read.html',template.replace('<!--PAPERS-->',()=>lite));
 out.set('assets/catalog.js','const groups='+json(groups)+',catalog='+json(catalog)+';\n');
 shards.forEach((data,i)=>out.set('assets/search/'+(i+1)+'.js','Study.addIndex('+(i+1)+','+json(data)+');\n'));
-out.set('learn/index.zh.html',read('index.html').replaceAll('href="assets/','href="../assets/').replaceAll('src="assets/','src="../assets/').replaceAll('href="read.html','href="../read.html?entry=learn'));
+// Invalidate the loader and its lazy chapters/indexes together after an update.
+const revision=s=>createHash('sha256').update(s).digest('hex').slice(0,12);
+const lazy=revision(json(chapters)+[...out.values()].join(''));
+const versioned=html=>html.replace(/((?:href|src)=")(assets\/[\w.-]+\.(?:js|css))(?:\?v=[\da-f]+)?"/g,(_,prefix,file)=>{
+  const content=out.get(file)??read(file);
+  return prefix+file+'?v='+revision(content+(file==='assets/common.js'?lazy:''))+'"';
+});
+const index=versioned(read('index.html'));
+out.set('index.html',index);
+out.set('read.html',versioned(template).replace('<!--PAPERS-->',()=>lite));
+out.set('learn/index.zh.html',index.replaceAll('href="assets/','href="../assets/').replaceAll('src="assets/','src="../assets/').replaceAll('href="read.html','href="../read.html?entry=learn'));
 for(const [f,s] of out){
   if(f.endsWith('.js'))new Script(s,{filename:f});
   if(check)assert(read(f)===s,'生成文件未更新 '+f+'，请运行 node build.mjs');

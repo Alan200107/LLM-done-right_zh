@@ -20,14 +20,19 @@ for(const c of catalog){
  const add=(type,text,dest,words='',id='')=>{const r={n:c.n,type,text,dest,id,lookup:[type,c.name,text,words].join(' ').toLowerCase()};rows.push(r);if(id)byID.set(id,r);return r};
  add('章节',c.name,'c'+c.n+'p1',c.question);
  c.eg.forEach(([id,t,name,keywords,p])=>{const r=add('例解',t,'review-'+id,[name,...keywords].join(' '),id);r.tags=keywords;r.name=name});
- c.labs.forEach(([no,name,l],i)=>add('小节',name,'c'+c.n+'p'+c.starts[i],no+' '+l,'s'+c.n+'-'+i));
+ c.labs.forEach(([no,name,l],i)=>add('小节',name,'review-s'+c.n+'-'+i,no+' '+l,'s'+c.n+'-'+i));
  c.pages.forEach((t,i)=>add('教材',t,'c'+c.n+'p'+(i+1)));
  c.tests.forEach((t,i)=>add('自测',t,'review-q'+c.n+'-'+i,'','q'+c.n+'-'+i));
  c.ref.forEach(([id,t,name,author])=>add('论文',t,'review-'+id,name+' '+author,id));
 }
 function loadState(){
  try{state=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{state={}}
- review=state.review||{};
+ if(typeof state!=='object')state={};
+ for(const k of ['fav','log'])if(!Array.isArray(state[k]))state[k]=[];
+ review=state.review&&typeof state.review==='object'?state.review:{};
+ for(const k of ['seen','hist','later'])review[k]=Array.isArray(review[k])?[...new Set(review[k].filter(id=>byID.has(id)))]:[];
+ review.plans=Object.fromEntries(Object.entries(review.plans||{}).filter(([id,t])=>
+   byID.has(id)&&/^[eq]/.test(id)&&Number.isSafeInteger(t?.at)&&t.at>0&&t.at<=8640000000000000));
 }
 const done=n=>!!state.finish?.[n], seen=r=>review.seen?.includes(r.id);
 const chapters=i=>catalog.filter(c=>c.n>=groups[i][0]&&c.n<=groups[i][1]);
@@ -44,8 +49,10 @@ function side(){
 }
 function pageRef(p,i,kind){
  const c=C[p?.n];if(!Number.isInteger(p?.n)||!c||!Number.isInteger(p.p)||!c.pages[p.p-1])return;
- const {title,dest}=Study.spot(c,p);
- return {n:p.n,type:'教材',jump:kind?kind+i:'at'+p.n,dest,text:title};
+ const {title}=Study.spot(c,p);
+ const quote=kind==='fav'&&typeof p.quote==='string'?p.quote.slice(0,90):'';
+ return {n:p.n,type:'教材',jump:kind?kind+i:'at'+p.n,dest:Study.savedDest(c,p),
+   text:title+(quote?'　·　'+quote:''),page:p.p};
 }
 function resumeChapter(n,label){
  const saved=pageRef(state.at?.[n]);
@@ -59,7 +66,7 @@ const heading=(a,t,intro)=>'<div class="kicker">'+a+'</div><h1>'+t+'</h1>'+(intr
 const head=(t,lnk='',word='查看全部')=>'<div class="heading"><h2>'+t+'</h2>'+(lnk?'<a href="#'+lnk+'">'+word+' →</a>':'')+'</div>';
 function list(rr){
  if(!rr.length)return '<p class="empty">这里还没有记录。</p>';
- return '<div class="lines">'+rr.map(r=>link(r,'<small>'+r.type+' · '+num(r.n)+'</small><div><b>'+escapeHTML(r.text)+'</b>'+(r.tags?'<em>'+escapeHTML(r.tags.join(' · '))+'</em>':'')+'</div><span class="arrow">'+(seen(r)?'✓':'→')+'</span>','line')).join('')+'</div>'
+ return '<div class="lines">'+rr.map(r=>link(r,'<small>'+r.type+' · '+num(r.n)+(r.page?' 章 · 第 '+r.page+' 页':'')+'</small><div><b>'+escapeHTML(r.text)+'</b>'+(r.tags?'<em>'+escapeHTML(r.tags.join(' · '))+'</em>':'')+'</div><span class="arrow">'+(seen(r)?'✓':'→')+'</span>','line')).join('')+'</div>'
 }
 const station=c=>'<a class="station" href="#chapter-'+c.n+'"><small>'+num(c.n)+'</small>'+escapeHTML(c.name)+(done(c.n)?'　✓':'')+'</a>';
 function tile(i){
@@ -198,5 +205,21 @@ addEventListener('keydown',e=>{
  if(!$('lookup').open&&Study.shortcut(e)){e.preventDefault();$('find').click()}
 });
 addEventListener('hashchange',()=>draw());addEventListener('pageshow',e=>{if(e.persisted)draw(false)});
-addEventListener('storage',e=>{if(e.key===key&&!document.hidden)draw(false)});
+let stale=false;
+function refreshRecords(){
+ if(!stale||document.hidden||$('lookup').open)return;
+ stale=false;
+ if(view==='quiz'||view==='questions'){loadState();side();updateSelection();return}
+ if(view==='routes'){
+   const guess=$('guess')?.value,choice=$('chooseChapter')?.value;
+   draw(false);
+   if(guess&&$('guess')){$('guess').value=guess;$('guess').oninput()}
+   if(choice&&$('chooseChapter')){$('chooseChapter').value=choice;dependencies()}
+   return
+ }
+ draw(false);
+}
+addEventListener('storage',e=>{if(e.key===key||e.key===null){stale=true;refreshRecords()}});
+document.addEventListener('visibilitychange',refreshRecords);
+$('lookup').addEventListener('close',refreshRecords);
 draw(false);

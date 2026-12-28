@@ -30,7 +30,9 @@ function withChapter(n,ready){
 const rail=by('railnav'),desk=by('desk'),view=by('reader'),dialog=by('modal'),pane=by('pane'),pad=i=>String(i).padStart(2,'0'),chName=n=>'第 '+n+' 章　'+C[n].name,pName=t=>C[t.n].ps[t.p-1][0],stamp=t=>new Date(t).toLocaleString('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}),KEY='llm-done-right.zh.2';
 const clean=s=>String(s).replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
 const hash=(n,p)=>'#c'+n+'p'+p,addr=t=>'#'+Study.spot(C[t.n],t).dest,valid=(n,p)=>Number.isInteger(n)&&!!C[n]&&Number.isInteger(p)&&p>=1&&p<=C[n].ps.length;
-const blank=()=>({format:'math-llm-study-2',last:0,at:{},finish:{},seen:{},fav:[],log:[],font:18,auto:true});
+const cardIds=new Set(catalog.flatMap(c=>[...c.eg,...c.ref].map(x=>x[0])
+ .concat(c.starts.map((_,i)=>'s'+c.n+'-'+i),c.tests.map((_,i)=>'q'+c.n+'-'+i))));
+const blank=()=>({format:'math-llm-study-2',last:0,at:{},finish:{},seen:{},fav:[],log:[],font:18,auto:true,review:reviewCheck()});
 const oldAnchors={"2/14":[0,1,2,3,4,5,6,7,8,9,11],"4/5":[0,1,2,3,4,5,6,7,8,10],"4/10":[0,1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,25,26,27,28,29],"4/24":[0,1,2,3,4,5,6,7,8,9,11],"4/38":[0,1,2,3,4,5,6,7,8,9,10,12,13],"5/13":[0,1,2,3,6,7,8,9,10,13,14,15],"6/7":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,20,21,22,23,24,26,27,28],"6/20":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,22,23,24,25,26,27],"6/39":[0,1,2,3,4,5,6,7,8,9,10,12,13],"7/4":[0,1,2,3,4,5,6,7,10,11],"7/16":[0,1,2,3,4,5,6,7,8,9,14],"7/25":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,26,27],"8/20":[0,1,2,3,4,5,6,7,8,11,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"8/29":[0,1,2,3,4,5,6,7,8,9,12,13],"9/11":[0,1,2,3,4,5,6,7,10,11],"9/15":[0,1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24],"9/38":[0,1,2,3,4,5,6,7,10,11,12,13,14,15],"10/12":[0,1,2,3,4,5,6,7,8,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27],"10/19":[0,1,2,3,4,6,7,8,9],"10/20":[0,1,2,3,4,5,6,7,11,12],"10/21":[0,1,2,3,4,5,6,7,11,12,13],"11/6":[0,1,4,5,6,7,8,9,10,11],"11/15":[0,1,2,4,5,6,7,8,9,10,11],"11/17":[0,1,2,3,4,5,6,7,10,11],"11/20":[0,1,2,3,4,5,6,9,10,11],"11/29":[0,1,2,3,4,5,6,7,8,9,13],"12/16":[0,1,2,3,4,5,6,7,8,12],"12/25":[0,1,2,3,4,7,8,9,11,12,13,14,15,16,17,18,19,22,23,24,25,26,27],"12/27":[0,1,2,3,4,5,6,7,8,11,12],"13/3":[0,1,2,3,4,5,8,9,10,11,12,13],"13/25":[0,1,2,3,4,5,6,7,9,10,11],"14/16":[0,1,2,3,4,5,6,7,8,9,10,12],"15/24":[0,1,2,3,4,5,6,8,9],"16/11":[0,4,5,5,6,7,8,9,10,11],"17/7":[0,1,2,3,4,5,8,9,10],"17/14":[0,1,2,3,4,5,7,8,9,10],"17/25":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,21,22,23,24,25,26,27],"17/29":[0,1,2,3,4,5,7,8,9,10],"17/39":[0,1,2,3,4,5,6,7,8,9,10,13,14,15],"18/18":[0,1,2,3,6,7,8,9,10,11],"18/23":[0,1,2,5,6,7,8,9,10],"19/14":[0,1,2,3,5,6,7,8,9,10],"19/19":[0,1,2,3,4,5,7,8],"20/11":[0,1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23],"20/16":[0,1,2,3,4,5,6,9,10,11],"20/17":[0,1,2,3,4,5,8,9,10],"20/23":[0,1,2,3,4,5,6,7,9,10],"21/10":[0,1,2,3,4,5,6,7,10],"21/24":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,17,18,19,21,22,23,24,25],"21/25":[0,1,2,3,4,6,7,8,9,10],"21/29":[0,1,2,3,4,5,6,8,9,10],"22/23":[0,1,2,3,4,5,6,7,8,10],"22/26":[0,1,2,3,4,5,8,9,10,11,12],"23/13":[0,1,4,5,6,7,8,9,10,11],"23/18":[0,1,2,3,6,7,8,9,10],"24/14":[0,1,2,3,4,5,8,9],"24/23":[0,1,2,3,4,5,7,8],"25/5":[0,1,2,5,6,7,8,9],"25/7":[0,1,2,3,4,5,6,7,8,13],"25/13":[0,1,2,3,5,6,7,8],"25/20":[0,1,2,3,4,5,6,7,8,11,12],"26/6":[0,1,2,3,4,5,6,7,8,11,12],"26/15":[0,1,2,3,4,5,8,9],"26/18":[0,1,3,4,5,6,7,8,9],"27/9":[0,1,4,5,6,7,8,9,10],"28/6":[0,1,2,3,4,5,11,12,13],"28/9":[0,1,2,3,4,5,6,7,9,10],"28/12":[0,1,2,3,4,5,9],"28/14":[0,1,2,3,4,5,6,7,9,10],"28/29":[0,1,2,3,4,5,8,9]};
 const editionPapers={"6/17":[0,1,2,3,4,5,6,7,9,10,11],"7/3":[0,1,2,4,5,6,7,8,9,10,11,12],"7/27":[0,1,2,3,5,6,7,8,9,10,11,12]};
 function trimLoc(t){
@@ -40,12 +42,12 @@ function trimLoc(t){
  if(!t.checkedEdition && j>=0 && map && map[j]!==undefined)j=map[j];
  const map2=editionPapers[t.n+'/'+t.p];
  if(!t.citationEdition && j>=0 && map2 && map2[j]!==undefined)j=map2[j];
- return {n:t.n,p:t.p,pid:typeof t.pid==='string'&&/^[\w.-]{1,100}$/.test(t.pid)?t.pid:'',checkedEdition:true,citationEdition:true,slug:['lab','topic','bridge'].includes(t.slug)?t.slug:'',j,r:fit(t.r),s:fit(t.s),y:fit(t.y),w:fit(t.w),h:fit(t.h),f:fit(t.f),time:Number.isFinite(t.time)&&t.time>0&&t.time<=8640000000000000?t.time:Date.now(),mode:['all','story','test'].includes(t.mode)?t.mode:'all'}
+ return {n:t.n,p:t.p,quote:typeof t.quote==='string'?t.quote.slice(0,90):'',pid:typeof t.pid==='string'&&/^[\w.-]{1,100}$/.test(t.pid)?t.pid:'',checkedEdition:true,citationEdition:true,slug:['lab','topic','bridge'].includes(t.slug)?t.slug:'',j,r:fit(t.r),s:fit(t.s),y:fit(t.y),w:fit(t.w),h:fit(t.h),f:fit(t.f),time:Number.isFinite(t.time)&&t.time>0&&t.time<=8640000000000000?t.time:Date.now(),mode:['all','story','test'].includes(t.mode)?t.mode:'all'}
 }
 function verify(obj){
  if(!obj||obj.format!=='math-llm-study-2'||!Array.isArray(obj.fav)||!Array.isArray(obj.log)||!obj.at||!obj.finish||!obj.seen)throw Error('无效的阅读记录');
  const s=blank();s.font=[16,17,18,19,20,21,22].includes(obj.font)?obj.font:18;s.auto=obj.auto!==false;
- for(let {n,ps} of book){
+ for(const {n} of book){
   if(obj.finish[n]===true)s.finish[n]=true;
   let t=trimLoc(obj.at[n]);if(t&&t.n===n)s.at[n]=t;
   if(Array.isArray(obj.seen[n]))s.seen[n]=[...new Set(obj.seen[n].filter(i=>valid(n,i)))];
@@ -53,13 +55,61 @@ function verify(obj){
  if(Number.isInteger(obj.last)&&s.at[obj.last])s.last=obj.last;
  s.lastView=obj.lastView;s.review=reviewCheck(obj.review);s.log=obj.log.map(trimLoc).filter(Boolean).slice(0,120);s.fav=obj.fav.map(trimLoc).filter(Boolean).slice(0,1500);return s;
 }
-let store=blank(),readOnly=false;try{const v=localStorage.getItem(KEY);if(v)store=verify(JSON.parse(v));localStorage.setItem(KEY,JSON.stringify(store))}catch(_){readOnly=true;by('warn').hidden=false}
+const decode=raw=>raw===null?blank():verify(JSON.parse(raw));
+let store=blank(),readOnly=false,disk=null,baseline,rvSession=null;
+try{disk=localStorage.getItem(KEY);store=decode(disk)}
+catch(_){readOnly=true;by('warn').hidden=false}
+baseline=JSON.stringify(store);
 let active=0,page=0,mode='all',homeKind='contents',homeY=0,session=null,navLock=false,saveLater,token=0,toastTimer,filtered=[],marker=null,armed=false;
 const at=n=>store.at[n]||{n,p:1,mode:'all'},last=()=>store.at[store.last],font=()=>document.documentElement.style.setProperty('--f',store.font+'px');
 font();if('scrollRestoration' in history)history.scrollRestoration='manual';
-function save(){try{if(typeof reviews!='undefined'&&!reviews.hidden&&!rvTab&&store.review?.last)store.lastView='review';else if(active&&reviews.hidden)store.lastView='book';localStorage.setItem(KEY,JSON.stringify(store));by('warn').hidden=true}catch(_){by('warn').hidden=false}}
+function adopt(next,raw){
+ store=next;disk=raw;baseline=JSON.stringify(store);
+ // Other tabs may change a plan but must not navigate this tab to their card.
+ if(rvSession)for(const k of ['plans','later','hist','seen'])rvSession[k]=store.review[k];
+}
+function save(){
+ if(rvSession){
+   if(!rvTab&&rvSession.last){store.lastView='review';rvSession.time=Date.now()}
+   store.review={...rvSession};
+ }else if(active)store.lastView='book';
+ if(readOnly)return false;
+ try{
+   const raw=localStorage.getItem(KEY);
+   if(raw!==disk)adopt(Study.rebase(JSON.parse(baseline),store,decode(raw)),raw);
+   const text=JSON.stringify(store);
+   if(text!==raw)localStorage.setItem(KEY,text);
+   disk=baseline=text;by('warn').hidden=true;return true;
+ }catch(_){by('warn').hidden=false;return false}
+}
+function syncTabs(){
+ if(readOnly||!by('warn').hidden)return;
+ let next,raw;
+ try{
+   raw=localStorage.getItem(KEY);if(raw===disk)return;
+   next=decode(raw);
+ }catch(_){by('warn').hidden=false;return}
+ const old=store;
+ adopt(next,raw);
+ if(old.font!==store.font){
+   const t=active&&!navLock&&capture();
+   font();if(t)place(t);if(by('fontLabel'))updateFontControls();
+ }
+ if(by('auto'))by('auto').checked=store.auto;
+ if(active){progress();updateDone();updateFlag()}
+ else if(!rvSession){
+   if(homeKind==='contents')refreshContents(old);
+   else if(['recent','marked','complete'].includes(homeKind))showHome(homeKind);
+ }
+ if(rvSession&&by('opening').hidden){
+   if(rvTab)rvResults();
+   else if(['plans','seen','later'].some(k=>JSON.stringify(old.review[k])!==JSON.stringify(store.review[k])))rvDraw(rvScroll.scrollTop);
+ }
+}
+window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)syncTabs()});
+window.addEventListener('pageshow',syncTabs);
 function say(t){const m=by('msg');m.textContent=t;m.style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>m.style.display='none',2200)}
-function newest(t){return store.fav.findIndex(a=>a.n===t.n&&a.p===t.p&&(a.slug||'')===(t.slug||''))}
+function newest(t){return store.fav.findIndex(a=>Study.sameBookmark(a,t))}
 function icon(a){
  let shape={topics:'M4 4h7v7H4z M14 4h6v6h-6z M4 14h6v6H4z M14 17h7 M17.5 13.5v7',contents:'M3 5h3v3H3z M10 6.5h11 M3 11h3v3H3z M10 12.5h11 M3 17h3v3H3z M10 18.5h11',recent:'M4 8a9 9 0 1 1 0 8 M4 3v6h5 M12 7v6l4 2',marked:'M6 4Q6 3 7 3h10q1 0 1 1v17l-6-4-6 4Z',complete:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M8 12l3 3 5-6',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'}[a];
  return '<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="'+shape+'"/></svg>'
@@ -72,7 +122,7 @@ function deskSide(){
 }
 function toggleRail(state){document.body.classList.toggle('open',state);by('curtain').hidden=!state}
 function tagLink(n,p,txt,cls=''){return '<a class="'+cls+'" href="'+hash(n,p)+'">'+txt+'</a>'}
-function resumeLink(n,txt,cls=''){return '<a data-resume="'+n+'" class="'+cls+'" href="'+addr(at(n))+'">'+txt+'</a>'}
+function resumeLink(n,txt,cls=''){return '<a data-resume="'+n+'" class="'+cls+'" href="'+savedAddr(at(n))+'">'+txt+'</a>'}
 function markButton(n){return '<button data-finish="'+n+'" class="mark '+(store.finish[n]?'checked':'')+'" aria-pressed="'+!!store.finish[n]+'">'+(store.finish[n]?'✓ 已读':'标为已读')+'</button>'}
 function reason(c,j){
  const [id,title,l]=c.labs[j];return tagLink(c.n,c.starts[j],'<span class="id">'+id+'</span><span>'+clean(title)+'</span><small>'+(l.includes('★')?'★ 必推':l)+'</small>','sectionLink')
@@ -84,13 +134,34 @@ function item(c){
  (seen?'<div class="tail"><div class="track"><i style="width:'+100*seen/c.ps.length+'%"></i></div><small>已浏览 '+seen+' / '+c.ps.length+' 页</small></div>':'')+
  '<details '+(n===3?'open':'')+'><summary>展开 6 个小节</summary><div class="rowgrid">'+c.labs.map((_,i)=>reason(c,i)).join('')+'</div></details></div></div>'
 }
+const savedAddr=t=>'#'+Study.savedDest(C[t.n],t);
 function listing(t,j,type){
- const x=type==='marked',s=type==='recent';return '<div class="listline"><a href="'+addr(t)+'" data-list="'+j+'" data-kind="'+type+'"><span>'+clean(chName(t.n))+'　·　第 '+t.p+' 页</span><b>'+clean(spotLabel(t))+'</b><span>'+stamp(t.time)+(t.mode==='all'?'':t.mode==='story'?' · 先读直觉':' · 习题模式')+'</span></a>'+(s||x?'<button data-remove="'+j+'" data-kind="'+type+'">移除</button>':'')+'</div>'
+ const x=type==='marked',s=type==='recent';return '<div class="listline"><a href="'+savedAddr(t)+'" data-list="'+j+'" data-kind="'+type+'"><span>'+clean(chName(t.n))+'　·　第 '+t.p+' 页</span><b>'+clean(spotLabel(t))+'</b>'+(t.quote?'<span class="bookmarkQuote">'+clean(t.quote)+'</span>':'')+'<span>'+stamp(t.time)+(t.mode==='all'?'':t.mode==='story'?' · 先读直觉':' · 习题模式')+'</span></a>'+(s||x?'<button data-remove="'+j+'" data-kind="'+type+'">移除</button>':'')+'</div>'
+}
+function resumeCard(){
+ let t=last(),res=t||at(1);
+ return '<div class="resume"><svg aria-hidden="true" class="artwork" viewBox="0 0 300 200" fill="none" stroke="#84c1b1" stroke-width="1.4">'+Array.from({length:12},(_,i)=>'<path d="M'+(12*i)+' 189 Q '+(148-3*i)+' '+(10+i*6)+' 284 '+(24+i*13)+'"/>').join('')+'</svg><div><small>'+(t?'上次读到　·　'+stamp(t.time):'从第一章开始　/　先看一次词元预测')+'</small><b>'+clean(chName(res.n))+'</b><p>'+(t?'第 '+res.p+' 页　'+clean(spotLabel(res)):clean(C[res.n].question))+'</p></div>'+resumeLink(res.n,t?'继续阅读　→':'读第一章　→','launch')+'</div>';
+}
+function refreshContents(old){
+ const card=desk.querySelector('.resume');
+ if(card)card.outerHTML=resumeCard();
+ for(const c of book){
+   const row=by('row'+c.n);
+   if(!row)continue;
+   if(old.at[c.n]?.time!==store.at[c.n]?.time){
+     const expanded=row.querySelector('details').open;
+     row.outerHTML=item(c);
+     by('row'+c.n).querySelector('details').open=expanded;
+   }else if(old.finish[c.n]!==store.finish[c.n])updateMark(row.querySelector('[data-finish]'),c.n);
+ }
+ for(const [kind,count] of Object.entries({recent:store.log.length,marked:store.fav.length,complete:Object.keys(store.finish).length})){
+   const badge=$('#switcher [data-home="'+kind+'"] b');if(badge)badge.textContent=count;
+ }
+ progress();
 }
 function showHome(kind='contents'){
- active=0;page=0;homeKind=kind;session=null;view.hidden=true;view.replaceChildren();desk.hidden=false;document.title='大语言模型的数学原理 · 随身复习版';by('mini').hidden=true;by('done').hidden=by('flag').hidden=true;by('where').textContent=kind==='contents'?'数学博士课程　/　随身复习版':tabNames[kind];by('homeTop').hidden=kind==='contents';
- let t=last(),res=t||at(1);
- let card='<div class="resume"><svg aria-hidden="true" class="artwork" viewBox="0 0 300 200" fill="none" stroke="#84c1b1" stroke-width="1.4">'+Array.from({length:12},(_,i)=>'<path d="M'+(12*i)+' 189 Q '+(148-3*i)+' '+(10+i*6)+' 284 '+(24+i*13)+'"/>').join('')+'</svg><div><small>'+(t?'上次读到　·　'+stamp(t.time):'从第一章开始　/　先看一次词元预测')+'</small><b>'+clean(chName(res.n))+'</b><p>'+(t?'第 '+res.p+' 页　'+clean(spotLabel(res)):clean(C[res.n].question))+'</p></div>'+resumeLink(res.n,t?'继续阅读　→':'读第一章　→','launch')+'</div>';
+ active=0;page=0;homeKind=kind;marker=session=null;view.hidden=true;view.replaceChildren();desk.hidden=false;document.title='大语言模型的数学原理 · 随身复习版';by('mini').hidden=true;by('done').hidden=by('flag').hidden=true;by('where').textContent=kind==='contents'?'数学博士课程　/　随身复习版':tabNames[kind];by('homeTop').hidden=kind==='contents';
+ const card=resumeCard();
  let html='<div class="overline">大语言模型的数学原理</div><h1>'+tabNames[kind]+'</h1>';
  if(kind==='contents'){
     html='<div class="overline">理论推导　·　经典论文　·　习题详解</div><h1>大语言模型的数学原理</h1><p class="guide">7 篇　'+book.length+' 章　'+(book.length*6)+' 小节　'+book.length*12+' 道习题与详解</p>'+card+
@@ -103,7 +174,7 @@ function showHome(kind='contents'){
     html+='<p class="guide">读完一章后可手动标记，点“✓ 已读”可以撤销。浏览位置单独保存。</p>'+(book.filter(c=>store.finish[c.n]).map(item).join('')||'<div class="notes">还没有标记为已读的章节。</div>');
  }else{
     let x=kind==='marked',L=x?store.fav:store.log;
-    html+='<p class="guide">'+(x?'同一页的正文、专题和验算可以分别收藏。书签会保存添加时的段落位置。阅读时点击上方“书签”即可收藏。':'保留最近 120 次阅读和跳转。每条记录会更新到离开时的段落，点击可回到当时的位置。')+'</p>'+(L.length?L.map((a,i)=>listing(a,i,kind)).join(''):'<div class="notes">这里还没有'+(x?'书签':'阅读记录')+'。</div>')
+    html+='<p class="guide">'+(x?'每个段落都可以单独收藏。点击顶栏“书签”，保存顶栏下方正在读的段落。再次点击可取消这一条。':'保留最近 120 次阅读和跳转。每条记录会更新到离开时的段落，点击可回到当时的位置。')+'</p>'+(L.length?L.map((a,i)=>listing(a,i,kind)).join(''):'<div class="notes">这里还没有'+(x?'书签':'阅读记录')+'。</div>')
  }
  desk.innerHTML=html;deskSide()
 }
@@ -172,9 +243,11 @@ function updateDone(){
  updateMark(by('done'),active);
  updateMark(view.querySelector('[data-finish]'),active);
 }
-function updateFlag(){
+function updateFlag(t){
  if(!active)return;
- let yes=newest(capture()||{n:active,p:page})>=0;by('flag').setAttribute('aria-pressed',yes);by('flag').textContent=yes?'★ 已收藏':'☆ 书签';by('flag').title=yes?'移除当前位置的书签':'收藏当前段落'
+ const flag=by('flag'),yes=newest(t||capture()||{n:active,p:page})>=0;
+ if(flag.getAttribute('aria-pressed')===String(yes))return;
+ flag.setAttribute('aria-pressed',yes);flag.textContent=yes?'★ 已收藏':'☆ 书签';flag.title=yes?'移除当前段落的书签':'收藏当前段落'
 }
 function cursor(i,force=false){
  if((page===i&&!force)||!active)return;
@@ -183,7 +256,12 @@ function cursor(i,force=false){
  $('#mini i').style.width=100*i/L+'%';
  const pre=rail.querySelector('.on');if(pre)pre.classList.remove('on');
  const a=rail.querySelector('[data-page="'+i+'"]');
- if(a){a.classList.add('on');a.setAttribute('aria-current','location');const t=a.offsetTop-rail.offsetTop;if(force||t-rail.scrollTop<6||t-rail.scrollTop>rail.clientHeight-a.offsetHeight-6)rail.scrollTop=Math.max(0,t-rail.clientHeight*.35)}
+ if(a){
+  a.classList.add('on');a.setAttribute('aria-current','location');
+  const row=a.getBoundingClientRect(),box=rail.getBoundingClientRect();
+  if(box.height&&(force||row.top<box.top+5||row.bottom>box.bottom-5))
+    rail.scrollTop+=row.top-box.top-Math.max(0,(box.height-row.height)*.35);
+ }
  if(pre&&a!==pre)pre.removeAttribute('aria-current');updateFlag()
 }
 function guideLine(){return by('bar').getBoundingClientRect().bottom+28}
@@ -195,36 +273,46 @@ function stepHeight(node){
 function capture(){
  if(!active||!filtered.length)return null;
  let a=visible(),p=Number(a.dataset.p),q=guideLine(),box=a.getBoundingClientRect(),arr=Array.from(a.querySelector('.text').children),j=-1,r=0;
- for(let i=0;i<arr.length;i++){let b=arr[i].getBoundingClientRect();if(b.top>q)break;if(b.height>0){j=i;r=(q-b.top)/stepHeight(arr[i])}}
+ for(let i=0;i<arr.length;i++){let b=arr[i].getBoundingClientRect();if(b.top>q+0.6)break;if(b.height>0){j=i;r=Math.max(0,q-b.top)/stepHeight(arr[i])}}
  let slug='';
- for(let i=0;i<=j;i++){if(arr[i].classList.contains('seminar'))slug=arr[i].id;if(arr[i].matches('div.widget'))slug='lab'}
+ for(let i=0;i<=j;i++){
+   if(arr[i].classList.contains('seminar'))slug=arr[i].id;
+   if(arr[i].matches('.worked,.sourceMap'))slug='';
+ }
+ if(arr[j]?.matches('div.widget'))slug='lab';
  return {n:active,p,j,pid:arr[j]?.dataset.pid||'',r,checkedEdition:true,citationEdition:true,slug,s:(q-box.top)/box.height,y:q-box.top,w:innerWidth,h:innerHeight,f:store.font,time:Date.now(),mode}
 }
 function setHistory(t,push){
- const link=t?addr(t):'#'+homeKind,st=t?{x:t}:{tab:homeKind,scroll:scrollY};
+ const precise=t&&(t.quote||t.pid&&!t.w||!push&&location.hash.includes('~'));
+ const link=t?(precise?savedAddr(t):addr(t)):'#'+homeKind,st=t?{x:t}:{tab:homeKind,scroll:scrollY};
  try{history[push?'pushState':'replaceState'](st,'',link)}catch(_){}
 }
 function keep(t,historyToo=true){
  if(!t)return;
- cursor(t.p);updateFlag();
+ cursor(t.p);updateFlag(t);
  store.last=t.n;store.at[t.n]=t;
  if(!store.seen[t.n])store.seen[t.n]=[];
  if(!store.seen[t.n].includes(t.p))store.seen[t.n].push(t.p);
- if(session&&store.log[0]===session)store.log[0]=t;
- else if(store.log[0]?.n===t.n&&store.log[0]?.p===t.p&&store.log[0]?.slug===t.slug)store.log[0]=t;
- else store.log.unshift(t);
- session=t;store.log.length=Math.min(120,store.log.length);
+ const prior=session?store.log.findIndex(x=>x.n===session.n&&x.p===session.p&&x.time===session.time):-1;
+ if(prior>=0)store.log.splice(prior,1);
+ else if(store.log[0]&&Study.sameBookmark(store.log[0],t))store.log.shift();
+ store.log.unshift(t);
+ marker=session=t;store.log.length=Math.min(120,store.log.length);
  if(historyToo&&by('review').hidden)setHistory(t,false);save()
 }
 function flush(hist=true){
  if(!by('review').hidden)return;
  preserveReadingPosition();
- clearTimeout(saveLater);if(navLock)return;
+ clearTimeout(saveLater);saveLater=null;if(navLock)return;
  if(active)keep(capture(),hist);
  else {homeY=scrollY;if(hist)setHistory(null,false)}
 }
 function place(t){
  let a=by('p'+t.p),offset=-15;
+ if(!t.w&&t.pid){
+   const target=Study.locate(a.querySelector('.text').children,t);
+   if(target){scrollTo(0,Math.max(0,scrollY+target.getBoundingClientRect().top-guideLine()+1));return}
+ }
  if(t.focus){
    let target=t.focus==='lab'?a.querySelector('div.widget'):t.focus==='code'?a.querySelector('.codebar'):by(t.focus);
    if(target){window.scrollTo(0,Math.max(0,scrollY+target.getBoundingClientRect().top-guideLine()+2));return}
@@ -250,8 +338,8 @@ function navigate(raw,{pop=false,replace=false,origin=false}={}){
  cancelLoading();
  let c=C[t.n];t.focus=raw.focus||(!t.w&&Study.spot(c,t).slug);
  if(!allowed(c,t.p,t.mode))t.mode='all';
- if(!pop&&!origin)flush();else clearTimeout(saveLater);
- if(dialog.open)dialog.close();toggleRail(false);session=null;navLock=true;let k=++token;
+ if(!pop&&!origin)flush();else{clearTimeout(saveLater);saveLater=null}
+ if(dialog.open)dialog.close();toggleRail(false);marker=session=null;navLock=true;let k=++token;
  if(!pop)setHistory(t,!replace);
  if(active!==t.n||mode!==t.mode){mode=t.mode;renderRead(t.n)}
  cursor(t.p,true);place(t);const init=scrollY;
@@ -259,7 +347,7 @@ function navigate(raw,{pop=false,replace=false,origin=false}={}){
  requestAnimationFrame(()=>requestAnimationFrame(finish));
 }
 function home(kind='contents',pop=false,y=0){
- cancelLoading();if(!pop)flush();clearTimeout(saveLater);token++;navLock=false;toggleRail(false);if(dialog.open)dialog.close();showHome(kind);scrollTo(0,y);if(!pop)setHistory(null,true)
+ cancelLoading();if(!pop)flush();clearTimeout(saveLater);saveLater=null;token++;navLock=false;toggleRail(false);if(dialog.open)dialog.close();showHome(kind);scrollTo(0,y);if(!pop)setHistory(null,true)
 }
 function finish(n){
  if(store.finish[n])delete store.finish[n];else store.finish[n]=true;
@@ -276,7 +364,37 @@ function finish(n){
  }
  say(store.finish[n]?'第 '+n+' 章已标为读完':'已撤销第 '+n+' 章的已读标记')
 }
-function star(){let t=capture();if(!t)return;let k=newest(t);if(k>=0)store.fav.splice(k,1);else store.fav.unshift(t);save();updateFlag();say(k>=0?'已移除当前位置的书签':'已保存到当前段落')}
+function bookmarkQuote(t){
+ const node=by('p'+t.p).querySelector('.text').children[t.j];
+ if(!node)return '页首';
+ if(node.matches('figure.art'))return node.querySelector('svg')?.getAttribute('aria-label')?.slice(0,86)||'插图';
+ if(node.matches('div.widget'))return '动手验算';
+ const formula=node.classList.contains('display');
+ let source=node;
+ if(formula){
+   while(source.previousElementSibling&&!source.matches('p,h2,h3,h4,li'))source=source.previousElementSibling;
+ }
+ const copy=source.cloneNode(true);
+ for(const el of copy.querySelectorAll('button,svg,script'))el.remove();
+ for(const m of copy.querySelectorAll('math')){
+   m.querySelector('annotation')?.remove();
+   m.replaceWith(m.textContent.trim());
+ }
+ const text=copy.textContent.trim().replace(/\s+/g,' ');
+ const preview=text.length>55?text.slice(0,55)+'…':text;
+ return (formula?'公式 · ':'')+(preview||'第 '+(t.j+1)+' 段');
+}
+function star(){
+ const t=capture();if(!t)return;
+ const k=newest(t);
+ if(k>=0)store.fav.splice(k,1);
+ else{
+  if(store.fav.length>=1500){say('已达 1500 个书签，请先清理旧书签');return}
+  t.quote=bookmarkQuote(t);store.fav.unshift(t);
+ }
+ const saved=save();updateFlag(t);
+ say(saved?(k>=0?'已移除当前段落的书签':'已保存书签　'+t.quote.slice(0,22)):'本次更改只在当前标签页有效，请导出备份');
+}
 function modal(title,html){by('modalTitle').textContent=title;pane.innerHTML=html;if(!dialog.open)dialog.showModal();dialog.scrollTop=0}
 function settings(){
  modal('阅读设置','<div class="between"><strong>正文字号</strong><span id="fontLabel" aria-live="polite"></span></div><div class="actions"><button id="smaller">减小字号</button><button id="larger">放大字号</button></div><p>试读　先把样本均值写成一项一项的和，再对每一项取期望。</p><label><input type="checkbox" id="auto" '+(store.auto?'checked':'')+'> 打开教材时自动回到上次阅读的位置</label><p>若链接指定了其他章节或页码，会优先打开链接指向的内容。较长公式可以横向滚动，点击独立公式可展开并复制 LaTeX。</p><button class="primary" id="toData">阅读记录与备份</button>');
@@ -309,10 +427,13 @@ by('loadFile').onchange=async e=>{
    modal('确认导入','<p>备份中有 '+Object.keys(v.finish).length+' 个已读章节、'+v.fav.length+' 个书签和 '+v.log.length+' 条阅读历史，另有 '+v.review.seen.length+' 条复习已读记录。建议合并，保留两边的已读、书签和待复习。同章续读与同页同类书签取较新位置，复习计划取较新的设置。阅读历史保留最近 120 条。选择替换将覆盖本机记录。</p><div class="actions"><button class="primary" id="merge">合并记录</button><button id="approve">替换本机记录</button><button id="cancel">保留当前记录</button></div>');
    by('cancel').onclick=backup;
    function restore(next){
-     try{localStorage.setItem(KEY,JSON.stringify(next))}
+     const raw=JSON.stringify(next);
+     try{localStorage.setItem(KEY,raw)}
      catch{backup();by('fileNote').textContent='存储空间不足或不可用，未改动记录。';return}
      token++;active=0;navLock=false;clearTimeout(saveLater);
-     store=next;save();font();home('contents',true);setHistory(null,false);say('已导入阅读记录')
+     adopt(next,raw);readOnly=false;by('warn').hidden=true;
+     rvPrev=[];rvSaved={};rvSavedTop=rvListPos=0;
+     font();home('contents',true);setHistory(null,false);say('已导入阅读记录')
    }
    by('approve').onclick=()=>restore(v);
    by('merge').onclick=()=>{
@@ -398,15 +519,22 @@ function startFromHash(){
  let s=location.hash.slice(1),t=s.match(/^c(\d+)p(\d+)$/),l=last();
  // A reload can restore the exact paragraph. A shared link has no such history state.
  const current=store.auto&&trimLoc(history.state?.x);
- if(current?.w&&current.slug&&addr(current)===location.hash){
+ if(current?.w&&(addr(current)===location.hash||savedAddr(current)===location.hash)){
    navigate(current,{replace:true,origin:true});return
  }
  const loc=new URLSearchParams(location.search).get('jump')?.match(/^(fav|log|at)([0-9]{1,4})$/);
  if(loc){
-   const saved=store[loc[1]]?.[Number(loc[2])];
+   const list=store[loc[1]];
+   let saved=list?.[Number(loc[2])];
+   if(s.includes('~')&&Array.isArray(list)&&(!saved||!Study.matchesSpot(C[saved.n],saved,s)))
+     saved=list.find(p=>Study.matchesSpot(C[p.n],p,s));
    if(saved&&Study.matchesSpot(C[saved.n],saved,s)){
      navigate(saved,{replace:true,origin:true});return
    }
+ }
+ const block=s.match(/^c(\d+)p(\d+)~([\w.-]{1,100})$/);
+ if(block&&valid(+block[1],+block[2])){
+   navigate({n:+block[1],p:+block[2],pid:block[3]},{replace:true,origin:true});return
  }
  const widget=s.match(/^lab(\d+)p(\d+)$/);
  if(widget&&C[+widget[1]]?.widgets?.some(([p])=>p===+widget[2])){
@@ -415,8 +543,7 @@ function startFromHash(){
  const sub=s.match(/^(topic|bridge|lab|code)(\d+)$/);
  if(sub&&C[+sub[2]]&&(sub[1]!=='bridge'||C[+sub[2]].bridge)){gotoPiece(+sub[2],sub[1],{replace:true,origin:true});return}
  if(t&&valid(+t[1],+t[2])){
-   let a={n:+t[1],p:+t[2]};let target=store.auto&&l&&l.n===a.n&&l.p===a.p?l:a;
-   navigate(target,{replace:true,origin:true})
+   navigate({n:+t[1],p:+t[2]},{replace:true,origin:true})
  }else if(!s&&store.auto&&l)navigate(l,{replace:true,origin:true});
  else{let kind=Object.hasOwn(tabNames,s)?s:'contents';home(kind,true);if(/^part[1-7]$/.test(s))by(s)?.scrollIntoView();setHistory(null,false)}
 }
@@ -460,41 +587,75 @@ document.addEventListener('click',e=>{
 window.addEventListener('popstate',e=>{
  rvReturning=false;
  if(!e.state&&location.hash.startsWith('#review-')){rvOpen(location.hash.slice(8),true);return}
- if(e.state?.rv){rvOpen(e.state.idx?'index':e.state.rv,true);return}
+ if(e.state?.rv){rvOpen(e.state.idx?'index':e.state.rv,true,e.state);return}
  if(!reviews.hidden)rvHide(false);
  if(e.state?.x)navigate(e.state.x,{pop:true});
  else if(e.state?.tab)home(e.state.tab,true,e.state.scroll||0);else startFromHash()
 });
 window.addEventListener('scroll',()=>{
- if(navLock)return;
- if(active&&!armed){armed=true;requestAnimationFrame(()=>{armed=false;if(active&&!navLock)cursor(+visible().dataset.p)})}
+ if(navLock||!reviews.hidden)return;
+ if(active&&!armed){armed=true;requestAnimationFrame(()=>{
+   armed=false;
+   if(active&&!navLock&&reviews.hidden){
+     const t=capture();if(!t)return;
+     cursor(t.p);updateFlag(t);marker=t;
+   }
+ })}
  clearTimeout(saveLater);saveLater=setTimeout(()=>flush(),230)
 },{passive:true});
-window.addEventListener('pagehide',()=>flush());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
+function leaveTab(){
+ if(saveLater&&reviews.hidden)flush();
+ if(rvTimer)saveCardPosition();
+}
+window.addEventListener('pagehide',leaveTab);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveTab();else syncTabs()});
 let viewWidth=innerWidth;
 function preserveReadingPosition(){
  if(viewWidth===innerWidth)return;
  viewWidth=innerWidth;
- if(active&&!navLock&&session&&session.n===active&&session.mode===mode){
-  clearTimeout(saveLater);
-  place(session);
-  keep(capture(),false)
+ const t=marker||session;
+ if(active&&!navLock&&t&&t.n===active&&t.mode===mode){
+  clearTimeout(saveLater);saveLater=null;
+  place(t);
+  if(reviews.hidden)keep(capture());
  }
 }
-window.addEventListener('resize',()=>{if(innerWidth>930)toggleRail(false);preserveReadingPosition()});
+window.addEventListener('resize',()=>{
+ if(innerWidth>930)toggleRail(false);
+ preserveReadingPosition();
+ if(active&&page)cursor(page,true);
+});
 function reviewCheck(raw){
  const r=raw&&typeof raw==='object'?raw:{};
- const ok=x=>typeof x==='string'&&/^[ersq][a-z0-9-]{2,20}$/.test(x);
+ const ok=x=>cardIds.has(x);
  const ids=x=>Array.isArray(x)?[...new Set(x.filter(ok))].slice(0,1000):[];
  const plans={};
  for(const [id,t] of Object.entries(r.plans||{})){
-  if(/^[eq]\d{1,2}-\d{1,2}$/.test(id)&&t&&Number.isSafeInteger(t.set)&&Number.isSafeInteger(t.at)&&t.at>=0&&t.at<=8640000000000000)plans[id]={at:t.at,set:t.set};
+  if(ok(id)&&/^[eq]/.test(id)&&t&&Number.isSafeInteger(t.set)&&t.set>=0&&t.set<=8640000000000000&&Number.isSafeInteger(t.at)&&t.at>=0&&t.at<=8640000000000000)plans[id]={at:t.at,set:t.set};
  }
- return {plans,time:Number.isSafeInteger(r.time)?r.time:0,last:ok(r.last)?r.last:'',kind:['e','r','s','q'].includes(r.kind)?r.kind:'e',seen:ids(r.seen),later:ids(r.later),hist:ids(r.hist).slice(0,180),size:[17,18,20,22].includes(r.size)?r.size:18,chapter:Number.isInteger(r.chapter)&&r.chapter>=1&&r.chapter<=28?r.chapter:0,show:r.show===true,scope:['all','new','hold','done','recent','limited','due'].includes(r.scope)?r.scope:'all',autoHide:!!r.autoHide}
+ const last=ok(r.last)?r.last:'',kind=['e','r','s','q'].includes(r.kind)?r.kind:last[0]||'e';
+ let scope=['all','new','hold','done','recent','limited','due'].includes(r.scope)?r.scope:'all';
+ if(scope==='due'&&!['e','q'].includes(kind)||scope==='limited'&&kind!=='r')scope='all';
+ return {plans,time:Number.isSafeInteger(r.time)&&r.time>=0&&r.time<=8640000000000000?r.time:0,
+   last,kind,scope,seen:ids(r.seen),later:ids(r.later),hist:ids(r.hist).slice(0,180),
+   size:[17,18,20,22].includes(r.size)?r.size:18,
+   chapter:Number.isInteger(r.chapter)&&r.chapter>=1&&r.chapter<=28?r.chapter:0,
+   show:last.startsWith('q')&&r.show===true,autoHide:!!r.autoHide,
+   top:Number.isFinite(r.top)&&r.top>0&&r.top<1e6?r.top:0}
 }
 const mobileEdition=false,reviews=by('review'),rvScroll=by('rvScroll'),rvDock=by('rvDock'),rvH=by('rvHead');
 let rvTab=false,rvSearch='',rvPrev=[],rvSaved={},rvOnly='',rvOrigin=null,rvData,rvSavedTop=0,rvListPos=0;
-let rvReturning=false;
+let rvReturning=false,rvRecent=null,rvTimer=null,rvRendered='';
+function saveCardPosition(){
+ clearTimeout(rvTimer);rvTimer=null;
+ if(!rvSession||rvTab||!rvRendered||rvRendered!==rvSession.last)return;
+ const top=Math.max(0,Math.round(rvScroll.scrollTop));
+ if(top!==rvSession.top){rvSession.top=top;save()}
+}
+rvScroll.addEventListener('scroll',()=>{
+ if(!rvSession||rvTab||!rvRendered||rvRendered!==rvSession.last)return;
+ clearTimeout(rvTimer);rvTimer=setTimeout(saveCardPosition,200);
+},{passive:true});
 const rvKinds={e:'例解',r:'论文',s:'小节',q:'习题'};
 const rvModes={all:'全部',new:'未读',hold:'待复习',due:'到期复习',done:'已读',recent:'最近读过',limited:'部分核对'};
 const rvIcon=(k,size=20)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+({
@@ -562,10 +723,12 @@ function hydrate(c){
    Object.assign(rvData.id['q'+n+'-'+j],{question:x.intro+x.html,solution:'<h4>'+y.name+'</h4>'+y.html});
   }
 }
-const revState=()=>store.review||(store.review=reviewCheck());
+const revState=()=>rvSession||store.review;
 function rvMatch(kind,scope,chapter){
  const r=revState();let base=rvData[kind];
- if(scope==='recent')base=r.hist.map(x=>rvData.id[x]).filter(v=>v&&v.type===kind);
+ // Freeze the traversal order. Moving the current card to the front of hist
+ // would otherwise alternate between the two most recently opened cards.
+ if(scope==='recent')base=(rvRecent??=[...r.hist]).map(x=>rvData.id[x]).filter(v=>v&&v.type===kind);
  return base.filter(v=>(!chapter||v.n===chapter)&&(scope==='all'||scope==='recent'||(scope==='due'&&Study.due(r,v.id))||(scope==='hold'&&r.later.includes(v.id))||(scope==='new'&&!r.seen.includes(v.id))||(scope==='done'&&r.seen.includes(v.id))||(scope==='limited'&&v.status==='partial')))
 }
 function rvPool(){const r=revState();return rvMatch(r.kind,r.scope,r.chapter)}
@@ -574,7 +737,8 @@ function rvLink(v){return '#review-'+v.id}
 function rvURL(){
  if(reviews.hidden||!rvData)return;
  let v=rvCurrent();
- const state={rv:v.id,idx:rvTab,fromBook:history.state?.fromBook===true};
+ const {kind,scope,chapter}=revState();
+ const state={rv:v.id,idx:rvTab,kind,scope,chapter,fromBook:history.state?.fromBook===true};
  try{history.replaceState(state,'',rvTab?'#review-'+({e:'examples',s:'sections',r:'paperlist',q:'exercises'}[revState().kind]||'index'):rvLink(v))}catch(_){}
 }
 function rvPick(v,remember=true,stay=false){
@@ -582,25 +746,30 @@ function rvPick(v,remember=true,stay=false){
  if(!C[v.n].loaded)return withChapter(v.n,()=>rvPick(v,remember,stay));
  let r=revState();r.time=Date.now();
  if(r.last&&r.last!==v.id&&remember){rvPrev.push(r.last);if(rvPrev.length>150)rvPrev.shift()}
- if(v.id!==r.last||v.type==='q'&&Study.due(r,v.id)){r.show=false;rvSavedTop=0}
+ clearTimeout(rvTimer);rvTimer=null;
+ if(v.id!==r.last||v.type==='q'&&Study.due(r,v.id)){r.show=false;r.top=rvSavedTop=0}
  r.last=v.id;r.kind=v.type;
  if(!stay){rvOnly='';rvSearch='';rvListPos=0}
  r.hist=[v.id,...r.hist.filter(t=>t!==v.id)].slice(0,180);
- rvSaved[r.kind]=r.last;rvTab=false;save();rvDraw();rvScroll.focus({preventScroll:true})
+ rvSaved[r.kind]=r.last;rvTab=false;save();rvDraw(r.top);rvScroll.focus({preventScroll:true})
 }
-function rvOpen(to,entry=false){
+function rvOpen(to,entry=false,prior=null){
  rvInit();
- const r=revState();
  if(dialog.open)dialog.close();
  if(reviews.hidden){
   rvOrigin=document.activeElement;
   if(!entry)flush();
+  rvSession={...store.review};rvRecent=null;rvRendered='';rvSavedTop=0;
   toggleRail(false);reviews.hidden=false;
   document.body.classList.add('onRev');by('rail').inert=true;$('main').inert=true;
-  if(Study.due(r,r.last))r.show=false;
+  if(Study.due(rvSession,rvSession.last))rvSession.show=false;
   if(!entry)try{history.pushState({rv:true,fromBook:true},'','#review')}catch(_){}
  }
- rvSearch='';rvOnly='';rvListPos=0;
+ const r=revState();rvSearch='';rvOnly='';rvListPos=0;
+ if(prior&&Object.hasOwn(rvKinds,prior.kind)&&Object.hasOwn(rvModes,prior.scope)&&
+    Number.isInteger(prior.chapter)&&(prior.chapter===0||C[prior.chapter])){
+   r.kind=prior.kind;r.scope=prior.scope;r.chapter=prior.chapter;
+ }
  if(/^chap-\d+$/.test(to)&&C[Number(to.slice(5))]){
   r.kind='r';r.scope='all';r.chapter=Number(to.slice(5));let pool=rvPool();rvPick(pool.find(v=>!r.seen.includes(v.id))||pool[0])
  }else if(to==='index'||['paperlist','examples','exercises','sections'].includes(to)){
@@ -621,6 +790,7 @@ function rvOpen(to,entry=false){
 }
 function rvHide(restore=true){
  if(reviews.hidden)return;
+ saveCardPosition();
  // Only the entry pushed by rvOpen has a guaranteed textbook page behind it.
  // Let popstate restore that page once. A shared review link must stay on this site.
  if(restore&&history.state?.fromBook){
@@ -628,7 +798,7 @@ function rvHide(restore=true){
   rvReturning=true;
   try{history.back();return}catch(_){rvReturning=false}
  }
- cancelLoading();reviews.hidden=true;document.body.classList.remove('onRev');by('rail').inert=false;$('main').inert=false;
+ cancelLoading();rvSession=null;reviews.hidden=true;document.body.classList.remove('onRev');by('rail').inert=false;$('main').inert=false;
  if(restore)setHistory(active?capture():null,false);
  if(active&&by('reviewJump'))by('reviewJump').setAttribute('title','返回随身复习');
  document.title=active?chName(active)+' · 随身复习版':'大语言模型的数学原理 · 随身复习版';
@@ -653,7 +823,8 @@ function rvStartPage(){
  if(on){
   const original=raw.slice(7);
   home('contents',true);
-  rvOpen(original,true)
+  const prior=history.state?.rv?history.state:null;
+  rvOpen(prior?.idx?'index':original,true,prior)
  }else if(raw==='backup'){home('contents',true);backup()}else startFromHash()
 }
 function rvTabs(){
@@ -762,24 +933,26 @@ function rvDraw(top=0){
  rvDock.hidden=rvTab;
  if(rvTab){
   rvResults();by('rvFind').oninput=e=>{rvSearch=e.target.value;rvResults();rvScroll.scrollTop=0};
-  by('rvChapter').onchange=e=>{r.chapter=+e.target.value;save();rvResults();rvScroll.scrollTop=0};
-  by('rvMode').onchange=e=>{r.scope=e.target.value;save();rvResults();rvScroll.scrollTop=0};
+  by('rvChapter').onchange=e=>{r.chapter=+e.target.value;save();rvResults();rvScroll.scrollTop=0;rvURL()};
+  by('rvMode').onchange=e=>{r.scope=e.target.value;rvRecent=null;save();rvResults();rvScroll.scrollTop=0;rvURL()};
  }else{
   for(let el of rvScroll.querySelectorAll('div.widget')){el.innerHTML='<button data-rbook="'+v.n+'-'+v.page+'">进入教材做互动验算 →</button>';el.removeAttribute('id')}
   enableFigures(rvScroll);
   for(let el of rvScroll.querySelectorAll('.text .display')){el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label','展开公式')}
   rvDock.innerHTML='<div class="rvfoot"><button class="rvprev" data-rc="prev" aria-label="上一条">'+rvIcon('prev')+'</button><button data-rc="hold" class="rvhold" aria-pressed="'+isHold+'">'+rvIcon(isHold?'marked':'mark',18)+(isHold?'已收藏':'待复习')+'</button><button data-rc="done" class="rvgo"><span>'+primaryLabel(v,r)+'</span>'+rvIcon('next',17)+'</button></div>'
  }
+ if(!rvTab)rvRendered=v.id;
  rvScroll.scrollTop=top;
  for(const a of rvH.querySelectorAll('[data-map]')){a.href=by('backToMap').href;if(by('backToMap').textContent==='返回')a.innerHTML=rvIcon('prev',18)+'返回导览'}rvURL()
 }
 function rvMove(action){
  const v=rvCurrent(),r=revState(),pool=rvPool(),i=pool.indexOf(v);
  if(action==='index'){
-  if(!rvTab){rvSavedTop=rvScroll.scrollTop;rvTab=true;rvDraw(rvListPos)}
+  if(!rvTab){saveCardPosition();rvSavedTop=rvScroll.scrollTop;rvTab=true;rvDraw(rvListPos)}
   else{
    rvListPos=rvScroll.scrollTop;
-   if(pool.includes(v)){rvTab=false;rvDraw(rvSavedTop)}
+   if(pool.includes(v)&&rvRendered===v.id){rvTab=false;rvDraw(rvSavedTop);rvScroll.focus({preventScroll:true})}
+   else if(pool.includes(v))rvPick(v,false,true);
    else if(pool.length)rvPick(pool[0]);
    else{r.kind=v.type;r.scope='all';r.chapter=0;rvPick(v)}
   }return
@@ -863,6 +1036,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if(reviews.hidden||dialog.open)return;
  if(e.target.matches('figure.art')&&['Enter',' ','ArrowLeft','ArrowRight'].includes(e.key))return;
+ if(['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.scrollWidth>e.target.clientWidth+1&&
+    e.target.matches('.display,pre,.tabl,.text p,.text li'))return;
  if(e.key==='Escape'){if(rvTab)rvMove('index');else rvHide();e.preventDefault()}
  if((e.key==='Enter'||e.key===' ')&&e.target.matches('#review .display[role]')){e.preventDefault();showFormula(e.target)}
  if(Study.shortcut(e)){

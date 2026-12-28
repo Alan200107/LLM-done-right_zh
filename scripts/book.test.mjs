@@ -265,7 +265,7 @@ test('theme controls still work without matchMedia or persistent storage',()=>{
 
 // Exercise the reader's actual push/replace/pop handlers. These tests only need
 // the menu and review shell, so no layout engine or real browsing data is used.
-function reviewShell(hash){
+function reviewShell(hash,storage=new Map()){
   const {ctx,run}=context(),events={},nodes=new Map(),noop=()=>{};
   function node(id){
     if(!nodes.has(id))nodes.set(id,{
@@ -290,9 +290,10 @@ function reviewShell(hash){
     back:()=>move(-1),forward:()=>move(1)
   };
   Object.assign(ctx,{URLSearchParams,clearTimeout,innerWidth:1024,scrollY:0,scrollTo:noop,location,history,
-    window:{addEventListener:(k,f)=>events[k]=f},localStorage:{getItem:()=>null,setItem:noop}});
+    window:{addEventListener:(k,f)=>events[k]=f},
+    localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}});
   run(read('assets/reader.js'));
-  return {run,location,history,entries};
+  return {run,location,history,entries,events,storage};
 }
 test('closing an in-book review consumes just its entry, including after Forward',()=>{
   const {run,location,history,entries}=reviewShell('#recent');
@@ -343,4 +344,143 @@ test('reopening the same overdue exercise clears the answer saved in an earlier 
   assert(run("Study.due(revState(),'q1-0')"));
   run('revState().show=true;rvDraw()');
   assert.match(run('rvDock.innerHTML'),/完成复习/);
+});
+
+test('two stale tabs save independent edits, including cancellations and removals',()=>{
+  const disk=new Map(),a=reviewShell('#contents',disk),b=reviewShell('#contents',disk);
+  const readBack=()=>JSON.parse(disk.get('llm-done-right.zh.2'));
+  a.run("store.fav.push(trimLoc({n:2,p:22,pid:'left',time:4}));store.finish[2]=true;save()");
+  b.run(read('chapters/07.js'));
+  b.run("rvOpen('q7-0');rvMove('hold');Study.plan(revState(),'q7-0',3);save()");
+  a.run("store.at[2]=trimLoc({n:2,p:22,pid:'right',time:10});store.last=2;store.seen[2]=[22];save()");
+  let s=readBack();
+  assert.deepEqual(s.fav.map(x=>x.pid),['left']);
+  assert.equal(s.finish[2],true);assert.deepEqual(s.seen[2],[22]);
+  assert.deepEqual(s.review.later,['q7-0']);assert(s.review.plans['q7-0'].at>Date.now());
+  b.run("rvMove('hold');Study.plan(revState(),'q7-0',0);save()");
+  a.run("store.fav=[];delete store.finish[2];save()");
+  b.run("revState().seen.push('q7-0');save()");
+  s=readBack();
+  assert.equal(s.fav.length,0);assert.deepEqual(s.finish,{});
+  assert.deepEqual(s.review.later,[]);assert.equal(s.review.plans['q7-0'].at,0);
+  assert.deepEqual(s.review.seen,['q7-0']);assert.equal(s.at[2].pid,'right');
+});
+
+test('a storage notification updates shared plans but never switches the visible card',()=>{
+  const disk=new Map(),a=reviewShell('#contents',disk),b=reviewShell('#contents',disk);
+  for(const tab of [a,b])tab.run(read('chapters/01.js'));
+  a.run("rvOpen('q1-1')");
+  b.run("rvOpen('q1-2');rvMove('hold');Study.plan(revState(),'q1-2',7);save()");
+  a.events.storage({key:'llm-done-right.zh.2'});
+  assert.equal(a.run('rvCurrent().id'),'q1-1');
+  assert.equal(a.run('revState().later[0]'),'q1-2');
+  assert(a.run("revState().plans['q1-2'].at")>Date.now());
+  a.run('leaveTab()');
+  assert.equal(JSON.parse(disk.get('llm-done-right.zh.2')).review.last,'q1-2');
+});
+
+test('same-page paragraphs have distinct portable links and survive reordering and backup merge',()=>{
+  const {run,location}=reviewShell('#contents');
+  run("const one=trimLoc({n:2,p:22,pid:'bfirst',j:3,time:3,w:1200,r:.25,quote:'原句'}),two=trimLoc({...one,pid:'bnext',j:4,time:5});store.fav=[two,one]");
+  assert.equal(run('newest(one)'),1);
+  assert.equal(run("newest({...one,j:4,pid:'other'})"),-1);
+  assert.equal(run("newest({...one,pid:''})"),1);
+  assert.equal(run("savedAddr(one)"),'#c2p22~bfirst');
+  assert.equal(run('Study.merged(store,verify(JSON.parse(JSON.stringify(store)))).fav.length'),2);
+  location.hash='#c2p22~bfirst';location.search='?jump=fav0';
+  run('let target;navigate=t=>{target=t};startFromHash()');
+  assert.equal(run('target.r'),.25);
+  assert.equal(run('target.quote'),'原句');
+  run('store.fav=[];startFromHash()');
+  assert.equal(run('target.pid'),'bfirst');
+  assert.equal(run('target.p'),22);
+  location.hash='#c2p22~top';
+  run('store.fav=[two];startFromHash()');
+  assert.notEqual(run('target.pid'),'bnext');
+});
+
+test('recent review traversal does not loop between two cards as history changes',()=>{
+  const {run}=reviewShell('#contents');
+  run(read('chapters/01.js'));
+  run("store.review=reviewCheck({kind:'q',last:'q1-0',hist:['q1-0','q1-1','q1-2'],scope:'recent'});rvOpen('start')");
+  for(const id of ['q1-0','q1-1','q1-2','q1-0']){
+    assert.equal(run('rvCurrent().id'),id);
+    assert.equal(run('revState().hist[0]'),id);
+    run("rvMove('next')");
+  }
+});
+
+test('entering from the index records the first card and restores its scroll only on that card',()=>{
+  const {run,storage}=reviewShell('#review-exercises');
+  run(read('chapters/01.js'));
+  run("rvMove('index');rvScroll.scrollTop=276;saveCardPosition()");
+  const saved=JSON.parse(storage.get('llm-done-right.zh.2')).review;
+  assert.equal(saved.last,'q1-0');assert.deepEqual(saved.hist,['q1-0']);assert.equal(saved.top,276);
+  run("rvHide(false);rvOpen('q1-0',true)");
+  assert.equal(run('rvScroll.scrollTop'),276);
+  run("rvMove('next')");
+  assert.equal(run('rvScroll.scrollTop'),0);
+});
+
+test('review imports accept all 797 catalog IDs, discard unknown cards and preserve legacy records',()=>{
+  const {run}=reviewShell('#contents');
+  run("rvInit();const ids=Object.keys(rvData.id);const checked=reviewCheck({seen:ids.concat(['q0-0','q99-0','r00-08','s1-8','e2-79']),plans:{'q1-99':{at:40,set:10},'q2-0':{at:1,set:3}},last:'s200-1',top:-2,scope:'due',kind:'s'})");
+  assert.equal(run('checked.seen.length'),797);
+  assert.equal(run('checked.scope'),'all');assert.equal(run('checked.last'),'');
+  assert.equal(run('checked.top'),0);assert.deepEqual([...run('Object.keys(checked.plans)')],['q2-0']);
+  run("const restored=verify({format:'math-llm-study-2',last:1,at:{1:{n:1,p:22,j:4}},seen:{},finish:{},fav:[{n:1,p:22,j:4}],log:[]})");
+  assert.equal(run('restored.fav[0].j'),4);assert.equal(run('restored.at[1].p'),22);
+});
+
+test('unreadable stored data is never silently replaced by a fresh profile',()=>{
+  const key='llm-done-right.zh.2',disk=new Map([[key,'{unfinished']]);
+  const {run}=reviewShell('#contents',disk);
+  assert.equal(run('save()'),false);
+  assert.equal(disk.get(key),'{unfinished');
+});
+
+test('entry points agree on cache versions and the lazy loader follows the current version',async()=>{
+  const tags=['index.html','read.html','learn/index.zh.html'].map(file=>read(file).match(/assets\/common\.js\?v=([a-f0-9]{12})/)[1]);
+  assert.equal(new Set(tags).size,1);
+  const sent=[];
+  const ctx=createContext({URL,document:{currentScript:{src:'https://example.org/text/assets/common.js?v='+tags[0]},
+    createElement:()=>({}),head:{append:el=>sent.push(el)}}});
+  runInContext(read('assets/catalog.js'),ctx);runInContext(read('assets/common.js'),ctx);
+  const pending=runInContext('Study.loadIndex(1)',ctx);
+  assert.equal(sent[0].src,'https://example.org/text/assets/search/1.js?v='+tags[0]);
+  runInContext(read('assets/search/1.js'),ctx);sent[0].onload();
+  await pending;
+});
+
+test('all 797 cards render with their own chapter loaded and link back to their source page',()=>{
+  const {run}=reviewShell('#contents');
+  run('rvInit()');
+  for(let i=1;i<=28;i++)run(read('chapters/'+String(i).padStart(2,'0')+'.js'));
+  const cards=run('Object.values(rvData.id).map(v=>[v.id,v.n,v.page,rvDetail(v)])');
+  assert.equal(cards.length,797);
+  for(const [id,n,p,html] of cards){
+    assert(html.includes('data-rbook="'+n+'-'+p+'"'),id);
+    assert(!html.includes('data-recap="undefined"'),id);
+    if(id.startsWith('q')){
+      assert.match(html,/id="rvSol"/);
+      assert.match(html,/整页详解/);
+    }
+  }
+});
+
+test('the guide resumes section cards in review and ignores malformed history entries',()=>{
+  const {ctx,run}=context();
+  const node=()=>({classList:{toggle(){}},setAttribute(){},querySelector:()=>({textContent:'本机记录'}),
+    addEventListener(){},focus(){}});
+  const ids=Object.fromEntries(['side','shade','content','progress','chapterlist','find','lookup','query','close'].map(k=>[k,node()]));
+  Object.assign(ctx.document,{body:node(),getElementById:k=>ids[k],querySelector:node,querySelectorAll:()=>[],addEventListener(){}});
+  const profile={review:{last:'s2-1',hist:['s2-1','q4-0','bogus'],later:['s2-1','s2-1'],seen:['q4-99'],plans:{'q4-0':null}},
+    lastView:'review',fav:[{n:2,p:22,pid:'p-a',quote:'<摘录>'}],log:{bad:true}};
+  Object.assign(ctx,{location:{pathname:'/learn/index.zh.html',hash:'#mine'},localStorage:{getItem:()=>JSON.stringify(profile)},addEventListener(){}});
+  run(read('assets/guide.js'));
+  assert.match(ids.content.innerHTML,/\.\.\/read\.html\?from=mine&amp;entry=learn#review-s2-1/);
+  assert.match(ids.content.innerHTML,/#c2p22~p-a/);
+  assert.match(ids.content.innerHTML,/&lt;摘录&gt;/);
+  assert.match(ids.content.innerHTML,/复习 0 条.*待复习 1 条/);
+  assert.doesNotMatch(ids.content.innerHTML,/bogus|Invalid Date/);
 });

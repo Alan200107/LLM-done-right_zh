@@ -141,7 +141,18 @@ body.onRev{overflow:hidden}
 @media(max-width:360px){#review{--side:11px}.rvbox{padding:15px}#review .rvnav{font-size:13px}.rvlogo{letter-spacing:0;font-size:15px}.rvbar{gap:2px}#review .rvnav svg{display:none}#review .rvfoot .rvhold{padding-inline:9px}}
 @media(max-height:530px){.rvbar{height:43px}#review .rvfoot button{min-height:39px}#review .rvfoot{padding-block:5px}#review .rvfilter{position:static}}
 
-body.onRev #msg{z-index:80}
+#msg{pointer-events:none;overflow-wrap:anywhere}
+body.onRev #msg{z-index:80;bottom:calc(84px + env(safe-area-inset-bottom))}
+.listline .bookmarkQuote{font-size:15px;color:var(--ink);margin:3px 0;overflow-wrap:anywhere}
+#desk :focus-visible,#reader :focus-visible{scroll-margin-top:calc(var(--top) + 16px)}
+#review .rvrow{scroll-margin-top:125px}
+@media(min-width:960px){
+ .rvbar,.rvfoot,.rvcanvas{width:min(100%,860px)}
+ #review .rvbox{padding:32px 38px}
+ #review .rvrow:hover{background:var(--a2)}
+ #railnav a.on{box-shadow:inset 3px 0 var(--accent);font-weight:600}
+}
+@media(max-height:530px){#review .rvrow{scroll-margin-top:8px}}
 
 #review .rvtabs button{white-space:nowrap}
 #review .egflow{font-size:var(--rSize);font-family:var(--ui);line-height:1.86;letter-spacing:0}

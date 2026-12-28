@@ -3,7 +3,12 @@
 const Study=(()=>{
   const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const path=document.currentScript.src;
-  const asset=file=>new URL('../'+file,path).href;
+  const version=new URL(path).searchParams.get('v');
+  function asset(file){
+    const target=new URL('../'+file,path);
+    if(version&&target.protocol!=='file:')target.searchParams.set('v',version);
+    return target.href;
+  }
   const pending=new Map();
   function script(file,ready){
     if(ready())return Promise.resolve();
@@ -59,8 +64,24 @@ const Study=(()=>{
   }
   function matchesSpot(c,p,hash){
     // A jump index can go stale. A page-specific hash always takes precedence.
+    if(hash.includes('~'))return hash===savedDest(c,p);
     const {slug,dest}=spot(c,p);
     return hash===dest||hash==='c'+c.n+'p'+p.p||(slug==='lab'&&hash==='lab'+c.n);
+  }
+  function savedDest(c,p){
+    const {slug,dest}=spot(c,p);
+    const pid=typeof p.pid==='string'&&/^[\w.-]{1,100}$/.test(p.pid)?p.pid:'';
+    if(!pid&&p.w&&p.j===-1&&!slug)return dest+'~top';
+    if(!pid||pid===slug||slug==='lab'&&/^(?:tryMe|lab\d+|entropy-widget|stopping-widget)$/.test(pid))return dest;
+    return 'c'+c.n+'p'+p.p+'~'+pid;
+  }
+  const bookmarkKey=t=>[t.n,t.p,t.pid||(t.slug||'')+'@'+(t.j??-1)].join('/');
+  function sameBookmark(t,u){
+    if(t.n!==u.n||t.p!==u.p)return false;
+    if(t.pid&&u.pid)return t.pid===u.pid;
+    if((t.slug||'')!==(u.slug||''))return false;
+    if(t.slug&&!t.pid&&!t.w&&t.j<0)return t.slug===u.pid||t.slug==='lab';
+    return (t.j??-1)===(u.j??-1);
   }
   const rows=[];
   for(const c of catalog){
@@ -178,6 +199,46 @@ const Study=(()=>{
     if(t.n===1&&t.slug==='lab'&&/^b[a-z0-9]+$/.test(t.pid)&&old?.matches('div.widget'))return old;
   }
   const unique=(a,b)=>[...new Set([...a,...b])];
+  const logKey=t=>[t.n,t.p,t.time].join('/');
+  // Unlike importing a backup, saving from a second tab must preserve removals.
+  // Apply only the edits made since this tab's last snapshot to the latest data.
+  function rebase(base,local,latest){
+    const changed=(a,b)=>JSON.stringify(a)!==JSON.stringify(b);
+    const list=(before,after,remote,key=x=>x)=>{
+      const prev=new Map(before.map(x=>[key(x),x]));
+      const next=new Set(after.map(key));
+      const edits=after.filter(x=>changed(prev.get(key(x)),x));
+      const added=new Set(edits.map(key));
+      return edits.concat(remote.filter(x=>!added.has(key(x))&&(!prev.has(key(x))||next.has(key(x)))));
+    };
+    function fields(old,now,remote){
+      const result={...remote};
+      for(const k of new Set([...Object.keys(old),...Object.keys(now)])){
+        if(!changed(old[k],now[k]))continue;
+        if(Object.hasOwn(now,k))result[k]=now[k];else delete result[k];
+      }
+      return result;
+    }
+    const s={...latest};
+    for(const key of ['font','auto','lastView'])if(local[key]!==base[key])s[key]=local[key];
+    s.finish=fields(base.finish,local.finish,latest.finish);
+    s.at=fields(base.at,local.at,latest.at);
+    if(local.last&&changed(local.at[local.last],base.at[local.last])){s.last=local.last;s.lastView='book'}
+    s.seen={...latest.seen};
+    for(const [n,pages] of Object.entries(local.seen)){
+      if(changed(base.seen[n],pages))s.seen[n]=list(base.seen[n]||[],pages,s.seen[n]||[]);
+    }
+    s.fav=list(base.fav,local.fav,latest.fav,bookmarkKey);
+    s.log=list(base.log,local.log,latest.log,logKey).slice(0,120);
+    const b=base.review,l=local.review,r=latest.review;
+    const current=l.time!==b.time||l.last!==b.last;
+    s.review=current?{...l}:fields(b,l,r);
+    if(current)s.lastView='review';
+    for(const k of ['seen','later'])s.review[k]=list(b[k],l[k],r[k]);
+    s.review.plans=fields(b.plans,l.plans,r.plans);
+    s.review.hist=unique(current&&l.last?[l.last]:[],r.hist).slice(0,180);
+    return s;
+  }
   function merged(a,b){
     const s={...a,finish:{...a.finish,...b.finish},at:{...a.at},seen:{...a.seen}};
     for(const [n,v] of Object.entries(b.seen))s.seen[n]=unique(s.seen[n]||[],v);
@@ -191,8 +252,8 @@ const Study=(()=>{
         used.add(k);return true;
       });
     };
-    s.fav=combine('fav',t=>[t.n,t.p,t.slug].join('/'));
-    s.log=combine('log',t=>[t.n,t.p,t.time].join('/')).slice(0,120);
+    s.fav=combine('fav',bookmarkKey);
+    s.log=combine('log',logKey).slice(0,120);
     const x=a.review,y=b.review;
     const laterFirst=(y.time||0)>(x.time||0)||(!x.last&&y.last);
     const r={...(laterFirst?y:x),size:x.size,seen:unique(x.seen,y.seen),later:unique(x.later,y.later),
@@ -236,5 +297,5 @@ const Study=(()=>{
     return '';
   }
   return {esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
-    assignIds,locate,merged,spot,matchesSpot,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
+    assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
 })();
