@@ -61,8 +61,7 @@
 .sheet h2{font-size:21px;margin-bottom:10px}
 #training-status{display:block;min-height:21px;color:var(--warm)}
 .questionBody{font-size:18px}
-.written,.promptText{white-space:pre-line}
-.written{display:block}
+.written{white-space:pre-line;display:block}
 .sheet pre{font:14px/1.65 var(--mono);background:var(--tint);padding:16px;border-radius:8px;overflow:auto;tab-size:4}
 .codeView button{display:none}
 .saveHint{float:right;color:var(--green);margin-left:8px}
@@ -95,10 +94,9 @@
 .pitfall b,.sim{color:var(--warm)}
 .box,.round,.grade{margin:28px 0 16px}
 .sources{border-top:1px solid var(--line);padding:12px 0;margin:0}
-.outline,.promptText{border:1px solid var(--line);padding:10px 16px;border-radius:8px}
+.outline{border:1px solid var(--line);padding:10px 16px;border-radius:8px}
 .outline,.plain{color:var(--green);font-size:15px}
 .plain{text-decoration:underline}
-.promptText{background:var(--tint);padding:16px;margin:12px 0}
 .reveal .outline,.round .primary{margin-top:12px}
 .grade{border-top:1px solid var(--line);padding-top:25px}
 .ratings{margin:12px 0;gap:7px}

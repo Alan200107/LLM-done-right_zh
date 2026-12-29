@@ -30,6 +30,48 @@ test('28 chapters, no eager scripts, valid no-script entry and paper links',()=>
   assert.equal(run('catalog[27].math'),'二次规划');
   assert.equal(run('catalog.reduce((sum,c)=>sum+c.pages.length,0)'),1090);
 });
+test('the job track is closed under prerequisites and the two elective groups complete the original book',()=>{
+  const {study,run}=context();
+  const core=[...study.core],extra=study.extra.flatMap(([,ns])=>ns);
+  assert.equal(core.length,20);
+  assert.deepEqual([...core,...extra].sort((a,b)=>a-b),Array.from({length:28},(_,i)=>i+1));
+  const catalog=run('catalog');
+  for(const [i,n] of core.entries()){
+    for(const k of catalog[n-1].prereq)assert(core.slice(0,i).includes(k),'missing '+k+' before '+n);
+    assert.equal(study.following(n),core[i+1]);
+  }
+  for(const [,ns] of study.extra)for(const [i,n] of ns.entries()){
+    assert(study.optional(n));
+    assert.equal(study.following(n),ns[i+1]);
+    for(const k of catalog[n-1].prereq)assert(core.includes(k)||ns.slice(0,i).includes(k));
+  }
+});
+test('every chapter guide links to its own derivations and all 26 checkpoints have a stable destination',()=>{
+  for(let n=1;n<=28;n++){
+    const c=JSON.parse(read('chapters/'+String(n).padStart(2,'0')+'.js').trim().slice(10,-2));
+    const guide=c.ps[1][4],intro=guide.match(/<p\b[^>]*>(.*?)<\/p>/)[1];
+    assert.equal(intro.replace(/<[^>]+>/g,''),c.focus);
+    const pages=Array.from(intro.matchAll(/href="#p(\d+)"/g),m=>+m[1]);
+    assert(pages.length>=2&&pages.every(p=>p>=3&&p<c.paper),String(n));
+    if(n<3)continue;
+    const [,dest,page,pid]=guide.match(/href="#c(\d+)p(\d+)~([\w.-]+)"/);
+    assert.equal(+dest,n);
+    assert.equal(+page,c.paper);
+    assert.match(c.ps[page-1][4].split('data-pid="'+pid+'"')[1].slice(0,50),/检验题/);
+    assert.equal(guide.includes('合上书后试一试'),n>=23);
+  }
+});
+test('automatic recommendations skip electives, honor scheduled reviews and allow completion',()=>{
+  const {run}=context();
+  run(read('assets/problems.js'));run(read('assets/course.js'));
+  run("const C=[null,...catalog],num=String,head=s=>s,readTo=()=>'',heading=()=>'',resume=()=>'',view='today';let items={};"+
+      "const finishChapter=n=>{for(let k=0;k<=8;k++)items['work-'+n+'-'+k]={time:40,...(k?{log:[[40,3]]}:{answers:[0,0,0]})}};"+
+      "const home=last=>{Course.load({training:{items,last}});return Course.render(view).split('focusPanel')[1].split('</section>')[0]}");
+  assert.match(run("finishChapter(7);home('work-7-8')"),/href="#work-9-0"/);
+  assert.match(run("home('work-8-5')"),/href="#work-8-5"/);
+  assert.match(run("Study.core.forEach(finishChapter);home('work-27-8')"),/主线训练已完成/);
+  assert.match(run("items['work-8-7']={time:50,at:1,log:[[50,1]]};home('work-27-8')"),/到期复习[^]*href="#work-8-7"/);
+});
 test('chapter loading shares concurrent work, retries network errors and keeps file URLs',async()=>{
   const {study,calls,log}=context();
   assert.equal(calls.length,0);

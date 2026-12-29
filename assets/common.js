@@ -207,6 +207,25 @@ const Study=(()=>{
   const shortcut=e=>!e.altKey&&!editing(e)&&((e.ctrlKey||e.metaKey)?e.key.toLowerCase()==='k':e.key==='/');
   const needs=(c,link)=>'<div class="needs"><b>先修</b>　'+[...c.prereq.map(n=>link(n,'第 '+n+' 章')),esc(c.math)].filter(Boolean).join('、')+'</div>';
 
+  // Reading order is independent of the permanent chapter, exercise and backup IDs.
+  const main=[
+    ['从文本到概率',[1,2,3,4]],
+    ['Transformer 与训练排错',[5,6,7,9]],
+    ['数据质量与少样本预测',[11,12,15]],
+    ['微调与偏好优化',[18,19,20,21]],
+    ['生成、检索、评估与部署',[22,23,24,25,27]]
+  ];
+  const extra=[
+    ['模型原理与机制分析',[10,14,16,17]],
+    ['专家路由、训练规模与压缩',[8,13,26,28]]
+  ];
+  const core=main.flatMap(([,ns])=>ns);
+  const optional=n=>!core.includes(n);
+  function following(n){
+    const order=optional(n)?extra.find(([,ns])=>ns.includes(n))?.[1]:core;
+    return order?.[order.indexOf(n)+1];
+  }
+
   // Page-local, deterministic IDs. Keep explicit anchors and number identical siblings.
   function blockId(text){
     let h=2166136261;
@@ -366,6 +385,6 @@ const Study=(()=>{
     if(kind==='q'&&!e.repeat&&e.key.toLowerCase()==='a')return 'solution';
     return '';
   }
-  return {isWork,trainRoute,training,esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
-    assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,bookmarks,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
+  return {main,extra,core,optional,following,isWork,trainRoute,training,esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
+    blockId,assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,bookmarks,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
 })();

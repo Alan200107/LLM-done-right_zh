@@ -45,7 +45,7 @@ function side(){
  '<details '+(idx===i?'open':'')+'><summary><small>'+num(i+1)+'</small>'+name+'</summary>'+chapters(i).map(c=>'<a class="chlink" href="#chapter-'+c.n+'"><small>'+num(c.n)+'</small><span>'+escapeHTML(c.name)+'</span>'+(done(c.n)?'✓':'')+'</a>').join('')+'</details>').join('')+
  '<a class="all" href="#index">全部章节</a><a class="all" href="#symbols">符号与记号</a>'+readTo('star','首轮重点','all')+readTo('topics','研究专题','all')+readTo('review-paperlist','论文索引','all');
  const count=catalog.filter(c=>done(c.n)).length;
- $('progress').innerHTML='<span>已读章节 <b>'+count+' / 28</b></span>'+progress(count,28)+readTo('backup','阅读记录与备份 ↗');
+ $('progress').innerHTML='<span>全书已读 <b>'+count+' / '+catalog.length+'</b></span>'+progress(count,catalog.length)+readTo('backup','阅读记录与备份 ↗');
  for(const a of document.querySelectorAll('.top a,.sidetabs a,#chapterlist a'))a.classList.toggle('active',a.getAttribute('href')==='#'+view);
 }
 function pageRef(p,i,kind){
@@ -70,40 +70,40 @@ function list(rr){
  return '<div class="lines">'+rr.map(r=>link(r,'<small>'+r.type+' · '+num(r.n)+(r.page?' 章 · 第 '+r.page+' 页':'')+'</small><div><b>'+escapeHTML(r.text)+'</b>'+(r.tags?'<em>'+escapeHTML(r.tags.join(' · '))+'</em>':'')+'</div><span class="arrow">'+(seen(r)?'✓':'→')+'</span>','line')).join('')+'</div>'
 }
 const station=c=>'<a class="station" href="#chapter-'+c.n+'"><small>'+num(c.n)+'</small>'+escapeHTML(c.name)+(done(c.n)?'　✓':'')+'</a>';
-function tile(i){
- const cs=chapters(i),[t,d]=paths[i],j=cs.filter(x=>done(x.n)).length;
- return '<section class="route"><a href="#route-'+(i+1)+'"><div class="chaptercap"><small>路线 '+num(i+1)+'</small><span>'+j+' / '+cs.length+' 章</span></div><h3>'+t+arrow+'</h3><p>'+d+'</p></a><div class="stations">'+cs.map(station).join('')+'</div></section>'
+function tile([name,ns],i){
+ const cs=ns.map(n=>C[n]),part=Study.optional(ns[0])?'选读':'主线';
+ const ffn=ns.includes(7)?'<p>不熟悉前馈层？补读 '+readTo('c8p3','FFN')+' 与 '+readTo('c8p7','SwiGLU')+'。</p>':'';
+ return '<section class="route"><div class="chaptercap"><small>'+part+' '+num(i+1)+'</small><span>已读 '+ns.filter(done).length+' / '+cs.length+' 章</span></div><h3>'+name+'</h3><div class="stations">'+cs.map(station).join('')+'</div>'+ffn+'</section>';
 }
 function experiment(){
  return '<section class="experiment"><div><span class="kicker">动手算一遍　/　对数损失</span><h2>十次补全，八次是“水”</h2><p>每次都预测“水”或“茶”。调一调报给“水”的概率，看看准确率相同时，哪一次损失更小。</p>'+readTo('review-e2-1','查看完整计算与反例 →','accent')+'</div><div class="lab"><label for="guess">报给“水”的概率 <strong id="pred"></strong></label><input id="guess" type="range" min="51" max="99" value="90"><div class="metrics"><span>准确率 <b>80%</b></span><span>平均损失 <b id="loss"></b> nat</span></div><output id="feedback" for="guess"></output></div></section>'
 }
 function home(){
- return heading('大语言模型的数学原理　 /　 中文教材','学习路线','从下一词的概率出发，一直推到模型的训练、评估与部署。')+resume()+
- '<div class="choices"><a href="#route-1"><b>从第一章读起'+arrow+'</b><span>7 条路线，28 章教材</span></a><a href="#questions"><b>从问题切入'+arrow+'</b><span>198 组例解与反例</span></a><a href="#index"><b>按章节查找'+arrow+'</b><span>168 小节，336 道自测</span></a></div>'+
- head('按顺序学习','index','完整目录')+'<div class="routes">'+paths.slice(0,2).map((_,i)=>tile(i)).join('')+'</div>'+experiment()+'<div class="routes">'+paths.slice(2).map((_,i)=>tile(i+2)).join('')+'</div>'+
- head('先修关系','symbols','查符号')+dependencyMap()+
- head('带着问题读','questions')+list(['e1-1','e5-6','e9-6','e15-6','e18-5','e22-5','e28-5'].map(k=>byID.get(k)))+
- head('全部章节','index','展开目录')+groups.map(([a,b,t],i)=>'<details class="compact"><summary>'+num(i+1)+'　'+t+'</summary>'+chapters(i).map(station).join('')+'</details>').join('')+
- head('阅读与备份')+'<p>书签、历史、已读和待复习保存在当前浏览器。换设备前可在'+readTo('backup','阅读记录与备份')+'导出 JSON，再到另一台设备导入。</p>';
+ return heading('大语言模型的数学原理','学习路线','算法岗主线已读 '+Study.core.filter(done).length+' / '+Study.core.length+' 章。按原章号跳读，选读章节可随时补。')+resume()+
+ '<div class="choices"><a href="#chapter-1"><b>从第一章读起'+arrow+'</b><span>概率与生成</span></a><a href="#questions"><b>看例解'+arrow+'</b><span>198 组例解与反例</span></a><a href="#index"><b>完整目录'+arrow+'</b><span>7 篇，28 章</span></a></div>'+
+ '<div class="routes">'+Study.main.map(tile).join('')+'</div>'+
+ '<details class="compact electives"><summary>选读 · 模型原理与系统优化（'+(catalog.length-Study.core.length)+' 章）</summary><div class="routes">'+Study.extra.map(tile).join('')+'</div></details>'+
+ head('先修关系','symbols','查符号')+dependencyMap()+experiment();
 }
 function route(i){
  const cs=chapters(i),[t,d,goal]=paths[i],first=cs.find(c=>!done(c.n))||cs[0];
- return heading('<a href="#routes">学习路线</a>　/　'+num(i+1)+'　'+groups[i][2],t,d)+
+ return heading('<a href="#index">完整目录</a>　/　第 '+num(i+1)+' 篇　'+groups[i][2],t,d)+
  '<div class="goal"><b>读完试一试</b>　'+goal+'</div>'+resumeChapter(first.n,'从第 '+first.n+' 章开始阅读　→')+
- head('学习顺序')+cs.map(c=>chapterLine(c,true)).join('')+(i<6?head('下一条路线','route-'+(i+2),paths[i+1][0]):head('全书自测','quiz','挑一道题'));
+ head('本篇章节')+cs.map(c=>chapterLine(c,true)).join('')+(i<6?head('下一篇','route-'+(i+2),paths[i+1][0]):head('全书自测','quiz','挑一道题'));
 }
+const pathLabel=n=>Study.optional(n)?'选读':'主线';
 function chapterLine(c,long=false){
- return '<div class="chapterEntry"><div><a href="#chapter-'+c.n+'"><small>'+num(c.n)+'</small><b>'+escapeHTML(c.name)+'</b>'+(done(c.n)?'　✓':'')+arrow+'</a>'+(long?'<p>'+escapeHTML(c.question)+'</p>':'')+'</div><div class="actions"><a href="#work-'+c.n+'-0">实战训练</a>'+readTo('c'+c.n+'p1','读正文')+readTo('review-e'+c.n+'-1','看例子')+readTo('review-q'+c.n+'-0','自测')+'</div></div>'
+ return '<div class="chapterEntry"><div><a href="#chapter-'+c.n+'"><small>'+num(c.n)+' '+pathLabel(c.n)+'</small><b>'+escapeHTML(c.name)+'</b>'+(done(c.n)?'　✓':'')+arrow+'</a>'+(long?'<p>'+escapeHTML(c.question)+'</p>':'')+'</div><div class="actions"><a href="#work-'+c.n+'-0">实战训练</a>'+readTo('c'+c.n+'p1','读正文')+readTo('review-e'+c.n+'-1','看例子')+readTo('review-q'+c.n+'-0','自测')+'</div></div>'
 }
 function chapter(n){
- const c=C[n],i=chGroup(n),saved=state.at?.[n]?.p;
- return heading('<a href="#route-'+(i+1)+'">'+groups[i][2]+'</a>　/　第 '+num(n)+' 章',escapeHTML(c.name),escapeHTML(c.question))+
+ const c=C[n],i=chGroup(n),saved=state.at?.[n]?.p,m=Study.following(n);
+ return heading('<a href="#route-'+(i+1)+'">'+groups[i][2]+'</a>　/　'+pathLabel(n)+' · 第 '+num(n)+' 章',escapeHTML(c.name),escapeHTML(c.question))+
  Course.banner(n)+Study.needs(c,(m,t)=>'<a href="#chapter-'+m+'" title="'+escapeHTML(C[m].name)+'">'+t+'</a>')+
  '<div class="actions big">'+resumeChapter(n,saved?'续读第 '+saved+' 页　→':'开始精读　→')+readTo('lab'+n,'动手验算')+readTo('c'+n+'p'+c.paper,'论文导读')+readTo('c'+n+'p'+c.q,'课后习题')+'</div>'+
  '<div class="goal">'+escapeHTML(c.focus)+'</div>'+head('本章小节')+c.labs.map(([id,name,tag],j)=>'<section class="lesson"><div>'+readTo('c'+n+'p'+c.starts[j],'<small>'+id+'</small>　'+escapeHTML(name))+'<em>'+tag+'</em></div>'+readTo('review-e'+n+'-'+(j+1),'例解　'+escapeHTML(c.eg[j][1])+' →')+'</section>').join('')+
  head('专题与实验')+list(c.eg.slice(6).map(x=>byID.get(x[0])))+readTo('topic'+n,'读专题证明　·　'+escapeHTML(c.topic[1])+' →','accent')+
- head('本章自测')+list(c.tests.map((_,i)=>byID.get('q'+n+'-'+i)))+
- '<div class="heading">'+(n>1?'<a href="#chapter-'+(n-1)+'">← 上一章</a>':'')+'<a href="#route-'+(i+1)+'">回到路线</a>'+(n<28?'<a href="#chapter-'+(n+1)+'">下一章 →</a>':'')+'</div>';
+ '<details class="compact"><summary>本章自测 · '+c.tests.length+' 题</summary>'+list(c.tests.map((_,i)=>byID.get('q'+n+'-'+i)))+'</details>'+
+ '<div class="heading"><a href="#routes">← 学习路线</a>'+(m?'<a href="#chapter-'+m+'">'+pathLabel(m)+'第 '+m+' 章　'+escapeHTML(C[m].name)+' →</a>':'<a href="#index">完整目录 →</a>')+'</div>';
 }
 function personal(){
  const fav=(state.fav||[]).map((p,i)=>pageRef(p,i,'fav')).filter(Boolean), recent=(state.log||[]).map((p,i)=>pageRef(p,i,'log')).filter(Boolean), use=xs=>(xs||[]).map(x=>byID.get(x)).filter(Boolean);

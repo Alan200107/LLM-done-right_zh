@@ -4,7 +4,21 @@
 
 [数学教材](https://alan200107.github.io/LLM-done-right_zh/#routes) · [概念例解](https://alan200107.github.io/LLM-done-right_zh/#questions) · [全部章节](https://alan200107.github.io/LLM-done-right_zh/#index) · [符号与记号](https://alan200107.github.io/LLM-done-right_zh/#symbols) · [课后自测](https://alan200107.github.io/LLM-done-right_zh/#quiz) · [论文索引](https://alan200107.github.io/LLM-done-right_zh/read.html#review-paperlist)
 
-一套从概率论、信息几何与优化出发的中文 LLM 教材。全书 7 篇、28 章、168 小节，附 198 组例解、336 道习题与详解和 95 张论文定位卡。无需登录。
+一套从概率论、信息几何与优化出发的中文 LLM 教材。全书 7 篇、28 章，附 198 组例解、336 道自测与详解和 95 张论文定位卡。无需登录。
+
+## 第一轮读哪些章
+
+[算法岗主线](https://alan200107.github.io/LLM-done-right_zh/#routes)按先修顺序选出 20 章。章号、页码、书签和训练记录沿用原版。
+
+| 阶段 | 章号 | 学完能做什么 |
+| --- | --- | --- |
+| 从文本到概率 | 1–4 | 核对截断率、损失分母和跨模型比较的单位 |
+| Transformer 与训练排错 | 5–7、9 | 排查未来信息泄漏、位置错位与异常梯度 |
+| 数据质量与少样本预测 | 11、12、15 | 切分客户数据，选取能区分任务的示例 |
+| 微调与偏好优化 | 18–21 | 核算 LoRA 预算，判断偏好数据能支持哪些结论 |
+| 生成、检索、评估与部署 | 22–25、27 | 定位问答错误，判断质量改善是否可信，核对服务延迟 |
+
+其余 8 章按需选读。研究模型机制可读第 10、14、16、17 章。做专家路由、算力规划、多卡训练或压缩可读第 8、13、26、28 章。只想看懂前馈层可直接读 [FFN](https://alan200107.github.io/LLM-done-right_zh/read.html#c8p3) 和 [SwiGLU](https://alan200107.github.io/LLM-done-right_zh/read.html#c8p7)。到期复习仍覆盖全书。
 
 ## 从一道算法岗位任务开始
 
@@ -16,7 +30,7 @@
 
 ## 如何读
 
-- 沿学习路线精读，或在首页的「先修关系」选一章，查看它依赖哪些章节，哪些后续章节会直接用到它。点击独立公式可展开并复制 LaTeX。
+- 点每章第 2 页的导读链接直达关键推导。第 3 章起还可跳到章末检验题或核对思路。点击独立公式可展开并复制 LaTeX。
 - 只有几分钟时，可以试试[同样猜对八次，为什么损失不同](https://alan200107.github.io/LLM-done-right_zh/read.html#review-e2-1)。例解附方法比较、反例和推导入口。
 - 第 1、2 章有多个实验，点章节目录里的「算」可直达每个实验。例如[第 1 章第 22 页的存活曲线](https://alan200107.github.io/LLM-done-right_zh/read.html#lab1p22)可以单独分享。选中插图后按回车或空格可放大、还原。第 3 至 28 章也可边调参数边看图，例如[投机采样的互动图](https://alan200107.github.io/LLM-done-right_zh/read.html#lab22)。
 - 按 `/`、`⌘ K` 或 `Ctrl K` 搜索。导览和正文可搜全书，多个关键词用空格分开。复习模式搜索当前类别。用 `←` 返回上一张，`→` 浏览下一张，翻卡不标已读。习题卡按 `A` 展开或收起答案，空格保留滚屏和激活已聚焦控件的功能。
@@ -37,7 +51,8 @@
 
 下载整个仓库并解压，直接打开 `index.html`，或运行 `python3 -m http.server 8000 --bind 127.0.0.1` 后访问 http://127.0.0.1:8000/ 。请使用支持 MathML 的现代浏览器。正文、公式、实验和搜索随仓库提供，外部论文需联网。
 
-- 章节源文件是 `chapters/01.js` 至 `28.js`。每个文件用 `book.push(...)` 包裹一份多行 JSON。阅读器按需加载章节。编辑入口用 `index.html`，编辑阅读器外壳用 `templates/read.html`。可为重要段落显式设置页内唯一的 `data-pid`（1 至 100 位英文字母、数字、下划线、连字符或点），其余段落按内容识别。早期的数字位置书签仍可读取。
+- 章节源文件是 `chapters/01.js` 至 `28.js`。每个文件用 `book.push(...)` 包裹一份多行 JSON。阅读器按需加载章节。主线与选读顺序见 `assets/common.js`。编辑入口用 `index.html`，编辑阅读器外壳用 `templates/read.html`。
+- 改写段落时，可把旧版页面对应元素的标识保留为显式 `data-pid`（页内唯一，1 至 100 位英文字母、数字、下划线、连字符或点）。其余段落按内容识别。正文中可用 `#c章号p页码~标识` 跳到显式标记的段落。早期的数字位置书签仍可读取。
 - 新训练内容在 `practice/01.json` 至 `28.json`。每章按 quiz、tasks、project、interview 组织。诊断题选项下标从 0 开始，推荐练习和原书小节序号从 1 开始。修改后运行构建并提交生成的 `assets/problems.js` 及入口版本号。地址 `#work-章号-阶段` 中 0 为诊断，1–6 为六类主问题，7 为项目，8 为面试。不要调整已上线的阶段顺序，以免错配已有记录。
 - 章节数据中，第四个字段 `ps[i][3]` 为 `true` 表示扩写时新增的页面。`xref` 按原版页码记录对应的新版页码，首位是占位值 0。构建时会核对这两项。互动实验的容器使用 `div.widget`，图中的 SVG 元素不使用这个类。
 - 修改资料后用 Node.js 22 或更新版本运行 `node build.mjs`，提交重新生成的 `index.html`、`read.html`、`learn/index.zh.html`、`assets/catalog.js` 和 `assets/search/*.js`。构建会为脚本和样式生成版本号。这 7 份索引只在使用搜索时加载。

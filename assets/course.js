@@ -122,42 +122,54 @@ const Course=(()=>{
   }
   function nextStep(){
     const last=map.get(records.last);
-    if(!last)return rows[0];
-    if(!checked(last.id)||rec(last.id).pending)return last;
-    if(last.k===0){
+    const open=r=>!checked(r.id)||rec(r.id).pending;
+    if(last&&open(last))return last;
+    if(last?.k===0){
       const k=weak(last.n).find(k=>!rank(idFor(last.n,k)));
       if(k)return map.get(idFor(last.n,k));
     }
-    return rows.find(r=>r.n===last.n&&!checked(r.id))||rows.find(r=>r.n>last.n&&!checked(r.id))||rows.find(r=>!checked(r.id))||last;
+    // Finish an explicitly opened elective, then resume the main course.
+    const inChapter=n=>rows.find(r=>r.n===n&&open(r));
+    const start=Study.core.indexOf(last?.n)+1;
+    const order=Study.core.slice(start).concat(Study.core.slice(0,start));
+    return inChapter(last?.n)||order.map(inChapter).find(Boolean);
   }
   function weak(n){
     const picks=rec(idFor(n,0)).answers;
     return picks?[...new Set(lesson(n).quiz.filter((q,i)=>q[2]!==picks[i]).map(q=>q[4]))]:[];
   }
+  function chapterGroup([name,ns]){
+    return '<h3 class="partTitle">'+name+'</h3>'+ns.map(n=>{
+      const count=stages.filter((_,k)=>checked(idFor(n,k))).length;
+      return '<div class="unitRow">'+jump(n,0,'<small>'+num(n)+'</small><span><b>'+esc(lesson(n).title)+'</b><small>'+esc(C[n].name)+'</small></span>')+'<small>'+count+' / 9</small>'+jump(n,7,'实战 ↗')+'</div>';
+    }).join('');
+  }
+  function recommendation(next){
+    if(!next)return '<section class="focusPanel"><h2>主线训练已完成</h2>'+route('drills','查看复习计划 →')+'</section>';
+    const {n,k,id}=next;
+    const label=due(id)?'开始复习':k===0?'开始 3 题诊断':'继续练习';
+    return '<section class="focusPanel"><div class="eyebrow">'+(due(id)?'到期复习':Study.optional(n)?'继续选读':'下一步')+'　/　第 '+num(n)+' 章　·　'+stages[k]+'</div><h2>'+esc(next.t)+'</h2><p>'+esc(k===0?lesson(n).brief:C[n].focus)+'</p><div class="workLinks">'+route(id,label+'　→','primary')+(k===7?'':jump(n,7,'查看企业任务'))+route('chapter-'+n,'数学教材')+'</div></section>';
+  }
   function overview(){
-    const dueNow=overdue(),next=dueNow[0]||nextStep(),{n,k}=next;
-    const last=map.get(records.last),c=lesson(n);
+    const dueNow=overdue(),next=dueNow[0]||nextStep(),last=map.get(records.last);
     return '<div class="dash"><div>'+heading('大语言模型的数学原理　/　算法岗位训练','今日学习','')+'</div>'+
       '<div class="tally">'+[['已练习',rows.filter(r=>rank(r.id)).length],['已自评项目',rows.filter(r=>r.k===7&&rank(r.id)).length],['今日到期',dueNow.length]].map(([l,v])=>'<div><b>'+v+'</b><small>'+l+'</small></div>').join('')+'</div></div>'+
-      '<section class="focusPanel"><div class="eyebrow">'+(dueNow.length?'到期复习':'下一步')+'　/　第 '+num(n)+' 章　·　'+stages[k]+'</div><h2>'+esc(next.t)+'</h2><p>'+esc(k>0&&k<7?catalog[n-1].name+'。先预测结果，按需打开提示，再核对推导。':c.brief)+'</p><div class="workLinks">'+route(next.id,(k===0?'开始 3 题诊断':dueNow.length?'开始复习':'继续练习')+'　→','primary')+jump(n,7,'查看企业任务')+route('chapter-'+n,'原数学教材')+'</div></section>'+
+      recommendation(next)+
       (last&&last!==next?route(last.id,'<small>上次打开 · '+num(last.n)+' '+stages[last.k]+'</small>　'+esc(last.t)+' ↗','lastTask'):'')+
       resume()+
       '<nav class="fast">'+[['bank','算法题库','168 组主问题与变式'],['jobs','企业实战','28 项任务 · 3 个项目'],['mock','模拟面试','逐轮追问与反馈'],['drills','我的复习','错题、收藏与计划']].map(([id,t,d])=>route(id,'<b>'+t+' ↗</b><small>'+d+'</small>')).join('')+'</nav>'+
       (dueNow.length?'<div class="heading"><h2>到期复习</h2>'+drillLink(0,'查看全部 →')+'</div>'+list(dueNow.slice(0,3)):'')+
-      head('按章训练','routes','数学教材与先修关系')+
-      '<p class="subline">先独立判断，再用 Codex 实现与验证。训练和原教材分别记录进度。</p>'+
-      groups.map(([a,b,t],i)=>'<h3 class="partTitle">'+num(i+1)+'　'+t+'</h3>'+
-        problems.slice(a-1,b).map((l,j)=>{const m=a+j;
-          const count=stages.filter((_,k)=>checked(idFor(m,k))).length;
-          return '<div class="unitRow">'+jump(m,0,'<small>'+num(m)+'</small><span><b>'+esc(l.title)+'</b><small>'+esc(C[m].name)+'</small></span>')+'<small>'+count+' / 9</small>'+jump(m,7,'实战 ↗')+'</div>';
-        }).join('')).join('')+
+      head('算法岗主线 · '+Study.core.length+' 章','routes','教材与先修关系')+
+      '<p class="subline">点题名做诊断，点「实战」做项目。另有 8 章选读，见主线末尾。</p>'+
+      Study.main.map(chapterGroup).join('')+
+      '<details class="compact electives"><summary>选读 · 模型原理与系统优化（'+(catalog.length-Study.core.length)+' 章）</summary>'+Study.extra.map(chapterGroup).join('')+'</details>'+
       head('阅读与备份')+readTo('backup','导出或合并阅读、练习与复习记录 →');
   }
   const notes={
-    bank:'每题都可以分两次取提示，核对分步解析后再挑战变式。也可以继续做原教材的 336 道自测。',
-    jobs:'选一条项目路线，先预判，再让 Codex 实现。亲自核对结果、回答评审追问，最后导出报告。案例与业务指标均为教学模拟。',
-    mock:'每章三轮。先口述判断依据，再展开回答要点。记录容易被追问的假设。',
-    drills:'按本机日历复习。自评后安排下一轮，重做时先隐藏旧答案。'
+    bank:'先独立作答，卡住时逐级看提示，核对解析后再做变式。',
+    jobs:'先写预判，再用 Codex 实现。核验结果后可导出报告。案例与指标均为教学模拟。',
+    mock:'每章三轮。先口述理由，再核对回答要点。',
+    drills:'自评后按本机日期安排复习。到期重做时会折叠旧答案。'
   };
   function skills(){
     return stages.slice(1).map((label,i)=>{
@@ -266,7 +278,10 @@ const Course=(()=>{
     const score=q.filter((v,i)=>v[2]===picks[i]).length,ks=weak(n);
     return '<h2>答对 '+score+' / 3</h2><p>'+(ks.length?'根据错题，建议先练以下几项。':'基础判断已通过。可以直接试代码审查，或从概念开始。')+'</p>'+
       '<div class="workLinks">'+(ks.length?ks:[5,1]).map((k,i)=>jump(n,k,stages[k]+' →',i?'':'primary')).join('')+'</div>'+
-      q.map((v,i)=>'<div class="explanation"><b>'+num(i+1)+'　'+(v[2]===picks[i]?'答对了':'再想一想')+'</b><p>'+esc(v[0])+'</p><p>你选了「'+esc(v[1][picks[i]]||'未作答')+'」　正确选项为「'+esc(v[1][v[2]])+'」</p><p>'+esc(v[3])+'</p>'+jump(n,v[4],'去练习 · '+esc(title(n,v[4]))+' →')+'</div>').join('');
+      q.map((v,i)=>{
+        const right=v[2]===picks[i],answer=esc(v[1][v[2]]);
+        return '<div class="explanation"><b>'+num(i+1)+'　'+(right?'答对了':'再想一想')+'</b><p>'+esc(v[0])+'</p><p>'+(right?'答案「'+answer+'」':'你选了「'+esc(v[1][picks[i]]||'未作答')+'」　正确选项为「'+answer+'」')+'</p><p>'+esc(v[3])+'</p>'+(right?'':jump(n,v[4],'去练习 · '+esc(title(n,v[4]))+' →'))+'</div>';
+      }).join('');
   }
   function quiz(n,c){
     const pending=rec(view).pending;
@@ -275,7 +290,7 @@ const Course=(()=>{
         '<label><input type="radio" name="q'+i+'" value="'+j+'" '+(pending?.[i]===j?'checked ':'')+'required><span>'+esc(x)+'</span></label>').join('')+'</fieldset>').join('')+
       '<small id="pendingCount" role="status"></small><button class="primary">提交诊断并查看解析</button></form><div id="feedbackBox" tabindex="-1">'+
       (rec(view).answers?reveal('上次诊断与推荐练习',quizFeedback(n)):'')+'</div>'+
-      head('本章训练','chapter-'+n,'原数学教材')+list(rows.filter(r=>r.n===n&&r.k>0));
+      head('本章训练')+list(rows.filter(r=>r.n===n&&r.k>0));
   }
   function references(n,section){
     const c=C[n],i=section-1;
@@ -284,13 +299,13 @@ const Course=(()=>{
   }
   function exercise(n,k,c){
     const [,section,q,h1,h2,solution,trap,alt,extra]=c.tasks[k-1];
-    return '<div class="questionBody">'+fmt(q)+'</div>'+draft('我的作答','先写判断、关键计算和一个能推翻它的测试。也可以先在纸上推导。')+
+    return '<div class="questionBody">'+fmt(q)+'</div>'+draft('我的作答','写下判断、关键计算和检验方法。')+
       reveal('提示 1　从哪里入手',fmt(h1))+reveal('提示 2　关键步骤',fmt(h2))+
       references(n,section)+
       reveal('查看分步解析',steps(solution)+'<div class="pitfall"><b>误区与适用边界</b>'+fmt(trap)+'</div>','answer')+
       box('换一个条件',fmt(alt)+draft('我的预测','哪些量会变？原结论还成立吗？','more')+
       reveal('核对变式答案',fmt(extra),'answer'),'variant')+
-      reveal('让 Codex 做一次独立验证',fmt('把题面和自己的预期结果分别保存。可以先让 Codex 构造一个最小样例，再比较你的预测。')+control('copy','复制验证任务'))+
+      control('copy','复制给 Codex 独立验证')+
       grading();
   }
   function project(p){
@@ -298,7 +313,7 @@ const Course=(()=>{
     return '<small class="sim">教学模拟 · 请把实际测量和题设数据分开</small><div class="questionBody">'+fmt(p.brief)+'</div>'+
       box('需要交付什么',steps(p.steps))+
       draft('运行前的预判','哪些结果会支持你的判断？什么情况下一定不能发布？')+
-      box('委托 Codex 实现','<p>复制题面、交付要求和下方指令到编程环境。验收清单和参考答案留给你独立核对。本站不执行代码。</p><div class="promptText">'+esc(p.prompt)+'</div>'+control('copy','复制完整任务','primary'))+
+      box('委托 Codex 实现','<p>复制题面、交付要求与实现指令，不含答案。请在编程环境运行。</p>'+reveal('查看实现指令',fmt(p.prompt))+control('copy','复制完整任务','primary'))+
       draft('实验记录','环境和复现命令、对照组、实际指标、失败样本和原因。未测量请写明。','more')+
       reveal('展开验收清单 · 含预期结果','<div id="checks">'+p.checks.map((s,i)=>'<label><input type="checkbox" data-check="'+i+'" '+(checks[i]?'checked':'')+'><span>'+esc(s)+'</span></label>').join('')+'</div><small id="countChecks"></small>')+
       reveal('评审追问 · 做完原任务再展开',fmt(p.review[0])+
@@ -316,7 +331,7 @@ const Course=(()=>{
         (i<2?(i<round?'':control('round'+(i+1),'继续追问 →','primary')):grading())+'</section>').join('');
   }
   function grading(){
-    return '<section class="grade"><h2>这次能独立完成吗？</h2><p>对照解析后自评。选择后，按本机日期安排下一次复习。</p><div class="ratings">'+
+    return '<section class="grade"><h2>自评与复习</h2><p>选择完成程度，安排下次复习。</p><div class="ratings">'+
       ratings.slice(1).map((t,i)=>control('rate'+(i+1),t+'<small>'+intervals[i+1]+' 天后</small>')).join('')+
       '</div><div id="grading" aria-live="polite"></div></section>';
   }
@@ -333,7 +348,8 @@ const Course=(()=>{
     const c=lesson(n),r=rec(id),b=C[n];
     const label=k===0||k===7?c.title:k===8?'面试 · '+b.name:c.tasks[k-1][0];
     const back=k===7?'jobs':k===8?'mock':k===0?'today':'bank';
-    const next=k<8?jump(n,k+1,stages[k+1]+' →','primary'):n<28?jump(n+1,0,'下一章诊断 →','primary'):route('today','回到今日学习','primary');
+    const m=Study.following(n);
+    const next=k<8?jump(n,k+1,stages[k+1]+' →','primary'):m?jump(m,0,(Study.optional(m)?'选读':'主线')+'第 '+m+' 章诊断 →','primary'):route('today','回到今日学习','primary');
     return '<div class="breadcrumb">'+route(back,tabs[back])+' / '+route('chapter-'+n,'第 '+num(n)+' 章　'+esc(b.name))+
       '<button data-act="star" class="star" aria-pressed="'+!!r.star+'">'+(r.star?'★ 已收藏':'☆ 收藏')+'</button></div>'+
       '<nav class="stageNav" aria-label="本章训练步骤">'+stages.map((t,i)=>jump(n,i,(checked(idFor(n,i))?'✓ ':i>0&&i<7?'ABCDEF'[i-1]+' ':'')+t,i===k?'current':'')).join('')+'</nav>'+
@@ -341,7 +357,7 @@ const Course=(()=>{
       '<small id="training-status" role="status"></small>'+
       (k===0?quiz(n,c):k===7?project(c.project):k===8?interview(c):exercise(n,k,c))+
       '<div class="move">'+(k>0?jump(n,k-1,'← '+stages[k-1]):route('today','返回今日学习'))+next+'</div>'+
-      '<div class="workLinks">'+route('chapter-'+n,'本章目录')+readTo('c'+n+'p1','完整推导')+readTo('c'+n+'p'+b.q,'原有 12 道习题')+route('drills','复习与收藏')+'</div>'+
+      '<div class="workLinks">'+route('chapter-'+n,'本章目录')+readTo('c'+n+'p1','完整推导')+readTo('c'+n+'p'+b.q,'课后习题')+route('drills','复习与收藏')+'</div>'+
       reveal('读原论文 · 找到依据',b.ref.map(([pid,ask,,,p,loc])=>'<div class="source">'+readTo('review-'+pid,esc(ask)+' ↗')+'<small>'+esc(loc)+'</small></div>').join(''))+'</div>';
   }
   function render(v){

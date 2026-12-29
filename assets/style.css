@@ -70,7 +70,10 @@ p{color:var(--muted)}
 .chaptercap small{font-weight:650;letter-spacing:.04em}
 .chaptercap span{font-size:12px}
 .route p,.chapterEntry p{font-size:14px;margin:8px 0 14px}
-.stations{margin-top:auto;border-top:1px solid var(--line);padding-top:10px}
+.stations{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.electives{margin-top:24px;border-block:1px solid var(--line)}
+.electives summary{color:var(--green)}
+.route p a{text-decoration:underline;text-underline-offset:3px}
 .station{display:flex;gap:12px;align-items:baseline;color:#294744;font-size:14px;padding:6px 0;line-height:1.5}
 .route:last-child:nth-child(odd){grid-column:1/-1}
 .experiment{background:#f3f7f4;padding:25px 27px;border-radius:12px;grid-template-columns:1fr 1fr;margin:20px 0;gap:38px;align-items:center}

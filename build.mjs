@@ -85,8 +85,15 @@ const catalog=chapters.map(c=>{
     }
     for(const x of b.matchAll(/\sid\s*=\s*(["'])(.*?)\1/gi))unique(ids,x[2],where);
     for(const x of b.matchAll(/\s(?:href|src)\s*=\s*(["'])([^]*?)\1/gi)){
-      const url=x[2],h=url.match(/^#(?:c(\d+))?p(\d+)$/);
-      if(h)assert(valid(h[1]?+h[1]:n,+h[2]),where+' 内链 '+url);
+      const url=x[2],h=url.match(/^#(?:c(\d+))?p(\d+)(?:~([\w.-]{1,100}))?$/);
+      if(h){
+        const to=h[1]?+h[1]:n;
+        assert(valid(to,+h[2]),where+' 内链 '+url);
+        if(h[3]){
+          const target=chapters[to-1].ps[h[2]-1][4];
+          assert(h[1]&&target.includes('data-pid="'+h[3]+'"'),where+' 缺少段落 '+url);
+        }
+      }
       else external(url,where);
     }
     for(const x of b.matchAll(/\bdata-recap="([^"]+)"/g))targets.add(x[1]);
