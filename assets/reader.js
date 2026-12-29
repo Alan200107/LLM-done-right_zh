@@ -769,7 +769,7 @@ function hydrate(c){
  const n=c.n;
  for(const v of [...lessonRows(c),...c.papers])Object.assign(rvData.id[v.id],v);
   const split=p=>{
-   const text=c.ps[p-1][4],blocks=[...text.matchAll(/<h4>(\d+)[　 ]+([^]*?)<\/h4>/g)];
+   const text=c.ps[p-1][4],blocks=[...text.matchAll(/<h4\b[^>]*>(\d+)[　 ]+([^]*?)<\/h4>/g)];
    return blocks.map((m,i)=>({num:+m[1],name:m[2],html:text.slice(m.index+m[0].length,blocks[i+1]?.index).replace(/<a href="#p\d+">(?:解答[^<]*|返回[^<]*)<\/a>/g,'').replace(/<p>\s*<\/p>/g,''),intro:text.slice(0,blocks[0].index).replace(/<h2>.*?<\/h2>/,'')}))
   };
   const questions=[],solutions=[];

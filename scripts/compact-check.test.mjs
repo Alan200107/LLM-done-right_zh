@@ -161,3 +161,54 @@ chapter(28,[[26,90,86],[18,89.8,85.5],[20,89.5,84],[13,89.4,79]],(base,gqa,quant
   const drop=x=>base[2]-x[2];
   return [round(base[1]-gqa[1]),drop(gqa),drop(both),drop(both)-drop(gqa)-drop(quant)];
 });
+
+// Boundary cases from the compact assignments. Compute from events or
+// candidate configurations separately from the reference report above.
+test('EOS on the last step, duplicated order logs and causal masking',()=>{
+  const last=Array.from({length:800},(_,i)=>i<795?'stop':'limit');
+  contains('cap 8',book[0].probe[1],[pct(last.filter(x=>x==='limit').length/last.length,3)]);
+  const visible=Array.from({length:93},(_,i)=>i);
+  contains('visibility',book[2].probe[1],[new Set([...visible,1,2]).size]);
+  const masked=weights=>sum(weights.slice(0,2).map((w,i)=>w*[2,5][i]))/sum(weights);
+  contains('future score',book[4].probe[1],[masked([1,2,3]),masked([1,2,9]),masked([1,2])]);
+});
+test('expert demand differs from capacity-limited service',()=>{
+  const c=JSON.parse(readFileSync(new URL('../chapters/08.js',import.meta.url),'utf8').trim().slice(10,-2));
+  const demand=Array.from({length:16},(_,bits)=>bits.toString(2).split('1').length-1);
+  const served=mean(demand.map(x=>Math.min(2,x)));
+  assert.equal(mean(demand),2);
+  assert.equal(served,13/8);
+  assert.ok(c.ps[c.q+4][4].includes('13/8'));
+  contains('overflow',book[7].probe[1],[pct(20/1240),pct(20/1200)]);
+  contains('split batch',book[8].probe[1],[mean([3,3,...Array(8).fill(-1)])]);
+});
+test('integer cutoffs and coverage restrict a valid decision',()=>{
+  contains('training budget',book[12].probe[1],[2*12*18+6*12,6*12]);
+  const allowed=Array.from({length:100},(_,n)=>n+1).filter(n=>9/(9+n-1)>.5);
+  assert.equal(allowed.at(-1),9);
+  assert.ok(book[13].answer.includes('最大整数为 '+allowed.at(-1)));
+  const overlap=Array.from({length:201},(_,i)=>i).filter(x=>x<=160&&x<=196&&160+196-x<=200);
+  contains('contract pairs',book[13].probe[1],[overlap[0],overlap.at(-1)]);
+  contains('old orders',book[17].probe[1],[pct((374-3)/400)]);
+});
+test('relative preference, conditional acceptance and selected output',()=>{
+  const objective=r=>Math.min(-2*r,-2*Math.max(.8,Math.min(1.2,r)));
+  const h=1e-5;
+  contains('negative advantage',book[19].answer,[objective(1.4),round((objective(1.4+h)-objective(1.4-h))/(2*h))]);
+  contains('threshold',book[20].probe[1],[pct((200+1)/1000)]);
+  contains('proposal with zero support',book[21].answer,[.7,round(1-.7)]);
+  contains('conditional accuracy',book[22].answer,[pct(72/75)]);
+  contains('document marginal',book[23].answer,[round(.9*.2+.1),round(100*(.9*.2+.1-.2))]);
+});
+test('sampling unit, empty worker, order statistic and correlated errors',()=>{
+  const points=[1,-2],weights=[2,8];
+  contains('estimands',book[24].answer,[mean(points.map((x,i)=>x/weights[i])),sum(points)/sum(weights)]);
+  const contribution=[4,0,6].map(x=>x*3/5);
+  contains('empty rank',book[25].answer,[mean(contribution),mean(contribution.filter(Boolean))]);
+  const p95=n=>Array.from({length:40},(_,i)=>i<n?100:900)[Math.ceil(.95*40)-1];
+  assert.ok(p95(38)<=300&&p95(37)>300);
+  contains('nearest rank',book[26].answer,[p95(38),p95(37)]);
+  const mse=e=>mean([-1,1].map(x=>sum(e.map(v=>v*x))**2));
+  assert.equal(mse([.1,-.1]),0);
+  contains('shared feature',book[27].answer,[round(mse([.1,.1]))]);
+});

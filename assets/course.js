@@ -294,7 +294,8 @@ const Course=(()=>{
   }
   function references(n,section){
     const c=C[n],i=section-1;
-    return '<div class="workLinks sources">'+readTo('c'+n+'p'+c.starts[i],esc(c.labs[i][0])+' '+esc(c.labs[i][1])+' ↗')+
+    return reveal('回看精讲 · '+esc(c.labs[i].slice(0,2).join('　')),fmt(compactBook[n-1].sections[i]))+
+      '<div class="workLinks sources">'+readTo('c'+n+'p'+c.starts[i],esc(c.labs[i][0])+' '+esc(c.labs[i][1])+' ↗')+
       readTo('review-'+c.eg[i][0],'看例解')+readTo('lab'+n,'动手验算')+'</div>';
   }
   function exercise(n,k,c){

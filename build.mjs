@@ -127,7 +127,7 @@ const catalog=chapters.map(c=>{
   assert.equal(new Set(c.hints).size,12,n+' 习题提示重复');
   for(let j=0;j<9;j++){
     const b=c.ps[q-1+j][4];
-    const questions=j<3,blocks=[...b.matchAll(/<h4>(\d+)[　 ]+([^]*?)<\/h4>/g)];
+    const questions=j<3,blocks=[...b.matchAll(/<h4\b[^>]*>(\d+)[　 ]+([^]*?)<\/h4>/g)];
     assert.equal(blocks.length,questions?4:2,'题数 '+n+'/'+j);
     blocks.forEach((m,i)=>{
       const k=questions?4*j+i:2*(j-3)+i;
@@ -263,9 +263,13 @@ for(const [i,d] of compactBook.entries()){
   assert([2,3].includes(d.basics.length)&&new Set(d.basics).size===d.basics.length&&
     d.basics.every(id=>Number.isInteger(id)&&foundations[id-1]?.links.includes(d.n)),label+' 基础导读');
   for(const s of [...d.sections,...d.proof])assert(typeof s==='string'&&s.trim(),label);
-  for(const k of ['goal','primer','bridgeTitle','bridge','proofTitle','project','check','exit','answer']){
+  for(const k of ['goal','primer','bridgeTitle','bridge','proofTitle','project','projectHint','check','exit','exitHint','answer']){
     assert(typeof d[k]==='string'&&d[k].trim(),label+' 缺少 '+k);
   }
+  assert(Array.isArray(d.probe)&&d.probe.length===2&&d.probe.every(t=>typeof t==='string'&&t.trim()),label+' 缺少补测问题或解析');
+  assert.notEqual(d.probe[0],d.probe[1],label+' 补测问题与解析重复');
+  assert.notEqual(d.projectHint,d.check,label+' 实战提示与答案重复');
+  assert.notEqual(d.exitHint,d.answer,label+' 复盘提示与答案重复');
   assert([1,2,3,4].includes(d.math)&&[5,6].includes(d.applied),label+' 训练题');
   assert([3,4].includes(d.pages.length)&&d.pages.every((p,j)=>valid(d.n,p)&&
     p>(d.pages[j-1]||0)&&p<catalog[d.n-1].paper),label+' 精读页');

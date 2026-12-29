@@ -170,6 +170,31 @@ test('compact text covers 28 chapters and 168 sections in 72 hours plus 8 hours 
   run('Plan.load('+JSON.stringify({plan})+')');
   assert.match(run("Plan.render('plan')"),/href="#unit-9"[^>]*>开始学习/);
 });
+test('all compact tracks expose both hints, separate solutions, and copy only the assignment',async()=>{
+  const {ctx,run,study}=context();
+  let copied;
+  const nodes={};
+  Object.assign(ctx,{$:key=>nodes[key]??={},navigator:{clipboard:{writeText:t=>{copied=t}}},
+    reading:{querySelector:()=>({querySelectorAll:()=>[]})}});
+  for(const file of ['problems','plan'])run(read('assets/'+file+'.js'));
+  run("const C=[null,...catalog],readTo=()=>'';let view;Plan.load({})");
+  for(const [i,d] of run('compactBook').entries()){
+    const html=run("view='unit-"+d.n+"-project';Plan.mount();Plan.render(view)");
+    const tasks=run('problems['+i+'].tasks');
+    const quick=html.split('id="step-others"')[1].split('id="step-project"')[0];
+    for(const word of ['提示 1','提示 2','回看精讲','核对变式答案'])assert.equal(quick.split('<summary>'+word).length-1,4);
+    for(const [j,t] of tasks.entries()){
+      if([d.math,d.applied].includes(j+1))continue;
+      for(const s of [t[3],t[4],d.sections[t[1]-1]])assert.ok(quick.includes(study.esc(s)),d.n+'-'+(j+1));
+    }
+    await nodes.copyPlan.onclick();
+    assert.ok(copied.includes(d.project));
+    for(const s of [d.projectHint,d.check,...d.probe,d.exitHint,d.answer,...run('problems['+i+'].project.review')]){
+      assert.ok(html.includes(study.esc(s)),d.n+' missing material');
+      assert.ok(!copied.includes(s),d.n+' leaked material');
+    }
+  }
+});
 test('automatic recommendations skip electives, honor scheduled reviews and allow completion',()=>{
   const {run}=context();
   run(read('assets/problems.js'));run(read('assets/plan.js'));run(read('assets/course.js'));
@@ -457,9 +482,9 @@ test('all 336 exercises have their own hidden hint and matching answer',()=>{
     for(const [k,hint] of c.hints.entries()){
       const id='q'+n+'-'+k,card=run('rvData.id["'+id+'"]');
       assert.ok(card.question.includes('hidden id="hint-card-'+n+'-'+k+'">'+run('clean('+JSON.stringify(hint)+')')+'</span>'),id);
-      const source=c.ps[card.sol-1][4].match(new RegExp('<h4>'+(k+1)+'[　 ]+([^]*?)</h4>'));
+      const source=c.ps[card.sol-1][4].match(new RegExp('<h4\\b[^>]*>'+(k+1)+'[　 ]+([^]*?)</h4>'));
       assert.ok(source&&card.solution.startsWith('<h4>'+source[1]+'</h4>'),id);
-      assert.doesNotMatch(card.question,/解答 →|<h4>/,id);
+      assert.doesNotMatch(card.question,/解答 →|<h4\b/,id);
       assert.doesNotMatch(card.solution,/data-hint=/,id);
     }
     if(core.includes(n))for(const page of c.ps.slice(c.q-1,c.q+8)){

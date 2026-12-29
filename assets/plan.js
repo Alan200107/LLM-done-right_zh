@@ -16,7 +16,8 @@ const Plan=(()=>{
     {n:d.n,type:'先修推导',title:d.bridgeTitle,dest:'unit-'+d.n+'-read',meta:d.bridge},
     ...d.sections.map((text,i)=>({n:d.n,type:'精编',title:catalog[d.n-1].labs[i][1],dest:'unit-'+d.n+'-read-'+(i+1),meta:text})),
     {n:d.n,type:'核心推导',title:d.proofTitle,dest:'unit-'+d.n+'-proof',meta:d.proof.join(' ')},
-    {n:d.n,type:'精编实战',title:d.goal,dest:'unit-'+d.n+'-project',meta:d.project}
+    {n:d.n,type:'精编实战',title:d.goal,dest:'unit-'+d.n+'-project',meta:d.project+' '+d.probe[0]},
+    {n:d.n,type:'闭卷复盘',title:d.exit,dest:'unit-'+d.n+'-exit',meta:d.goal}
   ]);
   let log={},records={},volatile=false;
   function load(raw){
@@ -103,7 +104,7 @@ const Plan=(()=>{
   function exercise(raw,n,i){
     const q=raw.q+Math.floor(i/4),a=raw.q+3+Math.floor(i/2);
     const part=(p,j)=>{
-      const bits=raw.ps[p-1][4].split(/<h4>\d+[　 ][^]*?<\/h4>/g);
+      const bits=raw.ps[p-1][4].split(/<h4\b[^>]*>\d+[　 ][^]*?<\/h4>/g);
       return (bits[0].replace(/<h2>.*?<\/h2>/,'')+bits[j+1])
         .replace(/<a href="#p\d+">(?:解答[^<]*|返回[^<]*)<\/a>/g,'')
         .replace(/<a href="#(?:c(\d+))?p(\d+)">([^]*?)<\/a>/g,(_,c,p,t)=>source(n,'quiz','c'+(c||n)+'p'+p,t));
@@ -142,6 +143,16 @@ const Plan=(()=>{
     }
   }
   const entry=(kind,i,t)=>'<details class="planItem" data-kind="'+kind+'" data-i="'+i+'"><summary>'+esc(t)+'</summary><div></div></details>';
+  function quickTask(d,t,i){
+    const [title,s,question,h1,h2,steps,trap,variant,solution]=t;
+    const [number,topic]=C[d.n].labs[s-1];
+    return details(title,'<div class="planPrompt">'+format(question)+'</div>'+
+      disclose('提示 1　从哪里入手',h1)+disclose('提示 2　关键步骤',h2)+
+      disclose('回看精讲 · '+number+'　'+topic,d.sections[s-1])+
+      details('核对分步解析与误区','<ol>'+steps.map(x=>'<li>'+format(x)+'</li>').join('')+'</ol><p><b>容易出错的地方</b>　'+format(trap)+'</p>')+
+      details('换一个条件试试','<div class="planPrompt">'+format(variant)+'</div>'+details('核对变式答案','<div class="planPrompt">'+format(solution)+'</div>'))+
+      link('work-'+d.n+'-'+(i+1),'写草稿与安排复习 ↗','planTask'),'planItem');
+  }
   function content(d,k){
     const {n}=d,c=C[n],lesson=problems[n-1];
     switch(k){
@@ -160,18 +171,20 @@ const Plan=(()=>{
       case 'papers':return '<p class="planTip">逐条看论文结论，指出一项适用条件。原文可按需追溯。</p>'+
         c.ref.map(([,ask,,author],i)=>entry('paper',i,author+' · '+ask)).join('');
       case 'math':case 'applied':return work(d,d[k]);
-      case 'others':return '<p class="planTip">先说会从哪一步入手，再对照误区和变式。需要写草稿时打开原题。</p>'+
-        lesson.tasks.map((t,i)=>[d.math,d.applied].includes(i+1)?'':details(t[0],
-          '<div class="planPrompt">'+format(t[2])+'</div>'+disclose('提示',t[3])+
-          details('核对思路和变式','<ol>'+t[5].map(s=>'<li>'+format(s)+'</li>').join('')+'</ol><p>'+format(t[6])+'</p><p>'+format(t[7])+'</p><p>'+format(t[8])+'</p>')+
-          link('work-'+n+'-'+(i+1),'练习原题 ↗','planTask'),'planItem')).join('');
-      case 'project':return '<p>'+esc(d.project)+'</p><p class="planTip">5 分钟预判，15 分钟手算或请 Codex 写最小验证，10 分钟核对结论和风险。所有案例采用模拟数据。</p><button type="button" id="copyPlan">复制精简任务给 Codex</button> <small role="status" id="copyNote"></small>'+
-        draft(n,'report','我的验收记录','预期值、复算结果、未验证项、我的决定')+
-        disclose('核对计算与验收依据',d.check)+details('评审追问 · '+lesson.project.review[0],disclose('提示',lesson.project.review[1])+disclose('核对思路',lesson.project.review[2]))+
+      case 'others':return '<p class="planTip">先口述第一步，卡住时逐级看提示。核对解析后，先预测变式的结果，再看答案。</p>'+
+        lesson.tasks.map((t,i)=>[d.math,d.applied].includes(i+1)?'':quickTask(d,t,i)).join('');
+      case 'project':return '<p>'+esc(d.project)+'</p><p class="planTip">模拟数据。5 分钟预判，15 分钟手算或请 Codex 复算，10 分钟核对验收条件，选一道追问口述。写明还缺哪项证据。</p>'+
+        disclose('提示 · 怎样列验收表',d.projectHint)+
+        '<button type="button" id="copyPlan">复制精简任务给 Codex</button> <small role="status" id="copyNote"></small>'+
+        draft(n,'report','我的验收记录','预判与实测、未验证项、放行或退回的依据、下一项检查')+
+        disclose('核对计算与验收依据',d.check)+
+        details('再测一个边界条件','<p>'+esc(d.probe[0])+'</p>'+disclose('核对结果与排查方法',d.probe[1]))+
+        details('评审追问','<p>'+esc(lesson.project.review[0])+'</p>'+disclose('提示',lesson.project.review[1])+disclose('核对思路',lesson.project.review[2]))+
         link('work-'+n+'-7','完整企业实战与报告导出 ↗','fullProject');
       case 'quiz':return '<p class="planTip">每题约一分钟，读题后口述第一步和所需条件。遇到陌生题型，展开解法并标记复习。全套书面证明另计时间。</p>'+
         c.tests.map((title,i)=>entry('quiz',i,(i+1)+'　'+title)).join('');
-      case 'exit':return '<p>'+esc(d.exit)+'</p>'+draft(n,'note','我的解法与待复查的一步','先独立作答，再核对下方答案')+disclose('核对闭卷题',d.answer)+
+      case 'exit':return '<p>'+esc(d.exit)+'</p>'+draft(n,'note','我的解法与待复查的一步','先独立作答，再核对下方答案')+
+        disclose('卡住时看提示',d.exitHint)+disclose('核对闭卷题',d.answer)+
         '<p class="planTip">再用每题约一分钟，口述下面三个面试问题。</p>'+
         lesson.interview.map(([t,a])=>disclose(t,a)).join('')+link('work-'+n+'-8','进入模拟面试 ↗','fullProject');
     }
@@ -335,7 +348,7 @@ const Plan=(()=>{
     };
     $('copyPlan').onclick=async()=>{
       const target=$('copyNote'),prompt=['第 '+d.n+' 章　'+d.goal,d.project,
-        '只完成上述模拟任务。用可在 CPU 运行的最小 Python 示例复算，给出运行命令、一个边界测试和判定依据。将计算、实际运行结果与待验证项分开。'].join('\n\n');
+        '只完成上述模拟任务。用可在 CPU 运行的最小 Python 示例复算，给出运行命令和一个能发现错误实现的边界测试。逐项列出指标、计算值、门槛与结论。区分题设数据、实际运行结果和缺失证据，不虚构实测。最后写明是否放行及下一项验证。'].join('\n\n');
       try{await navigator.clipboard.writeText(prompt);target.textContent='已复制题面，不含参考答案'}
       catch{
         const box=document.createElement('textarea');
