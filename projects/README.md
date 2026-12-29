@@ -2,7 +2,7 @@
 
 [在线实验室](https://alan200107.github.io/LLM-done-right_zh/projects/index.html) · [推导检查器](proof-check/) · [检索与重排器](math-search/) · [实验报告与简历模板](REPORT.md)
 
-[数学研究者快速路线](https://alan200107.github.io/LLM-done-right_zh/projects/fast.html)提供一份可以独立完成的[首错入门实操](first-lab/)。约 4 小时，先自己写真值验证、批处理和训练步骤，测试通过后口述一个变式。公开参考解和已有预测需与个人工作分开记录。
+[数学研究者快速路线](https://alan200107.github.io/LLM-done-right_zh/projects/fast.html)提供两份独立 CPU 实操。生成模型基础选 [微型 GPT](tiny-gpt/)，约 3.5 小时。研究推理评测选 [首错定位](first-lab/)，约 4 小时。先自己写关键函数，测试通过后口述一个变式。公开参考解和已有预测需与个人工作分开记录。
 
 下面两个完整版项目都可选。推理评测或后训练数据方向优先做项目一，搜索排序或 RAG 方向先做项目二。两个项目分别考查“怎么证明一个输出错了”和“什么证据足以说明它对”。均为独立实验，不占教材的 80 小时。
 

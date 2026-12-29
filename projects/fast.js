@@ -8,17 +8,25 @@
   };
   const prefix = 'llm-done-right.fast.v1.';
   const slots = [];
+  const track = $('track');
+  const routes = {decoder:'gpt',coding:'proof'};
+  const routeKey = prefix + 'selected-track';
+  let persistent = true;
   function update() {
-    const minutes = slots.reduce((total,s) => total + (s.check.checked ? s.minutes : 0), 0);
-    const count = slots.filter(s => s.check.checked).length;
-    $('progress').textContent = '已完成 ' + count + ' / ' + slots.length + '　·　计划用时 ' + minutes + ' 分钟';
-    $('bar').max = slots.length;
+    const active = slots.filter(s => !s.route || track.value === 'both' || track.value === s.route);
+    $('gpt').hidden = track.value === 'proof';
+    $('lab').hidden = track.value === 'gpt';
+    const minutes = active.reduce((total,s) => total + (s.check.checked ? s.minutes : 0), 0);
+    const count = active.filter(s => s.check.checked).length;
+    $('progress').textContent = '已完成 ' + count + ' / ' + active.length + '　·　已勾选 ' + minutes + ' 分钟';
+    $('bar').max = active.length;
     $('bar').value = count;
-    const next = slots.find(s => !s.check.checked);
+    const next = active.find(s => !s.check.checked);
     $('resume').href = next ? '#' + next.id : '#extra';
     $('resume').textContent = next ? '下一项 · ' + next.title + ' →' : '查看选读 →';
   }
   const failed = () => {
+    persistent = false;
     $('storage').textContent = '浏览器未允许保存。当前勾选可能在离开后丢失，请另行记录。';
   };
   for (const [group, entries] of Object.entries(fastUnits)) {
@@ -49,7 +57,7 @@
       controls.append(label);
       article.append(h, create('p',task), variant, reveal, controls);
       $(group).append(article);
-      slots.push({check, key, id, minutes, title});
+      slots.push({check, key, id, minutes, title, route:routes[group]});
       check.onchange = () => {
         if (check.checked) reveal.open = false;
         try { localStorage.setItem(key, check.checked ? '1' : '0'); }
@@ -63,10 +71,70 @@
     catch { failed(); }
     update();
   }
+  function choose(value) {
+    track.value = value;
+    try { localStorage.setItem(routeKey, value); } catch { failed(); }
+    update();
+  }
+  function jump() {
+    const id = location.hash.slice(1);
+    const desired = id === 'gpt' ? 'gpt' : id === 'lab' ? 'proof' : slots.find(s=>s.id===id)?.route;
+    if (desired && track.value !== 'both' && track.value !== desired) choose(desired);
+    if (id) $(id)?.scrollIntoView();
+  }
+  track.onchange = () => {
+    choose(track.value);
+    const current = $(location.hash.slice(1));
+    if (current?.closest('[hidden]')) location.hash = 'intro';
+  };
+  try {
+    const saved = localStorage.getItem(routeKey);
+    if (['proof','gpt','both'].includes(saved)) track.value = saved;
+  } catch { failed(); }
+  const message = $('backup-result');
+  $('save-fast').onclick = () => {
+    const data = {format:'llm-fast',version:1,checked:slots.filter(s=>s.check.checked).map(s=>s.id)};
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
+    const link = create('a');
+    link.href = url;
+    link.download = 'llm-fast-v1.json';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    message.textContent = '已生成含 ' + data.checked.length + ' 个勾选的快线备份。';
+  };
+  $('load-fast').onchange = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = '';
+    let ids;
+    try {
+      if (file.size > 16384) throw Error();
+      const data = JSON.parse(await file.text());
+      ids = data.checked;
+      const known = new Set(slots.map(s=>s.id));
+      if (data.format !== 'llm-fast' || data.version !== 1 || !Array.isArray(ids) ||
+          new Set(ids).size !== ids.length || ids.some(id=>!known.has(id))) throw Error();
+    } catch {
+      message.textContent = '文件不符合快线 v1 格式，进度未变。请勿导入原书备份。';
+      return;
+    }
+    let added = 0;
+    for (const s of slots) {
+      if (!ids.includes(s.id) || s.check.checked) continue;
+      s.check.checked = true;
+      try { localStorage.setItem(s.key, '1'); } catch { failed(); }
+      added++;
+    }
+    update();
+    message.textContent = '已合并，新增 ' + added + ' 项。' + (persistent ? '' : '本机写入受限，请另存备份。');
+  };
   refresh();
   addEventListener('storage', event => {
     if (event.key === null || event.key.startsWith(prefix)) refresh();
   });
   addEventListener('pageshow', event => { if (event.persisted) refresh(); });
-  if (location.hash) $(location.hash.slice(1))?.scrollIntoView();
+  addEventListener('hashchange', jump);
+  jump();
 })();

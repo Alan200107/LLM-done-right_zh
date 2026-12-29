@@ -1,6 +1,7 @@
 // Optional browser checks. Use isolated, empty contexts and leave existing readers untouched.
 const {chromium, webkit, devices} = require('playwright');
 const assert = require('node:assert/strict');
+const {readFile} = require('node:fs/promises');
 const base = new URL(process.argv[2] || 'http://127.0.0.1:8000/');
 const cases = [
   ['Chrome', chromium, {viewport:{width:1366,height:860}}],
@@ -8,7 +9,7 @@ const cases = [
   ['iPhone', webkit, devices['iPhone 13']]
 ];
 
-async function test([label, engine, options]) {
+async function test([label, engine, options], desktop) {
   const browser = await engine.launch(engine===chromium && process.env.CHROME_PATH ?
     {executablePath:process.env.CHROME_PATH} : {});
   try {
@@ -35,7 +36,7 @@ async function test([label, engine, options]) {
     }
     await click(entry);
     await get('#entry summary').waitFor();
-    assert.equal(await page.locator('article').count(),31);
+    assert.equal(await page.locator('article:visible').count(),31);
     assert.equal(await page.locator('details[open]').count(),0);
     await click('#entry summary');
     await click('#entry label');
@@ -46,7 +47,15 @@ async function test([label, engine, options]) {
     assert.equal(await get('#resume').getAttribute('href'),'#loss');
     await click('#resume');
     assert.equal(new URL(page.url()).hash,'#loss');
+    await click('nav a[href="#gpt"]');
+    await get('#gpt h2').waitFor();
+    assert.equal(await page.locator('article:visible').count(),30);
+    assert.equal(await get('#track').inputValue(),'gpt');
+    await click('#g-data label');
+    await page.reload();
+    await get('#g-data input:checked').waitFor();
     await click('nav a[href="#lab"]');
+    await get('#lab h2').waitFor();
     assert(await get('#lab h2').evaluate(el => el.getBoundingClientRect().top < innerHeight));
     await click('#spec label');
     const second = await ctx.newPage();
@@ -55,6 +64,29 @@ async function test([label, engine, options]) {
     await second.locator('#verify label').click();
     await get('#verify input:checked').waitFor({state:'attached'});
     await second.close();
+    await get('#track').selectOption('both');
+    assert.equal(await page.locator('article:visible').count(),40);
+    const oldBook = () => page.evaluate(()=>Object.fromEntries(Object.entries(localStorage)
+      .filter(([key])=>!key.startsWith('llm-done-right.fast.'))));
+    const original = await oldBook();
+    await click('#intro details summary');
+    const pending = page.waitForEvent('download');
+    await click('#save-fast');
+    const backup = await readFile(await (await pending).path());
+    const record = JSON.parse(backup);
+    assert.deepEqual(record,{format:'llm-fast',version:1,checked:['entry','g-data','spec','verify']});
+    await click('#entry label');
+    await click('#g-fit label');
+    const upload = buffer=>get('#load-fast').setInputFiles({name:'backup.json',mimeType:'application/json',buffer});
+    await upload(Buffer.from(JSON.stringify({...record,checked:['entry','bogus']})));
+    await page.waitForFunction(()=>document.querySelector('#backup-result').textContent.includes('格式'));
+    assert(!await get('#entry input').isChecked());
+    await upload(desktop || backup);
+    await get('#entry input:checked').waitFor({state:'attached'});
+    await page.reload();
+    await get('#g-fit input:checked').waitFor();
+    assert.equal(await page.locator('article input:checked').count(),5);
+    assert.deepEqual(await oldBook(),original);
     await click('[data-theme-switch]');
     assert.equal(await page.evaluate(()=>{
       document.querySelectorAll('details').forEach(d=>d.open=true);
@@ -76,8 +108,12 @@ async function test([label, engine, options]) {
     assert.match(new URL(page.url()).hash,/^#c5p7/);
     assert.deepEqual(errors,[]);
     console.log(label, '通过快速路线、核对折叠、跨页记录、原教材书签回跳');
+    return backup;
   } finally {
     await browser.close();
   }
 }
-(async()=>{for(const row of cases) await test(row)})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{
+  const desktop = await test(cases[0]);
+  for(const row of cases.slice(1)) await test(row,desktop);
+})().catch(e=>{console.error(e);process.exitCode=1});

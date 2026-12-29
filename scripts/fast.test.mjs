@@ -11,10 +11,12 @@ const all = Object.values(units).flat();
 const total = a => a.reduce((sum, row) => sum+row[1], 0);
 
 test('Optional route totals include practice and two debugging sessions', () => {
-  assert.equal(all.length,31);
+  assert.equal(all.length,40);
   assert.equal(new Set(all.map(row => row[0])).size,all.length);
   assert.equal(total(units.warmup)+total(units.lessons), 480);
   assert.equal(total(units.coding), 240);
+  assert.equal(total(units.decoder), 210);
+  assert.equal(total(units.decoder.filter(([id]) => id==='g-debug')), 30);
   assert.equal(total(all.filter(([id]) => ['debug','repair'].includes(id))),60);
   for (const [id,minutes,title,task,change,key,...links] of all) {
     assert.ok(minutes>=15 && minutes<=30 && title && task && change && key,id);
