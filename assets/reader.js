@@ -205,13 +205,14 @@ const prerequisites=c=>Study.needs(c,(n,t)=>tagLink(n,1,t));
 function renderRead(n){
  const c=C[n];active=n;desk.hidden=true;view.hidden=false;by('done').hidden=by('flag').hidden=by('homeTop').hidden=by('mini').hidden=false;document.title=chName(n)+' · 随身复习版';
  sideRead(c);let head='<div class="readerhead">'+tagLink(n,1,'开篇')+tagLink(n,2,'本章路线')+stage(c)+tagLink(n,c.paper,'论文')+tagLink(n,c.q,'习题')+tagLink(n,c.q+3,'解答')+'<a href="index.html#work-'+n+'-0">实战训练</a><span class="space"></span><span class="meta">'+(mode==='story'?'直觉选读':mode==='test'?'独立练习':'完整教材')+'</span></div>';
- const next=Study.following(n);
+ const next=Study.following(n),previous=Study.core[Study.core.indexOf(n)-1];
+ const back=previous&&previous!==n-1?resumeLink(previous,'← 主线第 '+previous+' 章'):'';
  const onward=next&&next!==n+1&&!Study.optional(n)?resumeLink(next,'主线第 '+next+' 章 →','featured'):'';
  view.innerHTML=head+(n<=2||mode!=='all'?prerequisites(c):'')+c.ps.map(([t,m,k,,b],i)=>{
     const p=i+1,j=c.labs.findIndex(l=>l[0]===k),label=j<0?chName(n):k+'　'+c.labs[j][1],special=j>=0&&c.labs[j][2].includes('★')&&p===c.starts[j];
     return '<article class="'+m+'" id="p'+p+'" data-p="'+p+'" '+(allowed(c,p,mode)?'':'hidden')+'><header><a href="#p'+(j<0?2:c.starts[j])+'">'+clean(label)+'</a><b>'+(special?'★ 首轮必推':modes[m]||'精读')+'</b></header><div class="text">'+b+'</div><footer>'+tagLink(n,2,'第 '+n+' 章　/　本章路线')+'<span>'+pad(p)+' / '+c.ps.length+'</span></footer></article>'
  }).join('')+
- '<div class="between jumpEnd">'+(C[n-1]?resumeLink(n-1,'← 上一章'):'')+'<button class="primary" data-home="contents">全书目录</button>'+markButton(n)+(C[n+1]?resumeLink(n+1,Study.optional(n+1)?'选读第 '+(n+1)+' 章 →':'下一章 →'):'')+onward+'</div>';
+ '<div class="between jumpEnd">'+back+(C[n-1]?resumeLink(n-1,back?'← 选读第 '+(n-1)+' 章':'← 上一章'):'')+'<button class="primary" data-home="contents">全书目录</button>'+markButton(n)+onward+(C[n+1]?resumeLink(n+1,Study.optional(n+1)?'选读第 '+(n+1)+' 章 →':'下一章 →'):'')+'</div>';
  filtered=$$('#reader article:not([hidden])');$$('#railnav a[data-page]').forEach(a=>a.classList.toggle('ghost',!allowed(c,+a.dataset.page,mode)));
  if(n===1)labOne();if(n===2)labTwo();if(n>=3)showLab(c);
  if(n<=2)for(const box of $$('#reader div.widget'))box.insertAdjacentHTML('beforeend',labDownload(n));
@@ -221,7 +222,14 @@ function renderRead(n){
  }
  inlineLessons(c);
  const need=by('p2').querySelector('.needed');
- if(need)need.outerHTML=prerequisites(c);
+ if(need){
+  // Linkify the prerequisite list without losing the transition or its saved place.
+  need.insertAdjacentHTML('beforebegin',prerequisites(c));
+  const links=need.previousElementSibling,transition=need.querySelector('.handoff');
+  if(need.dataset.pid)links.dataset.pid=need.dataset.pid;
+  if(transition)links.append(transition);
+  need.remove();
+ }
  for(const el of $$('#reader article > .text'))Study.assignIds(el);
  enableFigures(view);
  $$('.text').forEach(q=>{q.querySelectorAll('.display math').forEach(el=>{const src=el.querySelector('annotation')?.textContent;if(src){el.title='点击查看公式和 LaTeX';el.parentElement.tabIndex=0;el.parentElement.setAttribute('role','button');el.parentElement.setAttribute('aria-label','查看公式与 LaTeX')}})});
@@ -686,7 +694,7 @@ function inlineLessons(c){
    const first=x.steps[0][2],start=p===x.steps[0][0],label=(x.extra?'延伸例解':'本页例解')+'　·　'+topic;
    // Preserve shared paragraph URLs issued when every step repeated the setup.
    const prior=label+x.title+(line===first?'':first)+line+'看完整计算、方法对比与反例　→';
-   const pid=Study.blockId('DIV '+prior.replace(/\s+/g,' ').trim());
+   const pid=x.anchors?.[p]||Study.blockId('DIV '+prior.replace(/\s+/g,' ').trim());
    const html='<div class="worked" data-pid="'+pid+'" role="note"><div class="egcap">'+clean(label)+'</div>'+
      (start?'<strong>'+clean(x.title)+'</strong>':'')+'<p>'+clean(line)+'</p>'+
      '<button data-recap="'+x.id+'">'+(start?'完整例解与反例':'回看题设与完整例解')+' →</button></div>';
@@ -696,10 +704,18 @@ function inlineLessons(c){
 }
 function worked(v){
  const target=rvData.id['e'+v.ref.replace('.','-')];
+ const nextCard=(x,label)=>'<button class="egnext" data-recap="'+x.id+'"><small>'+label+'　·　第 '+x.n+' 章　'+clean(x.name)+'</small><span>'+clean(x.ask)+' →</span></button>';
+ // Keep the thematic reference, and offer a way forward without the elective.
+ let links=nextCard(target,'接着看');
+ if(!Study.optional(v.n)&&Study.optional(target.n)){
+  const step=+v.id.split('-')[1],next=Study.following(v.n);
+  const onward=step<6?rvData.id['e'+v.n+'-'+(step+1)]:next&&rvData.id['e'+next+'-1'];
+  links=(onward?nextCard(onward,'继续主线'):'')+nextCard(target,'选读延伸');
+ }
  const go=(p)=>'data-rbook="'+v.n+'-'+p+'"'+(v.extra?' data-extra="'+v.extra+'"':'');
  return '<div class="rvtext egflow">'+v.steps.map(([p,key,text],ix)=>
   '<section class="egpart"><div class="egline"><span>'+pad(ix+1)+'</span><b>'+clean(key)+'</b><button '+go(p)+' aria-label="查看第 '+p+' 页对应推导">'+(v.extra?'专题':p+' 页')+' ↗</button></div><p>'+clean(text)+'</p></section>').join('')+
-  '<section class="egcompare"><h2>换一种方法看</h2><p>'+clean(v.alt)+'</p></section><section class="eglimit"><h2>改变条件会怎样？</h2><p>'+clean(v.lim)+'</p></section></div><button class="egnext" data-recap="'+target.id+'"><small>接着看　·　第 '+target.n+' 章　'+clean(target.name)+'</small><span>'+clean(target.ask)+' →</span></button>'
+  '<section class="egcompare"><h2>换一种方法看</h2><p>'+clean(v.alt)+'</p></section><section class="eglimit"><h2>改变条件会怎样？</h2><p>'+clean(v.lim)+'</p></section></div>'+links
 }
 
 function rvInit(){

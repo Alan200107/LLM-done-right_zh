@@ -72,7 +72,7 @@ function list(rr){
 const station=c=>'<a class="station" href="#chapter-'+c.n+'"><small>'+num(c.n)+'</small>'+escapeHTML(c.name)+(done(c.n)?'　✓':'')+'</a>';
 function tile([name,ns],i){
  const cs=ns.map(n=>C[n]),part=Study.optional(ns[0])?'选读':'主线';
- const ffn=ns.includes(7)?'<p>不熟悉前馈层？补读 '+readTo('c8p3','FFN')+' 与 '+readTo('c8p7','SwiGLU')+'。</p>':'';
+ const ffn=ns.includes(7)?'<p>先看第 7 章的 '+readTo('c7p21','FFN 与 SwiGLU 算例')+'，再进入第 9 章。</p>':'';
  return '<section class="route"><div class="chaptercap"><small>'+part+' '+num(i+1)+'</small><span>已读 '+ns.filter(done).length+' / '+cs.length+' 章</span></div><h3>'+name+'</h3><div class="stations">'+cs.map(station).join('')+'</div>'+ffn+'</section>';
 }
 function experiment(){

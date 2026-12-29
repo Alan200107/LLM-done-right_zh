@@ -73,6 +73,22 @@ async function test([label,engine,options],desktopBackup){
     await click('.move a[href="#work-9-0"]');
     await get('.stageNav .current[href="#work-9-0"]').waitFor();
     const reader=await c.newPage();
+    for(const [prev,n] of [[7,9],[9,11],[12,15],[15,18],[25,27]]){
+      await reader.goto(new URL('read.html#c'+n+'p2',base).href);
+      await reader.waitForFunction(n=>typeof active!=='undefined'&&active===n&&!navLock,n);
+      const link=reader.locator('#p2 .needs .handoff a');
+      assert.ok((await link.getAttribute('href')).startsWith('#c'+prev+'p'));
+      assert.match(await reader.locator('.jumpEnd a[data-resume="'+prev+'"]').innerText(),/主线/);
+      assert(await reader.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await link.click();
+      await reader.waitForFunction(n=>active===n&&!navLock,prev);
+    }
+    await reader.goto(new URL('read.html#review-e15-6',base).href);
+    const related=reader.locator('#review .egnext');
+    await related.first().waitFor();
+    assert.match(await related.last().innerText(),/选读延伸/);
+    await related.first().click();
+    await reader.locator('#review .egflow [data-rbook^="18-"]').first().waitFor();
     await reader.goto(new URL('read.html#c5p2',base).href);
     await reader.waitForFunction(()=>typeof active!=='undefined'&&active===5&&!navLock);
     const checkpoint=reader.locator('#p2 a[href*="~"]');

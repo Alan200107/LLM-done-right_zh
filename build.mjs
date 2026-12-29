@@ -102,10 +102,15 @@ const catalog=chapters.map(c=>{
     stats.math+=math;
     index.body.push([k,c.labs.find(l=>l[0]===k)?.[1],topic[0]===i+1?topic[1]:'',bridge?.[0]===i+1?bridge[1]:'',text(b)].filter(Boolean).join(' '));
   }
-  const eg=c.cases.map(({id,title,name,steps,ref,lab,alt,lim})=>{
+  const eg=c.cases.map(({id,title,name,steps,ref,lab,alt,lim,anchors})=>{
     unique(all,id,n);
     targets.add('e'+ref.replace('.','-'));
     for(const [p,k,t] of steps){page(p);assert(k&&t,id)}
+    // Only edited inline cases need an explicit ID to retain existing bookmarks.
+    for(const [p,pid] of Object.entries(anchors??{})){
+      assert(steps.some(([page])=>String(page)===p)&&/^b[a-z0-9]+$/.test(pid),id+' 例解定位');
+      assert(!c.ps[p-1][4].includes('data-pid="'+pid+'"'),id+' 段落锚点重复');
+    }
     index.cards[id]=[...steps.flatMap(([,k,s])=>[k,s]),alt,lim].join(' ');
     return [id,title,name,steps.map(s=>s[1]),steps[0][0],lab];
   });

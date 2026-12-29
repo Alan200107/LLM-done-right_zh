@@ -26,7 +26,7 @@ test('28 chapters, no eager scripts, valid no-script entry and paper links',()=>
   assert.match(html,/id="lite-r02-05"[^]*?href="https:\/\/doi\.org\/10\.1162\/089976698300017746"/);
   assert.match(read('learn/index.zh.html'),/\.\.\/read.html\?entry=learn#review-paperlist/);
   const {run}=context();
-  assert.deepEqual([...run('catalog[16].prereq')],[4,5,6,16]);
+  assert.deepEqual([...run('catalog[16].prereq')],[4,5,6,7]);
   assert.equal(run('catalog[27].math'),'二次规划');
   assert.equal(run('catalog.reduce((sum,c)=>sum+c.pages.length,0)'),1090);
 });
@@ -44,6 +44,38 @@ test('the job track is closed under prerequisites and the two elective groups co
     assert(study.optional(n));
     assert.equal(study.following(n),ns[i+1]);
     for(const k of catalog[n-1].prereq)assert(core.includes(k)||ns.slice(0,i).includes(k));
+  }
+});
+test('all five main-track skips have a direct review link and no required elective links',()=>{
+  const {study}=context(),jumps=[];
+  for(const [i,n] of study.core.entries()){
+    const c=JSON.parse(read('chapters/'+String(n).padStart(2,'0')+'.js').trim().slice(10,-2));
+    const previous=study.core[i-1];
+    if(previous&&n>previous+1){
+      jumps.push(n);
+      assert(c.ps[1][4].includes('主线衔接'));
+      assert(c.ps[1][4].includes('href="#c'+previous+'p'));
+    }
+    for(const page of c.ps)for(const [,to,title] of page[4].matchAll(/href="#c(\d+)p[^"]*">([^<]+)/g)){
+      if(study.optional(+to))assert.match(title,/选读/,n+' → '+to);
+    }
+  }
+  assert.deepEqual(jumps,[9,11,15,18,27]);
+});
+test('a core example can continue on the main path even when its related case is optional',()=>{
+  const {run}=reviewShell('#contents');
+  run('rvInit()');
+  for(const n of run('Study.core'))run(read('chapters/'+String(n).padStart(2,'0')+'.js'));
+  const refs=run(`rvData.e.filter(x=>!Study.optional(x.n)&&Study.optional(+x.ref.split('.')[0]))
+    .map(x=>[x.id,'e'+x.ref.replace('.','-'),worked(x)])`);
+  assert(refs.length>0);
+  for(const [id,optional,html] of refs){
+    const links=[...html.matchAll(/class="egnext" data-recap="([^"]+)"><small>([^<]*)/g)];
+    assert.equal(links.length,2,id);
+    assert.match(links[0][2],/继续主线/);
+    assert.equal(run('Study.optional(rvData.id["'+links[0][1]+'"].n)'),false);
+    assert.equal(links[1][1],optional);
+    assert.match(links[1][2],/选读延伸/);
   }
 });
 test('every chapter guide links to its own derivations and all 26 checkpoints have a stable destination',()=>{
