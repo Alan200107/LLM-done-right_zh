@@ -265,6 +265,30 @@ test('A row shift can preserve causal outputs without preserving cached keys',()
   }
   assert.equal(chapter('07').cases.find(c=>c.id==='e7-3').anchors[16],'bdj6fxk');
 });
+test('Self-sampling entropy and a correct-answer event cannot replace supervised likelihoods',()=>{
+  const chapter=n=>JSON.parse(read('chapters/'+n+'.js').trim().slice(10,-2));
+  const q=[.01,.99], entropy=-q.reduce((s,x)=>s+x*Math.log(x),0);
+  const wrong=Math.sqrt(entropy/2);
+  assert.ok(wrong < 1-q[0] && 1-q[0] <= Math.sqrt(-Math.log(q[0])/2));
+  assert.ok(chapter('02').ps[8][4].includes('≈'+wrong.toFixed(3)));
+  const answer=chapter('18').cases.find(x=>x.id==='e18-1');
+  for(const p of [.4+.4,.4]) assert.ok(answer.steps[0][2].includes('≈'+(-Math.log(p)).toFixed(3)));
+  assert.equal(answer.anchors[3],'bjvv32p');
+  assert.equal(chapter('09').paperAnchors[17],'bjmuv7a');
+});
+test('New prefix weights recover the exact gain, and EOS odds survive a preceding fork',()=>{
+  const chapter=n=>JSON.parse(read('chapters/'+n+'.js').trim().slice(10,-2));
+  const p=.5,q=.6;
+  const increment=weight=>p*(q-p)+weight*(q-p);
+  assert.ok(Math.abs(increment(q)-(q*q-p*p))<1e-12);
+  assert.ok(increment(p)<increment(q));
+  const page=chapter(20).ps[12][4];
+  for(const w of [p,q]) assert.ok(page.includes(increment(w).toFixed(2)));
+  const dpo=chapter(21).cases.find(x=>x.id==='e21-3');
+  const odds=(.75*.6/(.5*.4))/(.25*.5/(.5*.5));
+  assert.ok(dpo.steps.find(([p])=>p===14)[2].includes('ln '+odds.toFixed(1)));
+  assert.equal(dpo.anchors[14],'b18usud2');
+});
 test('legacy bookmarks, inserted paragraphs, edits and repeated blocks',()=>{
   const {study}=context();
   function blocks(...values){

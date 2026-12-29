@@ -9,11 +9,11 @@
 <meta property="og:description" content="独立推导，读懂反例，核对原文。可搜索全书、收藏段落、安排下次复习。">
 <link rel="stylesheet" href="assets/theme.css?v=3926ed0c89ba">
 <script src="assets/theme.js?v=7afd2b7fe62b"></script>
-<script defer src="assets/catalog.js?v=1a3994c35db0"></script>
-<script defer src="assets/common.js?v=bb99dcb2eb47"></script>
+<script defer src="assets/catalog.js?v=b04b7f1029a7"></script>
+<script defer src="assets/common.js?v=accdfe7a01cc"></script>
 <script defer src="assets/labs.js?v=e6e9021fd275"></script>
 <script defer src="assets/plots.js?v=8a289361f79e"></script>
-<script defer src="assets/reader.js?v=f56389113ae0"></script>
+<script defer src="assets/reader.js?v=99806aaa43ac"></script>
 <noscript><style>#opening,body>main,#rail,#curtain,#modal,#msg{display:none!important}body{margin:0!important;padding:0!important;background:#f1f5f0}</style></noscript>
 </head><body>
 <div id="opening" role="status">正在打开教材…<small>若长时间没有显示，请检查网络或重新载入。<a href="index.html">回到学习路线</a></small></div>
@@ -63,7 +63,7 @@
 <article class="slip" id="lite-r08-04"><h3>为什么某些 Top-1 路由收不到任务梯度？</h3><p>先加高斯噪声，再把前 k 名之外的分数设成负无穷，最后做 Softmax。固定噪声且排名边界有严格间隔时，只在入选集合内归一化。若仅选一名，它的权重恒为 1，任务损失经这条权重路径对路由分数的局部导数为零。</p><small>原文用另一张可训练矩阵和 Softplus 决定噪声尺度。本章第 11 页省去噪声以单独研究截断。先对全体归一化再取第一名的 Switch 仍可收到梯度。</small><a href="https://arxiv.org/pdf/1701.06538v1#page=4">Shazeer 等 · 2017 · Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer ↗</a><small>v1 · §2 式（1），§2.1 Noisy Top-K Gating 式（3）–（5）</small><a href="https://arxiv.org/abs/1701.06538">其他来源 ↗</a>　<a class="minilink" href="#lite">回到目录 ↑</a></article>
 <h2 id="lite-9">第 9 章　随机优化与 AdamW</h2>
 <article class="slip" id="lite-r09-01"><h3>Adam 的偏差修正能保证更新方向无偏吗？</h3><p>从零开始的指数平均，在第 t 步的权重和只有 1−βᵗ。除以这个数能修正初始权重不足。在对应矩不随时间变化时，两个估计量各自无偏。第二个估计的是梯度平方的均值。Adam 把一阶矩估计除以“二阶矩估计的平方根加 ε”，比值的期望甚至可能与平均梯度异号。</p><small>第 14 页给出均值反号的例子。第 15 页对任意梯度序列另推上界，并给出反例，说明原文 §2.1 所述单步上界在一般参数取值下不成立。</small><a href="https://arxiv.org/pdf/1412.6980v9#page=2">Kingma 与 Ba · 2014／2015 · Adam: A Method for Stochastic Optimization ↗</a><small>v9 · §2 算法 1、§2.1 更新幅度，§3 式（1）–（4）</small><a href="https://arxiv.org/abs/1412.6980">其他来源 ↗</a>　<a class="minilink" href="#lite">回到目录 ↑</a></article>
-<article class="slip" id="lite-r09-02"><h3>为什么调一个 L₂ 系数通常无法复现 AdamW？</h3><p>给损失加二次惩罚后，新增梯度会与数据梯度一起接受缩放，还会进入 Adam 的一阶、二阶矩。AdamW 只用数据梯度更新矩，直接按统一比例缩小旧参数。即使固定同一个正定预条件器，想靠单个惩罚系数匹配所有方向，也要求它是单位阵的正倍数。</p><small>算法 2 用不同颜色标出两种更新，不能把两项衰减同时加入。原文调度乘子 sₜ 同时乘两项，基准学习率 α 只乘自适应方向，本章把 α 吸收到实际步长后需换算衰减系数。</small><a href="https://arxiv.org/pdf/1711.05101v3#page=3">Loshchilov 与 Hutter · 2017／2019 · Decoupled Weight Decay Regularization ↗</a><small>v3 · §2 式（1）、命题 1–2、算法 2 第 6–12 行，附录 A 式（7）–（8）</small><a href="https://arxiv.org/abs/1711.05101">其他来源 ↗</a>　<a class="minilink" href="#lite">回到目录 ↑</a></article>
+<article class="slip" id="lite-r09-02"><h3>为什么调一个 L₂ 系数通常无法复现 AdamW？</h3><p>给损失加二次惩罚后，新增梯度会与数据梯度一起接受缩放，还会进入 Adam 的一阶、二阶矩。AdamW 只用数据梯度更新矩，直接按统一比例缩小旧参数。即使固定同一个正定预条件器，想靠单个惩罚系数匹配所有方向，也要求它是单位阵的正倍数。</p><small>算法 2 用不同颜色标出两种更新，不能把两项衰减同时加入。第 12 行的调度乘子原记 ηₜ，这里改记 sₜ。它同时乘两项，基准学习率 α 只乘自适应方向。本章实际步长为 αsₜ，要使衰减量相同，需取 λ原=αλ本章。</small><a href="https://arxiv.org/pdf/1711.05101v3#page=3">Loshchilov 与 Hutter · 2017／2019 · Decoupled Weight Decay Regularization ↗</a><small>v3 · §2 式（1）、命题 1–2、算法 2 第 6–12 行，附录 A 式（7）–（8）</small><a href="https://arxiv.org/abs/1711.05101">其他来源 ↗</a>　<a class="minilink" href="#lite">回到目录 ↑</a></article>
 <h2 id="lite-10">第 10 章　神经切线核与特征学习</h2>
 <article class="slip" id="lite-r10-01"><h3>初始化时切线核集中，训练中就能固定它吗？</h3><p>初始化集中只说明起点。对论文设定的全连接网络，逐层令隐藏宽度趋于无穷，若激活为 Lipschitz、二阶可导且二阶导有界，并且训练方向范数在固定时段的积分依概率有界，切线核由定理 2 保证在这段时间上一致逼近同一个确定核。</p><small>本章第 4 页的链式法则允许有限宽的核变化，第 18 页把误差控制延至所有时刻另加了统一谱下界。原文 §5 取均方损失的一半，本章用平方和的一半，时间尺度差 n 倍。</small><a href="https://arxiv.org/pdf/1806.07572v4#page=6">Jacot 等 · 2018 · Neural Tangent Kernel: Convergence and Generalization in Neural Networks ↗</a><small>v4 · §4.1 定理 1，§4.2 定理 2，§5 最小二乘，附录 PDF 第 11–13 页</small><a href="https://arxiv.org/abs/1806.07572">其他来源 ↗</a>　<a class="minilink" href="#lite">回到目录 ↑</a></article>
 <article class="slip" id="lite-r10-02"><h3>无限宽时，特征学习和固定核更新怎样区分？</h3><p>对论文中稳定且非平凡的 abc 参数化多层感知机，定义 3.2 用初始化、权重乘子和学习率的指数算出 r。若 r＝0，存在训练方式使最后隐藏层的表示发生不消失的变化。若 r＞0，极限输出按一个固定核更新。</p><small>二分法用假设 3.1，激活限于 tanh 或 σ 充分小时的 σ-GELU。原文的 r 是尺度指数，第 19 页的 r 是残差。单步位移估算不能证明整条训练轨迹的极限。</small><a href="https://arxiv.org/pdf/2011.14522v3#page=10">Yang 与 Hu · 2020／2022 · Feature Learning in Infinite-Width Neural Networks ↗</a><small>v3 · §3.1–3.2 假设 3.1、定义 3.2、3.5、3.7，定理 3.6、3.8，推论 3.9</small><a href="https://arxiv.org/abs/2011.14522">其他来源 ↗</a>　<a class="minilink" href="#lite">回到目录 ↑</a></article>

@@ -143,6 +143,10 @@ const catalog=chapters.map(c=>{
       if(questions&&c.hints)index.cards[id]+=' '+c.hints[k];
     });
   }
+  for(const [p,pid] of Object.entries(c.paperAnchors??{})){
+    assert(c.papers.some(item=>String(item.page)===p)&&/^b[a-z0-9]+$/.test(pid),n+' 论文定位');
+    assert(!c.ps[p-1][4].includes('data-pid="'+pid+'"')&&!c.cases.some(x=>x.anchors?.[p]===pid),n+' 论文锚点重复');
+  }
   const ref=c.papers.map(p=>{
     unique(all,p.id,n);
     assert.equal(p.n,n);

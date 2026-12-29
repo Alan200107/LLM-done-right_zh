@@ -244,7 +244,9 @@ function renderRead(n){
  if(n<=2)for(const box of $$('#reader div.widget'))box.insertAdjacentHTML('beforeend',labDownload(n));
  for(const i of new Set(c.papers.map(v=>v.page))){
   const loc=by('p'+i)?.querySelector('.text');
-  if(loc)loc.insertAdjacentHTML('beforeend',rvLines(n,i))
+  if(!loc)continue;
+  loc.insertAdjacentHTML('beforeend',rvLines(n,i));
+  if(c.paperAnchors?.[i])loc.lastElementChild.dataset.pid=c.paperAnchors[i];
  }
  inlineLessons(c);
  const need=by('p2').querySelector('.needed');
