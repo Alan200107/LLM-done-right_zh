@@ -40,8 +40,8 @@ const chapters=i=>catalog.filter(c=>c.n>=groups[i][0]&&c.n<=groups[i][1]);
 const chGroup=n=>groups.findIndex(([a,b])=>a<=n&&b>=n);
 const progress=(x,y)=>'<div class="track" role="progressbar" aria-label="已读章节" aria-valuenow="'+x+'" aria-valuemax="'+y+'"><i style="width:'+100*x/y+'%"></i></div>';
 function side(){
- const n=+view.split('-')[1], idx=view.startsWith('chapter-')?chGroup(n):view.startsWith('route-')?n-1:chGroup(+state.last||1);
- $('chapterlist').innerHTML='<a class="all" href="#routes">学习路线</a><a class="all smallScreen" href="#questions">概念例解</a><a class="all smallScreen" href="#quiz">自测题</a>'+groups.map(([a,b,name],i)=>
+ const n=+view.split('-')[1], idx=Study.isWork(view)||view.startsWith('chapter-')?chGroup(n):view.startsWith('route-')?n-1:chGroup(+state.last||1);
+ $('chapterlist').innerHTML=Course.sideLinks()+'<a class="all" href="#routes">数学教材</a><a class="all" href="#questions">概念例解</a><a class="all" href="#quiz">自测题</a>'+groups.map(([a,b,name],i)=>
  '<details '+(idx===i?'open':'')+'><summary><small>'+num(i+1)+'</small>'+name+'</summary>'+chapters(i).map(c=>'<a class="chlink" href="#chapter-'+c.n+'"><small>'+num(c.n)+'</small><span>'+escapeHTML(c.name)+'</span>'+(done(c.n)?'✓':'')+'</a>').join('')+'</details>').join('')+
  '<a class="all" href="#index">全部章节</a><a class="all" href="#symbols">符号与记号</a>'+readTo('star','首轮重点','all')+readTo('topics','研究专题','all')+readTo('review-paperlist','论文索引','all');
  const count=catalog.filter(c=>done(c.n)).length;
@@ -93,12 +93,12 @@ function route(i){
  head('学习顺序')+cs.map(c=>chapterLine(c,true)).join('')+(i<6?head('下一条路线','route-'+(i+2),paths[i+1][0]):head('全书自测','quiz','挑一道题'));
 }
 function chapterLine(c,long=false){
- return '<div class="chapterEntry"><div><a href="#chapter-'+c.n+'"><small>'+num(c.n)+'</small><b>'+escapeHTML(c.name)+'</b>'+(done(c.n)?'　✓':'')+arrow+'</a>'+(long?'<p>'+escapeHTML(c.question)+'</p>':'')+'</div><div class="actions">'+readTo('c'+c.n+'p1','读正文')+readTo('review-e'+c.n+'-1','看例子')+readTo('review-q'+c.n+'-0','自测')+'</div></div>'
+ return '<div class="chapterEntry"><div><a href="#chapter-'+c.n+'"><small>'+num(c.n)+'</small><b>'+escapeHTML(c.name)+'</b>'+(done(c.n)?'　✓':'')+arrow+'</a>'+(long?'<p>'+escapeHTML(c.question)+'</p>':'')+'</div><div class="actions"><a href="#work-'+c.n+'-0">实战训练</a>'+readTo('c'+c.n+'p1','读正文')+readTo('review-e'+c.n+'-1','看例子')+readTo('review-q'+c.n+'-0','自测')+'</div></div>'
 }
 function chapter(n){
  const c=C[n],i=chGroup(n),saved=state.at?.[n]?.p;
  return heading('<a href="#route-'+(i+1)+'">'+groups[i][2]+'</a>　/　第 '+num(n)+' 章',escapeHTML(c.name),escapeHTML(c.question))+
- Study.needs(c,(m,t)=>'<a href="#chapter-'+m+'" title="'+escapeHTML(C[m].name)+'">'+t+'</a>')+
+ Course.banner(n)+Study.needs(c,(m,t)=>'<a href="#chapter-'+m+'" title="'+escapeHTML(C[m].name)+'">'+t+'</a>')+
  '<div class="actions big">'+resumeChapter(n,saved?'续读第 '+saved+' 页　→':'开始精读　→')+readTo('lab'+n,'动手验算')+readTo('c'+n+'p'+c.paper,'论文导读')+readTo('c'+n+'p'+c.q,'课后习题')+'</div>'+
  '<div class="goal">'+escapeHTML(c.focus)+'</div>'+head('本章小节')+c.labs.map(([id,name,tag],j)=>'<section class="lesson"><div>'+readTo('c'+n+'p'+c.starts[j],'<small>'+id+'</small>　'+escapeHTML(name))+'<em>'+tag+'</em></div>'+readTo('review-e'+n+'-'+(j+1),'例解　'+escapeHTML(c.eg[j][1])+' →')+'</section>').join('')+
  head('专题与实验')+list(c.eg.slice(6).map(x=>byID.get(x[0])))+readTo('topic'+n,'读专题证明　·　'+escapeHTML(c.topic[1])+' →','accent')+
@@ -111,7 +111,7 @@ function personal(){
  const planned=use(Object.keys(review.plans||{})).filter(r=>review.plans[r.id].at).sort((a,b)=>review.plans[a.id].at-review.plans[b.id].at);
  const due=planned.filter(r=>Study.due(review,r.id)).map(r=>({...r,jump:'due'}));
  const later=planned.filter(r=>!Study.due(review,r.id)).map(r=>({...r,text:new Date(review.plans[r.id].at).toLocaleDateString('zh-CN')+'　'+r.text}));
- const saved=head('到期复习 · '+due.length)+(due.length?list(due):'<p>今天没有到期的卡片。在例解或自测下方可安排下次复习。</p>')+
+ const saved=Course.mine()+head('到期复习 · '+due.length)+(due.length?list(due):'<p>今天没有到期的卡片。在例解或自测下方可安排下次复习。</p>')+
  (later.length?head('接下来的复习')+list(later):'')+head('待复习 · '+held.length)+list(held)+head('教材书签 · '+fav.length)+list(fav);
  const last=head('最近复习')+list(history)+head('最近阅读')+list(recent);
  if(view==='recent')return heading('我的阅读','最近读过','')+last;
@@ -131,7 +131,7 @@ function updateSelection(){
 }
 function match(r,q){return q.toLowerCase().trim().split(/\s+/).every(w=>r.lookup.includes(w))}
 function search(){
- Study.search($('query'),$('hits'),$('results'),(dest,label)=>readTo(dest,label,'found'));
+ Study.search($('query'),$('hits'),$('results'),(dest,label)=>Study.isWork(dest)?'<a href="#'+dest+'" class="found">'+label+'</a>':readTo(dest,label,'found'),Course.index);
 }
 function dependencyMap(){
  const current=C[+state.last]?.n||7;
@@ -176,12 +176,14 @@ function menu(open){
 }
 function draw(top=true){
  loadState();if(top)menu(false);
- view=location.hash.slice(1)||'routes';
- if(!/^(routes|index|mine|questions|quiz|recent|bookmarks|symbols|route-[1-7]|chapter-([1-9]|1\d|2[0-8]))$/.test(view))view='routes';
+ view=location.hash.slice(1)||'today';
+ Course.load(state);
+ if(!Study.trainRoute(view)&&!/^(routes|index|mine|questions|quiz|recent|bookmarks|symbols|route-[1-7]|chapter-([1-9]|1\d|2[0-8]))$/.test(view))view='routes';
  side();
  const i=Number(view.split('-')[1]);
- reading.innerHTML=(view==='routes'?home():view==='symbols'?symbols():view==='index'?heading('7 篇　/　28 章','全部章节','选章名查看小节导览，或直接读正文、看例解、做自测。')+groups.map(([a,b,t],i)=>head(num(i+1)+'　'+t,'route-'+(i+1),'阅读路线')+chapters(i).map(c=>chapterLine(c)).join('')).join(''):['quiz','questions'].includes(view)?selection():view.startsWith('chapter-')?chapter(i):view.startsWith('route-')?route(i-1):personal())+
+ reading.innerHTML=(Study.trainRoute(view)?Course.render(view):view==='routes'?home():view==='symbols'?symbols():view==='index'?heading('7 篇　/　28 章','全部章节','选章名查看小节导览，或直接读正文、看例解、做自测。')+groups.map(([a,b,t],i)=>head(num(i+1)+'　'+t,'route-'+(i+1),'阅读路线')+chapters(i).map(c=>chapterLine(c)).join('')).join(''):['quiz','questions'].includes(view)?selection():view.startsWith('chapter-')?chapter(i):view.startsWith('route-')?route(i-1):personal())+
  '<footer><a href="#routes">大语言模型的数学原理</a><a href="https://github.com/Alan200107/LLM-done-right_zh">GitHub ↗</a></footer>';
+ if(Study.trainRoute(view))Course.mount();
  document.title=reading.querySelector('h1').textContent+' · 大语言模型的数学原理';
  if($('chooseChapter')){$('chooseChapter').onchange=dependencies;dependencies()}
  if($('filter')){
@@ -198,7 +200,7 @@ function draw(top=true){
 }
 $('find').onclick=()=>{menu(false);$('lookup').showModal();$('query').focus();search()};
 $('query').oninput=search;$('close').onclick=()=>$('lookup').close();
-$('lookup').onclick=e=>{if(e.target===$('lookup'))$('lookup').close()};
+$('lookup').onclick=e=>{if(e.target===$('lookup')||e.target.closest('a'))$('lookup').close()};
 $('shade').onclick=()=>menu(false);document.querySelector('.menu').onclick=()=>menu(!drawer.classList.contains('open'));
 drawer.onclick=e=>{if(e.target.closest('a'))menu(false)};
 addEventListener('keydown',e=>{
@@ -230,7 +232,8 @@ function refreshRecords(){
  stale=false;
  const restore=[$('chapterlist'),$('progress'),reading].map(rememberPanel);
  const guess=$('guess')?.value,choice=$('chooseChapter')?.value;
- if(view==='quiz'||view==='questions'){loadState();side();updateSelection()}
+ if(Study.isWork(view)){loadState();Course.remote(state);side()}
+ else if(view==='quiz'||view==='questions'){loadState();side();updateSelection()}
  else{
    draw(false);
    if(guess&&$('guess')){$('guess').value=guess;$('guess').oninput()}

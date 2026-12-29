@@ -168,6 +168,32 @@ const versioned=html=>html.replace(/((?:href|src)=")(assets\/[\w.-]+\.(?:js|css)
   const content=out.get(file)??read(file);
   return prefix+file+'?v='+revision(content+(file==='assets/common.js'?lazy:''))+'"';
 });
+// The guide loads the exercises as a classic script so the offline site works too.
+const lessons=chapters.map(({n})=>{
+  const file='practice/'+pad(n)+'.json', c=JSON.parse(read(file));
+  const words=(...xs)=>xs.forEach(x=>assert(typeof x==='string'&&x.trim(),file+' 缺少文字'));
+  const range=(i,start,end)=>assert(Number.isInteger(i)&&i>=start&&i<=end,file+' 序号越界 '+i);
+  words(c.title,c.brief);
+  assert.equal(c.quiz.length,3,file);
+  for(const [t,options,answer,why,k] of c.quiz){
+    words(t,why,...options);assert.equal(new Set(options).size,options.length,file);
+    range(options.length,3,5);range(answer,0,options.length-1);range(k,1,6);
+  }
+  assert.equal(c.tasks.length,6,file);
+  for(const [i,[title,section,task,h1,h2,steps,trap,variant,solution]] of c.tasks.entries()){
+    range(section,1,6);words(title,task,h1,h2,trap,variant,solution,...steps);
+    assert(steps.length>=3&&h1!==h2,file+' 分步提示与解析 '+i);
+    if(i===4)assert(task.includes('```'),file+' 缺代码');
+    for(const part of [task,...steps])assert.equal(part.split('```').length%2,1,file+' 代码块未闭合');
+  }
+  const p=c.project;
+  words(p.brief,p.prompt,...p.steps,...p.checks,...p.solution);
+  assert(p.steps.length>=3&&p.checks.length===4&&p.solution.length>=3,file+' 验收项');
+  assert.equal(c.interview.length,3,file);
+  for(const [t,a] of c.interview)words(t,a);
+  return c;
+});
+out.set('assets/problems.js','const problems='+json(lessons)+';\n');
 const index=versioned(read('index.html'));
 out.set('index.html',index);
 out.set('read.html',versioned(template).replace('<!--PAPERS-->',()=>lite));

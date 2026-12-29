@@ -157,9 +157,9 @@ const Study=(()=>{
     }
     return (windows[0][0]?'…':'')+windows.map(([a,b])=>s.slice(a,b)).join(' … ')+(windows.at(-1)[1]<s.length?'…':'');
   }
-  function results(words){
+  function results(words,extra=[]){
     const found=[];
-    for(const r of rows){
+    for(const r of [...rows,...extra]){
       const title=r.title.toLowerCase(),meta=r.meta.toLowerCase(),content=body(r),rest=content.toLowerCase();
       if(!words.every(w=>title.includes(w)||meta.includes(w)||rest.includes(w)))continue;
       const score=words.reduce((s,w)=>s+(title.includes(w)?5:meta.includes(w)?2:1),0);
@@ -186,7 +186,7 @@ const Study=(()=>{
     }
     return out;
   }
-  function search(el,count,box,link){
+  function search(el,count,box,link,extra){
     const words=terms(el.value);
     if(!words.length){
       searches.delete(box);
@@ -195,7 +195,7 @@ const Study=(()=>{
     }
     function paint(note){
       if(!el.isConnected)return;
-      const found=results(words);
+      const found=results(words,extra);
       count.textContent=note+'找到 '+found.length+' 条'+(found.length>80?'，显示前 80 条。可增加关键词缩小范围。':'');
       box.innerHTML=found.slice(0,80).map(r=>link(r.dest,
         '<small>'+r.type+'　·　第 '+r.n+' 章'+(r.page?'　/　第 '+r.page+' 页':'')+'</small><b>'+
@@ -231,6 +231,24 @@ const Study=(()=>{
     if(t.n===1&&t.slug==='lab'&&/^b[a-z0-9]+$/.test(t.pid)&&old?.matches('div.widget'))return old;
   }
   const unique=(a,b)=>[...new Set([...a,...b])];
+  // Stage 0 is the diagnostic, 1–6 are individual exercises, 7–8 project/interview.
+  const isWork=id=>typeof id==='string'&&/^work-([1-9]|1\d|2[0-8])-[0-8]$/.test(id);
+  const trainRoute=id=>isWork(id)||['today','bank','jobs','mock','drills'].includes(id);
+  function training(raw){
+    const items={};
+    const date=t=>Number.isSafeInteger(t)&&t>0&&t<8640000000000000?t:0;
+    for(const [id,r] of Object.entries(raw?.items||{})){
+      if(!isWork(id)||!r||typeof r!=='object')continue;
+      const t=items[id]={time:date(r.time),star:r.star===true,at:date(r.at)};
+      if(Array.isArray(r.answers))t.answers=r.answers.slice(0,3).map(a=>Number.isInteger(a)&&a>=0&&a<5?a:-1);
+      if(Array.isArray(r.checks))t.checks=r.checks.slice(0,4).map(a=>a===true);
+      for(const k of ['draft','more','note'])if(typeof r[k]==='string'){
+        t[k]=r[k].slice(0,6000);t[k+'At']=date(r[k+'At']);
+      }
+      if(Array.isArray(r.log))t.log=r.log.filter(p=>Array.isArray(p)&&date(p[0])&&[1,2,3,4].includes(p[1])).slice(-30).map(([d,g])=>[d,g]);
+    }
+    return {last:isWork(raw?.last)?raw.last:'',items};
+  }
   const logKey=t=>[t.n,t.p,t.time].join('/');
   // Unlike importing a backup, saving from a second tab must preserve removals.
   // Apply only the edits made since this tab's last snapshot to the latest data.
@@ -297,6 +315,14 @@ const Study=(()=>{
     }
     s.lastView=(r.time||0)>(s.at[s.last]?.time||0)||(!s.last&&r.last)?'review':'book';
     s.review=r;
+    if(a.training||b.training){
+      const t=s.training=training(a.training),other=training(b.training);
+      const latest=({items,last})=>items[last]?.time||0;
+      if(!t.last||latest(other)>latest(t))t.last=other.last;
+      for(const [id,v] of Object.entries(other.items)){
+        if(!t.items[id]||v.time>t.items[id].time)t.items[id]=v;
+      }
+    }
     return s;
   }
   const due=(r,id)=>!!r.plans?.[id]?.at&&r.plans[id].at<=Date.now();
@@ -329,6 +355,6 @@ const Study=(()=>{
     if(kind==='q'&&!e.repeat&&e.key.toLowerCase()==='a')return 'solution';
     return '';
   }
-  return {esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
+  return {isWork,trainRoute,training,esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
     assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,bookmarks,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
 })();

@@ -522,10 +522,65 @@ test('the guide resumes section cards in review and ignores malformed history en
   const profile={review:{last:'s2-1',hist:['s2-1','q4-0','bogus'],later:['s2-1','s2-1'],seen:['q4-99'],plans:{'q4-0':null}},
     lastView:'review',fav:[{n:2,p:22,pid:'p-a',quote:'<摘录>'}],log:{bad:true}};
   Object.assign(ctx,{location:{pathname:'/learn/index.zh.html',hash:'#mine'},localStorage:{getItem:()=>JSON.stringify(profile)},addEventListener(){}});
-  run(read('assets/guide.js'));
+  for(const file of ['problems','course','guide'])run(read('assets/'+file+'.js'));
   assert.match(ids.content.innerHTML,/\.\.\/read\.html\?from=mine&amp;entry=learn#review-s2-1/);
   assert.match(ids.content.innerHTML,/#c2p22~p-a/);
   assert.match(ids.content.innerHTML,/&lt;摘录&gt;/);
   assert.match(ids.content.innerHTML,/复习 0 条.*待复习 1 条/);
   assert.doesNotMatch(ids.content.innerHTML,/bogus|Invalid Date/);
+});
+
+test('practice backups retain answers, plans and pre-existing reading positions across merge and rebase',()=>{
+  const {run}=reviewShell('#contents');
+  run("const oldBook=verify({...blank(),last:1,at:{1:{n:1,p:22,time:5}},fav:[{n:1,p:22,time:10}]})");
+  run("const a=verify({...oldBook,training:{last:'work-5-5',items:{'work-5-5':{star:true,time:20,at:90,draft:'分母',draftAt:18,log:[[20,2],[30,9]]},'work-29-1':{star:true}}}})");
+  run("const b=verify({...blank(),training:{last:'work-1-7',items:{'work-5-5':{time:10,draft:'旧'},'work-1-7':{time:30,checks:[true,false,true,false]}}}})");
+  run("const ab=Study.merged(a,b), recovered=verify(JSON.parse(JSON.stringify(ab))), synced=Study.rebase(oldBook,{...oldBook,font:20},recovered)");
+  assert.equal(run("synced.training.last"),'work-1-7');
+  assert.equal(run("synced.training.items['work-5-5'].draft"),'分母');
+  assert.equal(run("synced.training.items['work-5-5'].at"),90);
+  assert.equal(run("synced.training.items['work-5-5'].log.length"),1);
+  assert.equal(run("synced.training.items['work-1-7'].checks[2]"),true);
+  assert.equal(run("Object.keys(synced.training.items).length"),2);
+  assert.equal(run("synced.fav[0].p"),22);
+  assert.equal(run("synced.at[1].p"),22);
+  assert.equal(run("Study.merged(oldBook,a).training.items['work-5-5'].star"),true);
+});
+test('all 252 practice routes render with source links, closed solutions and chapter-specific handoffs',()=>{
+  const {run}=context();
+  run(read('assets/problems.js'));run(read('assets/course.js'));
+  run("const C=[null,...catalog],num=i=>String(i).padStart(2,'0'),head=s=>s,readTo=(dest,label)=>'<a href=\"#'+dest+'\">'+label+'</a>';let view;");
+  assert.equal(run('new Set(Course.index.map(r=>r.dest)).size'),252);
+  assert.equal(run("Study.results(['提前泄露'],Course.index).some(r=>r.dest==='work-5-7')"),true);
+  for(let n=1;n<=28;n++)for(let k=0;k<=8;k++){
+    const id='work-'+n+'-'+k;
+    const html=run("view='"+id+"';Course.render(view)");
+    assert.match(html,/<h1>[^<]+<\/h1>/);
+    assert.equal(run('Study.isWork(view)'),true);
+    assert.doesNotMatch(html,/undefined|NaN 日|<details[^>]* open/);
+    if(k===0)assert.equal((html.match(/<fieldset>/g)||[]).length,3);
+    if(k>0&&k<7){
+      const page=run('catalog['+(n-1)+'].starts[problems['+(n-1)+'].tasks['+(k-1)+'][1]-1]');
+      assert.ok(html.includes('#c'+n+'p'+page+'"'));
+      assert.match(html,/提示 1[^]*提示 2[^]*查看分步解析[^]*核对变式答案/);
+      if(k===5)assert.match(html,/<pre tabindex="0"><code>/);
+    }
+    if(k===7){
+      assert.equal((html.match(/data-check=/g)||[]).length,4);
+      assert.match(html,/复制完整任务[^]*导出我的实战报告[^]*参考报告/);
+    }
+    if(k===8)assert.equal((html.match(/class="round"/g)||[]).length,3);
+  }
+});
+test('hand calculations used in causal attention, cached attention and quantization exercises',()=>{
+  const readout=(v,w,visible)=>v.slice(0,visible).reduce((s,x,i)=>s+w[i]*x,0)/w.reduce((s,x)=>s+x,0);
+  assert.equal(readout([2,5,11],[1,2,3],3),7.5);
+  assert.equal(readout([2,5,11],[1,2,3],2),2);
+  assert.equal(readout([2,5,11],[1,2,9],2),1);
+  assert.equal(readout([2,5],[1,2],2),4);
+  assert.equal(readout([2,4,6,8],[1,1,1,1],4),5);
+  assert.equal(readout([2,4,6,8,10],[1,1,1,1,1],5),6);
+  const loss=(a,b)=>4*a*a+2*a*b+b*b;
+  assert.ok(Math.abs(loss(.2,-.2)-.12)<1e-12);
+  assert.ok(loss(.2,-.5)>loss(.2,0));
 });

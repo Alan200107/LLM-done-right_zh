@@ -1,8 +1,17 @@
 # 大语言模型的数学原理
 
-[学习路线](https://alan200107.github.io/LLM-done-right_zh/) · [概念例解](https://alan200107.github.io/LLM-done-right_zh/#questions) · [全部章节](https://alan200107.github.io/LLM-done-right_zh/#index) · [符号与记号](https://alan200107.github.io/LLM-done-right_zh/#symbols) · [课后自测](https://alan200107.github.io/LLM-done-right_zh/#quiz) · [论文索引](https://alan200107.github.io/LLM-done-right_zh/read.html#review-paperlist)
+[今日学习](https://alan200107.github.io/LLM-done-right_zh/) · [算法题库](https://alan200107.github.io/LLM-done-right_zh/#bank) · [企业实战](https://alan200107.github.io/LLM-done-right_zh/#jobs) · [模拟面试](https://alan200107.github.io/LLM-done-right_zh/#mock) · [我的复习](https://alan200107.github.io/LLM-done-right_zh/#drills)
+
+[数学教材](https://alan200107.github.io/LLM-done-right_zh/#routes) · [概念例解](https://alan200107.github.io/LLM-done-right_zh/#questions) · [全部章节](https://alan200107.github.io/LLM-done-right_zh/#index) · [符号与记号](https://alan200107.github.io/LLM-done-right_zh/#symbols) · [课后自测](https://alan200107.github.io/LLM-done-right_zh/#quiz) · [论文索引](https://alan200107.github.io/LLM-done-right_zh/read.html#review-paperlist)
 
 一套从概率论、信息几何与优化出发的中文 LLM 教材。全书 7 篇、28 章、168 小节，附 198 组例解、336 道习题与详解和 95 张论文定位卡。无需登录。
+
+## 从一道算法岗位任务开始
+
+1. 从[第一章诊断](https://alan200107.github.io/LLM-done-right_zh/#work-1-0)或任一章开始。每章三道自动判分的单选题，答错后给出解释并推荐对应练习。也可直接选题。
+2. 练概念、手算、推导、反例、代码审查和实验排错。每道主问题有两级提示、分步解析、误区、变式及答案。比如在[第五章代码审查](https://alan200107.github.io/LLM-done-right_zh/#work-5-5)比较两种掩码，打开原教材后点「返回」可回到同一道题。
+3. 企业实战采用模拟数据。可把任务复制到 Codex 等编程环境，按清单核验结果，填写运行记录、决策和边界，导出 Markdown 报告。本站不运行模型，也不会将草稿发给外部服务。面试每章含三轮预设问答。开放题、项目和面试请对照解析自评。
+4. 自评对应 1、3、7、30 天后的复习计划。首页优先显示到期项目。「我的复习」可以按题型查看独立完成情况，筛选错题、收藏、草稿与计划。每项保留最近 30 次自评。草稿、本次诊断和清单保存最近一版。
 
 ## 如何读
 
@@ -21,11 +30,14 @@
 - 换设备时，在「我的阅读 → 导入与导出」下载 JSON，在另一台设备导入。这里没有账号或后台自动同步。请勿把个人备份提交到仓库。
 - 建议先导出本机备份，再选择「合并记录」。合并会取两份已读、待复习、书签的并集，同章位置和同一段落的书签保留较新的记录。计划按最后一次设置或取消的时间决定。阅读历史保留最近 120 条。选择「替换本机记录」会覆盖当前记录。
 
+算法训练与数学阅读共用备份，保留原页码和书签。合并时，同一训练项保留最近修改的一份，含其草稿、自评、收藏和验收状态。导出的 JSON 与实战报告可能含个人作答，请妥善保管。
+
 ## 运行与维护
 
 下载整个仓库并解压，直接打开 `index.html`，或运行 `python3 -m http.server 8000 --bind 127.0.0.1` 后访问 http://127.0.0.1:8000/ 。请使用支持 MathML 的现代浏览器。正文、公式、实验和搜索随仓库提供，外部论文需联网。
 
 - 章节源文件是 `chapters/01.js` 至 `28.js`。每个文件用 `book.push(...)` 包裹一份多行 JSON。阅读器按需加载章节。编辑入口用 `index.html`，编辑阅读器外壳用 `templates/read.html`。可为重要段落显式设置页内唯一的 `data-pid`（1 至 100 位英文字母、数字、下划线、连字符或点），其余段落按内容识别。早期的数字位置书签仍可读取。
+- 新训练内容在 `practice/01.json` 至 `28.json`。每章按 quiz、tasks、project、interview 组织。诊断题选项下标从 0 开始，推荐练习和原书小节序号从 1 开始。修改后运行构建并提交生成的 `assets/problems.js` 及入口版本号。地址 `#work-章号-阶段` 中 0 为诊断，1–6 为六类主问题，7 为项目，8 为面试。不要调整已上线的阶段顺序，以免错配已有记录。
 - 章节数据中，第四个字段 `ps[i][3]` 为 `true` 表示扩写时新增的页面。`xref` 按原版页码记录对应的新版页码，首位是占位值 0。构建时会核对这两项。互动实验的容器使用 `div.widget`，图中的 SVG 元素不使用这个类。
 - 修改资料后用 Node.js 22 或更新版本运行 `node build.mjs`，提交重新生成的 `index.html`、`read.html`、`learn/index.zh.html`、`assets/catalog.js` 和 `assets/search/*.js`。构建会为脚本和样式生成版本号。这 7 份索引只在使用搜索时加载。
 - 提交前运行 `node build.mjs --check` 和 `node --test scripts/*.test.mjs`。前者检查内部跳转、题号、外链格式与生成文件一致性。外链格式检查无法判断第三方网站的网络可用性或授权情况。
