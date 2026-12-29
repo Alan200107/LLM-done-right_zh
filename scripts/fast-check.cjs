@@ -65,6 +65,8 @@ async function test([label, engine, options], desktop) {
     assert.match(await get('#offline a').getAttribute('href'),/\/archive\/refs\/heads\/main\.zip$/);
     await click('#offline summary');
     await click('#entry summary');
+    assert.match(await get('#entry details p').innerText(),/0\.2.*3×4.*在 1 处为 4/);
+    assert.equal(await page.locator('article input:checked').count(),0);
     await click('#entry label');
     assert.equal(await page.locator('#entry details[open]').count(),0);
     await page.reload();
@@ -122,6 +124,58 @@ async function test([label, engine, options], desktop) {
     await get('#g-fit input:checked').waitFor();
     assert.equal(await page.locator('article input:checked').count(),5);
     assert.deepEqual(await oldBook(),original);
+    // Old checks and backups predate the four corrections. A confirmed check
+    // must survive re-import of an old backup, even after a fresh page load.
+    const legacy = {...record,checked:['cache','step','identify','witness','pairs','g-debug']};
+    const merge = async data => {
+      await upload(Buffer.from(JSON.stringify(data)));
+      await page.waitForFunction(()=>document.querySelector('#backup-result').textContent.startsWith('已合并'));
+    };
+    await page.evaluate(()=>localStorage.setItem('llm-done-right.fast.v1.witness','1'));
+    await page.reload();
+    await get('#recheck a[href="#witness"]').waitFor();
+    assert(!await get('#witness input').isChecked());
+    assert.equal(await get('#recheck a[href="#cache"]').isVisible(),false);
+    await click('#intro details summary');
+    await upload(Buffer.from(JSON.stringify({...legacy,confirmed:['entry']})));
+    await page.waitForFunction(()=>document.querySelector('#backup-result').textContent.includes('格式'));
+    assert(!await get('#pairs input').isChecked());
+    await merge(legacy);
+    assert.equal(await page.locator('#recheck a:visible').count(),4);
+    assert.equal(await page.locator('article input:checked').count(),7);
+    assert.equal(await get('#bar').getAttribute('value'),'7');
+    for(const id of ['cache','step','identify','witness']){
+      assert(!await get('#'+id+' input').isChecked());
+      assert.match(await get('#'+id+' > strong').innerText(),/待重测/);
+    }
+    await click('#recheck a[href="#witness"]');
+    assert.equal(await page.locator('#witness details[open]').count(),0);
+    await click('#witness summary');
+    assert.match(await get('#witness details p').innerText(),/第 2 步已不等价.*第 3 步才错/);
+    assert(!await get('#witness input').isChecked());
+    await click('#witness label');
+    assert.equal(await page.locator('#witness details[open]').count(),0);
+    await page.reload();
+    await get('#witness input:checked').waitFor();
+    await click('#intro details summary');
+    await merge(legacy);
+    assert(await get('#witness input').isChecked());
+    const revisedDownload = page.waitForEvent('download');
+    await click('#save-fast');
+    const revised = JSON.parse(await readFile(await (await revisedDownload).path()));
+    assert.deepEqual(revised.confirmed,['witness']);
+    assert(legacy.checked.every(id=>revised.checked.includes(id)));
+    await click('#witness label');
+    await page.reload();
+    assert(!await get('#witness input').isChecked());
+    await merge(revised);
+    assert(await get('#witness input').isChecked());
+    assert.equal(await page.locator('#recheck a:visible').count(),3);
+    assert.deepEqual(await oldBook(),original);
+    await click('.weekLinks a[href="#two-weeks"]');
+    await click('#two-weeks a[href="#pairs"]');
+    assert.equal(new URL(page.url()).hash,'#pairs');
+    assert.equal(await page.locator('#pairs details[open]').count(),0);
     await click('#pairExercise > summary');
     assert.equal(await page.locator('#pairs #pairExercise details[open]').count(),0);
     await click('#pairExercise details summary');
@@ -223,7 +277,7 @@ async function test([label, engine, options], desktop) {
       await clean.close();
     }
     assert.deepEqual(errors,[]);
-    console.log(label, '通过快速路线、核对折叠、跨页记录、原教材书签回跳');
+    console.log(label, '通过快速路线、旧勾选重测与备份合并、核对折叠、跨页记录、原教材书签回跳');
     return backup;
   } finally {
     await browser.close();

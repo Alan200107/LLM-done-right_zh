@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="../assets/theme.css">
   <script src="../assets/theme.js"></script>
   <script defer src="fast-data.js?v=positions1"></script>
-  <script defer src="fast.js?v=offline1"></script>
+  <script defer src="fast.js?v=recheck1"></script>
 </head>
 <body>
 <header><div class="wrap"><a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">LLM 数学原理</a><a href="../index.html#plan">全书精编</a><button data-theme-switch>切换主题</button></div></header>
@@ -39,6 +39,7 @@
     <div class="toggle"><label for="track">我的实操路线</label><select id="track"><option value="gpt">A · 微型 GPT</option><option value="proof" selected>B · 首错研究</option><option value="both">A + B · 都做</option></select></div>
     <div class="toggle"><b id="progress" role="status">正在载入单元</b><a id="resume" href="#start">继续学习 →</a></div>
     <progress id="bar" aria-label="快速路线已完成单元"></progress>
+    <p id="recheck" hidden><strong>待重测</strong>　这些题修正了条件或答案。旧勾选没有题目版本，已保留记录，暂不计入完成数。请关掉答案独立复核，能解释变式后再勾选。<br></p>
     <p class="meta" id="storage">切换路线保留所有勾选。进度保存在此浏览器，单独备份。单元里的教材链接会另开页面。</p>
     <details><summary>备份或合并快线进度</summary>
       <p>导出两条路线和共同练习的勾选。导入只补勾选，不同步取消操作，也不切换当前路线。选「A + B」查看全部。<a href="../read.html#backup">原书记录另行备份</a>，两份 JSON 不能混用。无自动云同步。</p>
@@ -64,14 +65,14 @@
   <h3>第一周 · 写出预测，再让代码出一次错</h3>
   <dl class="agenda">
     <div data-units="entry loss python"><dt>周一 · 70 分</dt><dd><a href="#entry">闭卷诊断 20</a> ＋ <a href="#loss">损失 25</a> ＋ <a href="#python">Python 25</a>。只剩 20 分钟就先做诊断。</dd></div>
-    <div data-units="mask mask-test rope cache"><dt>周二 · 90 分</dt><dd><a href="#mask">掩码与泄漏 45</a> ＋ <a href="#rope">位置与缓存 45</a>。只改未来输入，核对前缀。</dd></div>
-    <div data-units="residual norm step batch"><dt>周四 · 90 分</dt><dd><a href="#residual">残差与归一化 45</a> ＋ <a href="#step">步长与微批 45</a>。手算一次更新。</dd></div>
+    <div data-units="mask mask-test rope cache"><dt>周二 · 90 分</dt><dd><a href="#mask">掩码 25</a> ＋ <a href="#mask-test">泄漏 20</a> ＋ <a href="#rope">位置 25</a> ＋ <a href="#cache">缓存 20</a>。只改未来输入，核对前缀。</dd></div>
+    <div data-units="residual norm step batch"><dt>周四 · 90 分</dt><dd><a href="#residual">残差 25</a> ＋ <a href="#norm">归一化 20</a> ＋ <a href="#step">步长 25</a> ＋ <a href="#batch">微批 20</a>。手算一次更新。</dd></div>
     <div class="long" data-lab="decoder"><dt>周末 A · 210 分</dt><dd><a href="#gpt">做微型 GPT</a>。先写错位和掩码，再跑 CPU 训练、生成与泄漏测试。只做 B 可留空。</dd></div>
   </dl>
   <h3>第二周 · 用同一批样本核对结论</h3>
   <dl class="agenda">
-    <div data-units="groups leak bt identify"><dt>周一 · 90 分</dt><dd><a href="#groups">分组与泄漏 45</a> ＋ <a href="#bt">偏好比较 45</a>。写出哪两组数据不能直接比较。</dd></div>
-    <div data-units="votes witness select pairs"><dt>周二 · 90 分</dt><dd><a href="#votes">投票与反例 45</a> ＋ <a href="#select">候选上限 25</a> ＋ <a href="#orderExercise">同题配对 20</a>。区分换顺序和模型改进。</dd></div>
+    <div data-units="groups leak bt identify"><dt>周一 · 90 分</dt><dd><a href="#groups">分组 25</a> ＋ <a href="#leak">泄漏 20</a> ＋ <a href="#bt">偏好比较 25</a> ＋ <a href="#identify">排名反转 20</a>。写出哪两组数据不能直接比较。</dd></div>
+    <div data-units="votes witness select pairs"><dt>周二 · 90 分</dt><dd><a href="#votes">投票 25</a> ＋ <a href="#witness">首错 20</a> ＋ <a href="#select">候选上限 25</a> ＋ <a href="#pairs">同题配对 20</a>。区分换顺序和模型改进。</dd></div>
     <div data-units="repair speak"><dt>周五 · 50 分</dt><dd><a href="#repair">排错 30</a> ＋ <a href="#speak">口述 20</a>。保留一条修复前失败、修复后通过的测试。</dd></div>
     <div class="long" data-lab="coding"><dt>周末 B · 240 分</dt><dd><a href="#lab">做首错定位</a>。交一个真值反例、批处理函数和同池比较。只做 A 可留空。</dd></div>
   </dl>

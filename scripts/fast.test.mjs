@@ -80,8 +80,10 @@ test('The optional fortnight schedule reuses all existing slots once with unchan
   const core = [...units.warmup,...units.lessons];
   const minutes = new Map(core.map(([id,m]) => [id,m]));
   const scheduled = [];
-  for (const [,ids,duration] of agenda.matchAll(/data-units="([^"]+)"><dt>[^<]*· (\d+) 分/g)) {
+  for (const [,ids,duration,row] of agenda.matchAll(/data-units="([^"]+)"><dt>[^<]*· (\d+) 分<\/dt><dd>(.*?)<\/dd>/g)) {
     const day = ids.split(' ');
+    const links = [...row.matchAll(/href="#([^"]+)">[^<]* (\d+)<\/a>/g)];
+    assert.deepEqual(links.map(([,id,m])=>[id,+m]),day.map(id=>[id,minutes.get(id)]));
     scheduled.push(...day);
     assert.equal(day.reduce((n,id) => n+minutes.get(id),0), +duration);
     assert.ok(+duration<=90);
