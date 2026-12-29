@@ -187,7 +187,8 @@ const lessons=chapters.map(({n})=>{
     for(const part of [task,...steps])assert.equal(part.split('```').length%2,1,file+' 代码块未闭合');
   }
   const p=c.project;
-  words(p.brief,p.prompt,...p.steps,...p.checks,...p.solution);
+  assert(Array.isArray(p.review)&&p.review.length===3,file+' 评审追问、提示与解析');
+  words(p.brief,p.prompt,...p.steps,...p.checks,...p.solution,...p.review);
   assert(p.steps.length>=3&&p.checks.length===4&&p.solution.length>=3,file+' 验收项');
   assert.equal(c.interview.length,3,file);
   for(const [t,a] of c.interview)words(t,a);

@@ -567,7 +567,7 @@ test('all 252 practice routes render with source links, closed solutions and cha
     }
     if(k===7){
       assert.equal((html.match(/data-check=/g)||[]).length,4);
-      assert.match(html,/复制完整任务[^]*导出我的实战报告[^]*参考报告/);
+      assert.match(html,/复制完整任务[^]*实验记录[^]*验收清单 · 含预期结果[^]*评审追问[^]*提示 · 从哪里查起[^]*核对评审思路[^]*导出我的实战报告[^]*参考报告/);
     }
     if(k===8)assert.equal((html.match(/class="round"/g)||[]).length,3);
   }
@@ -583,4 +583,35 @@ test('hand calculations used in causal attention, cached attention and quantizat
   const loss=(a,b)=>4*a*a+2*a*b+b*b;
   assert.ok(Math.abs(loss(.2,-.2)-.12)<1e-12);
   assert.ok(loss(.2,-.5)>loss(.2,0));
+});
+
+test('project handoffs withhold grading material and exported reports separate reference values from observations',async()=>{
+  const {ctx,run}=context();
+  let copied,download,stored=null;
+  const shell={},nav={clientWidth:800,querySelector:()=>({offsetLeft:0,offsetWidth:80})};
+  Object.assign(ctx,{
+    key:'test',localStorage:{getItem:()=>stored,setItem:(_,v)=>{stored=v}},
+    $:()=>null,reading:{querySelector:s=>s==='.course'?shell:nav},
+    navigator:{clipboard:{writeText:s=>{copied=s}}},
+    Blob,URL:{createObjectURL:blob=>{download=blob;return 'blob:report'}},setTimeout:()=>{},
+    num:n=>String(n).padStart(2,'0')
+  });
+  ctx.document.createElement=()=>({click(){}});
+  run(read('assets/problems.js'));run(read('assets/course.js'));
+  run('let view');
+  const click=act=>shell.onclick({target:{closest:()=>({dataset:{act}})}});
+  for(let n=1;n<=28;n++){
+    const p=run("view='work-"+n+"-7';Course.mount();problems["+(n-1)+"].project");
+    const edit=(field,value)=>shell.oninput({target:{dataset:{field},value,hasAttribute:()=>false}});
+    edit('more','我的测量 '+n);edit('note','我的决策 '+n);
+    copied=download=null;
+    await click('copy');
+    for(const part of [p.brief,...p.steps,p.prompt])assert.ok(copied.includes(part),n+' missing assignment');
+    for(const part of [...p.checks,...p.review,...p.solution,'我的测量','我的决策'])assert.ok(!copied.includes(part),n+' leaked '+part);
+    await click('download');
+    const md=await download.text();
+    for(const part of ['我的测量 '+n,'我的决策 '+n,'含题设参考值',p.review[0],...p.checks])assert.ok(md.includes(part),n+' missing report field');
+    assert.ok(!md.includes(p.review[2]));
+    assert.ok(run("Course.index").some(r=>r.dest==='work-'+n+'-7'&&r.meta.includes(p.review[0].toLowerCase())));
+  }
 });

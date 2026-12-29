@@ -15,7 +15,7 @@ const Course=(()=>{
   const lesson=n=>problems[n-1];
   const title=(n,k)=>k===0?lesson(n).title:k<7?lesson(n).tasks[k-1][0]:k===7?lesson(n).title:lesson(n).interview[0][0];
   const rows=problems.flatMap((c,i)=>stages.map((type,k)=>{
-    const detail=k===0?c.quiz.map(x=>x[0]):k===7?[c.project.brief]:k===8?c.interview.map(x=>x[0]):[c.tasks[k-1][2]];
+    const detail=k===0?c.quiz.map(x=>x[0]):k===7?[c.project.brief,c.project.review[0]]:k===8?c.interview.map(x=>x[0]):[c.tasks[k-1][2]];
     const n=i+1,t=title(n,k);
     return {id:idFor(n,k),n,k,t,search:[t,type,catalog[i].name,c.title,...detail].join(' ').toLowerCase()};
   }));
@@ -119,7 +119,7 @@ const Course=(()=>{
   }
   const notes={
     bank:'每题都可以分两次取提示，核对分步解析后再挑战变式。也可以继续做原教材的 336 道自测。',
-    jobs:'选一条项目路线，逐章验证并导出技术报告。案例与业务指标均为教学模拟，所有代码都可以委托 Codex。',
+    jobs:'选一条项目路线，先预判，再让 Codex 实现。亲自核对结果、回答评审追问，最后导出报告。案例与业务指标均为教学模拟。',
     mock:'每章三轮。先口述判断依据，再展开回答要点。记录容易被追问的假设。',
     drills:'按本机日历复习。自评后安排下一轮，重做时先隐藏旧答案。'
   };
@@ -207,7 +207,7 @@ const Course=(()=>{
     return '<div class="questionBody">'+fmt(q)+'</div>'+draft('我的作答','先写判断、关键计算和一个能推翻它的测试。也可以先在纸上推导。')+
       reveal('提示 1　从哪里入手',fmt(h1))+reveal('提示 2　关键步骤',fmt(h2))+
       references(n,section)+
-      reveal('查看分步解析',steps(solution)+'<div class="pitfall"><b>容易遗漏的条件</b>'+fmt(trap)+'</div>','answer')+
+      reveal('查看分步解析',steps(solution)+'<div class="pitfall"><b>误区与适用边界</b>'+fmt(trap)+'</div>','answer')+
       box('换一个条件',fmt(alt)+draft('我的预测','哪些量会变？原结论还成立吗？','more')+
       reveal('核对变式答案',fmt(extra),'answer'),'variant')+
       reveal('让 Codex 做一次独立验证',fmt('把题面和自己的预期结果分别保存。可以先让 Codex 构造一个最小样例，再比较你的预测。')+control('copy','复制验证任务'))+
@@ -218,10 +218,12 @@ const Course=(()=>{
     return '<small class="sim">教学模拟 · 请把实际测量和题设数据分开</small><div class="questionBody">'+fmt(p.brief)+'</div>'+
       box('需要交付什么',steps(p.steps))+
       draft('运行前的预判','哪些结果会支持你的判断？什么情况下一定不能发布？')+
-      box('委托 Codex 实现','<p>复制任务到你的编程环境，使用题设或合成数据。本站不执行代码。</p><div class="promptText">'+esc(p.prompt)+'</div>'+control('copy','复制完整任务','primary'))+
-      reveal('展开验收清单 · 含预期结果','<div id="checks">'+p.checks.map((s,i)=>'<label><input type="checkbox" data-check="'+i+'" '+(checks[i]?'checked':'')+'><span>'+esc(s)+'</span></label>').join('')+'</div><small id="countChecks"></small>')+
+      box('委托 Codex 实现','<p>复制题面、交付要求和下方指令到编程环境。验收清单和参考答案留给你独立核对。本站不执行代码。</p><div class="promptText">'+esc(p.prompt)+'</div>'+control('copy','复制完整任务','primary'))+
       draft('实验记录','环境和复现命令、对照组、实际指标、失败样本和原因。未测量请写明。','more')+
-      draft('决策与边界','给出采用、暂缓或回滚的理由。哪些结论仍需要证据？','note')+
+      reveal('展开验收清单 · 含预期结果','<div id="checks">'+p.checks.map((s,i)=>'<label><input type="checkbox" data-check="'+i+'" '+(checks[i]?'checked':'')+'><span>'+esc(s)+'</span></label>').join('')+'</div><small id="countChecks"></small>')+
+      reveal('评审追问 · 做完原任务再展开',fmt(p.review[0])+
+        reveal('提示 · 从哪里查起',fmt(p.review[1]))+reveal('核对评审思路',fmt(p.review[2]),'answer'))+
+      draft('决策与边界','先说明原任务的决策，再回答追问。哪些证据会让你改变决定？','note')+
       control('download','导出我的实战报告 .md')+
       reveal('对照参考报告与决策理由',steps(p.solution),'answer')+grading();
   }
@@ -263,13 +265,15 @@ const Course=(()=>{
   }
   function promptFor({n,k}){
     const c=lesson(n);
-    return k===7?['模拟任务',c.project.brief,...c.project.steps,c.project.prompt,'逐项核验',...c.project.checks].join('\n\n'):
+    return k===7?['模拟任务',c.project.brief,...c.project.steps,c.project.prompt,
+      '请独立推导预期或构造参考实现，记录复现命令、边界测试和失败样例。区分题设、计算结果、实测与待验证项，只使用题设或合成数据。'].join('\n\n'):
       ['请独立验证下面的问题。先写出前提、手算预期和可证伪条件，再用最小可运行示例、边界输入与反例交叉核对。避免仅用同一实现做期望值。报告复现命令和实际运行结果，未执行的明确标注。',c.tasks[k-1][2],c.tasks[k-1][7]].join('\n\n');
   }
   function report(n){
     const c=lesson(n),p=c.project,r=rec(idFor(n,7));
     const md=['# 第 '+n+' 章 · '+c.title,'## 模拟任务',p.brief,'## 预判',r.draft||'未填写','## 实验记录',r.more||'未测量','## 逐项验收',
-      p.checks.map((x,i)=>'- ['+(r.checks?.[i]?'x':' ')+'] '+x).join('\n'),'## 决策与边界',r.note||'未填写'].join('\n\n');
+      '以下含题设参考值，勾选仅表示已自行核对。实测数据见实验记录。',
+      p.checks.map((x,i)=>'- ['+(r.checks?.[i]?'x':' ')+'] '+x).join('\n'),'## 评审追问',p.review[0],'## 决策与边界',r.note||'未填写'].join('\n\n');
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}));
     a.download='LLM-实战报告-'+num(n)+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
