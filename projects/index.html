@@ -7,13 +7,13 @@
   <title>算法项目实验室 · LLM 数学原理</title>
   <meta name="description" content="审计逻辑推导，检索中文证据。逐题查看模型输出，复算开发集结果，设计独立对照实验。">
   <link rel="icon" href="../assets/icon.svg">
-  <link rel="stylesheet" href="lab.css?v=paired1">
+  <link rel="stylesheet" href="lab.css?v=audit1">
   <link rel="stylesheet" href="../assets/theme.css">
   <script src="../assets/theme.js"></script>
-  <script defer src="pilot.js?v=paired1"></script>
+  <script defer src="pilot.js?v=audit1"></script>
   <script defer src="docs.js"></script>
   <script defer src="live.js"></script>
-  <script defer src="lab.js?v=paired1"></script>
+  <script defer src="lab.js?v=audit1"></script>
 </head>
 <body>
 <header><div class="wrap">
@@ -78,6 +78,19 @@
     <p class="meta">若两条并列且仅一条有效，均匀抽取贡献 0.5 道期望正确数。分数取自快照，分类器保留六位小数。两个模型的分数未经统一校准。</p>
   </div>
   <p class="call">Qwen3 有 15 题最高分并列，其中 10 题好坏混在一起。若只改为并列均匀抽取，交对数的期望从 8 变成 9⅓，分类器仍为 9。仅凭这批题，不能判定谁更会选答案。</p>
+  <div class="demo" id="sensitivity">
+    <h3>同一组推导，换个次序就会选对吗？</h3>
+    <p>每次只改一个条件，仍按原 18 题配对。字符模型只训练一次。Qwen3 只回放存档分数，不能用于新变量名。这里固定阈值和同分取首条的规则，独立于上方滑块。</p>
+    <div class="toggle"><label for="policy">选答策略</label><select id="policy">
+      <option value="qwen_cache">Qwen3 缓存 · 强制选</option><option value="qwen_cache@0.5">Qwen3 缓存 · 0.5</option>
+      <option value="surface">字符分类 · 强制选</option><option value="surface@0.5">字符分类 · 0.5</option>
+      <option value="vote">末式投票</option>
+    </select></div>
+    <table aria-label="固定策略与原序同题比较"><thead><tr><th>唯一改动</th><th>对 / 错 / 拒</th><th>错→对</th><th>对→错</th><th>换选项</th></tr></thead><tbody id="sensitivityRows"></tbody></table>
+    <p id="thresholdNote" aria-live="polite"></p><p id="detection" class="meta"></p>
+    <div class="actions"><button id="inspectTie">看题 2 · 同分</button><button id="inspectVote">看题 3 · 重复</button><a href="fast.html#orderExercise">先独立手算 →</a></div>
+    <p class="meta">“换选项”统计选中 ID 改变，包括同对或同错。倒序只反转题内候选。重复在末尾再加一份末条，去重按整条推导留首次。改名用 A→B、…、Z→A 的一一对应。三组模板只用于排错。</p>
+  </div>
   <details><summary>接下来由你完成的实验</summary>
     <ol>
       <li>先手查 12 条链，按“过程错但结论对”“末式也错”“全对”各取 4 条。写出反例或穷举依据，对照检查器。</li>

@@ -105,6 +105,28 @@ async function test([label, engine, options], desktop) {
     assert.equal(await pairs.locator('#revisit button').count(),3);
     assert(await pairs.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await pairs.close();
+    await click('#orderExercise > summary');
+    assert.equal(await page.locator('#orderExercise details[open]').count(),0);
+    const proofTab = ctx.waitForEvent('page');
+    await click('#orderExercise a[href="index.html#sensitivity"]');
+    const proof = await proofTab;
+    await proof.locator('#sensitivityRows tr').first().waitFor();
+    const policy = proof.locator('#policy');
+    assert.match(await proof.locator('#sensitivityRows tr').nth(1).innerText(),/11 \/ 7 \/ 0/);
+    await policy.selectOption('surface@0.5');
+    assert.equal(await proof.locator('#sensitivityRows tr').count(),5);
+    assert.match(await proof.locator('#sensitivityRows tr').last().innerText(),/0 \/ 0 \/ 18/);
+    await policy.selectOption('vote');
+    await proof.locator('#inspectVote').click();
+    assert.match(await proof.locator('#position').innerText(),/题 3\/18/);
+    await proof.locator('#inspectTie').click();
+    await proof.locator('[data-step="1"]').click();
+    assert.match(await proof.locator('#explain').innerText(),/答对了/);
+    assert(await proof.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await proof.goto(new URL('projects/fast.html#orderExercise',base).href);
+    await proof.locator('#pairs #orderExercise[open]').waitFor();
+    assert.equal(await proof.locator('#orderExercise details[open]').count(),0);
+    await proof.close();
     await click('[data-theme-switch]');
     assert.equal(await page.evaluate(()=>{
       document.querySelectorAll('details').forEach(d=>d.open=true);

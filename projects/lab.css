@@ -84,6 +84,15 @@ footer{border-top:1px solid var(--line);padding:18px 0 36px;font-size:14px}foote
 #hits a{font-size:15px}
 #explain strong{display:block;margin-bottom:6px}
 #paired,#case{scroll-margin-top:22px}
+#sensitivity{scroll-margin-top:22px}
+#sensitivity .toggle{margin-top:15px}
+#sensitivityRows tr:first-child{font-weight:650;color:var(--green)}
+#sensitivityRows td:nth-child(2){white-space:nowrap}
+@media(max-width:440px){
+ #sensitivity table,#sensitivity th{font-size:12px}
+ #sensitivity th,#sensitivity td{padding-inline:2px}
+ #policy{font-size:15px}
+}
 #pairRows tr:first-child{font-weight:650;color:var(--green)}
 #pairRows td:last-child{white-space:nowrap}
 @media(max-width:420px){

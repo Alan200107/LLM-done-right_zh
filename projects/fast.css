@@ -7,7 +7,8 @@ article strong{color:var(--warm);font-size:14px}
 article details{margin-top:6px;border:0}
 article summary{font-size:15px;padding:8px 0}
 article details p{background:var(--tint);border-radius:6px;padding:14px;font-size:15px}
-#pairExercise{border-top:1px solid var(--line)}
+#pairExercise,#orderExercise{border-top:1px solid var(--line);scroll-margin-top:20px}
+#orderExercise pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #pairExercise p+p{margin-top:6px}
 #pairExercise table{font-size:14px}
 article .actions{margin:0;min-height:42px}

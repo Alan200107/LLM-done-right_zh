@@ -69,6 +69,48 @@
   $('cut').oninput = $('tie').onchange = simulate;
   simulate();
 
+  function showSensitivity(policy) {
+    const cases = pilot.logic.sensitivity;
+    const names = {original:'原序',reverse:'倒序',repeat_last:'重复末条',deduplicate:'去重',rename:'改名'};
+    const rows = [], moves = [];
+    for (const [key, label] of Object.entries(names)) {
+      const stats = cases[key].methods[policy];
+      if (!stats) continue;
+      const tr = el('tr',''), m = stats.matrix;
+      for (const item of [label,[stats.correct,stats.wrong,stats.rejected].join(' / '),
+                         m.wrong.correct,m.correct.wrong,stats.changed_picks.length]) tr.append(el('td',item));
+      rows.push(tr);
+      moves.push(m.correct.rejected+m.wrong.rejected+m.rejected.correct+m.rejected.wrong);
+    }
+    $('sensitivityRows').replaceChildren(...rows);
+    const name = policy.split('@')[0];
+    const d = cases.original.diagnostics[name];
+    const base = cases.original.methods[policy];
+    const unchanged = moves.every(n=>!n) ? '各扰动均无新增或解除拒答。' : '';
+    $('thresholdNote').textContent = '原序有 ' + base.tied + ' 题并列最高，其中 ' + base.mixed + ' 题混有对错。' + unchanged;
+    if (d) {
+      const effect = cases.original.threshold_effect[name];
+      $('thresholdNote').textContent += '另将原序强制选答改成阈值 0.5，' + effect.correct.rejected +
+        ' 题从对转拒，' + effect.wrong.rejected + ' 题从错转拒。';
+      $('detection').textContent = '按原 72 条链，首错或全对命中 ' + d.hits + '/72，错误链定位 ' +
+        d.bad_hits + '/51，中途错但末式对的链定位 ' + d.right_end_hits + '/30。' +
+        (name==='surface' ? '改名后分数和首错预测都没变。' : '倒序只改变并列时取哪条，不重新调用模型。');
+    } else {
+      $('detection').textContent = '末式投票只选链，不预测首错。题 3 的末式依次是 P、~P、P、~P。原序取第一条，追加末条后 ~P 获得三票，改选有错的第二条。';
+    }
+  }
+  if ($('policy') && pilot.logic.sensitivity) {
+    $('policy').onchange = () => showSensitivity($('policy').value);
+    showSensitivity($('policy').value);
+    for (const [id, index] of [['inspectTie',4],['inspectVote',8]]) {
+      $(id).onclick = () => {
+        showChain(index);
+        $('position').closest('.demo').scrollIntoView({block:'start'});
+        choices[0].focus({preventScroll:true});
+      };
+    }
+  }
+
   function chapter([n,i,title]) {
     const a = el('a', n + '.' + i + '　' + title);
     a.href = '../index.html#unit-' + n + '-read-' + i;

@@ -52,6 +52,8 @@ python3 -B projects/math-search/search.py --split dev --mode rerank --submission
 
 ### 先解释一条失败
 
+[第 25 章同题审计](https://alan200107.github.io/LLM-done-right_zh/projects/fast.html#orderExercise)可替换原 20 分钟配对单元。独立手算后在仓库根目录运行 `python3 -B projects/proof-check/sensitivity.py`，再核对[顺序、重复和改名的影响](https://alan200107.github.io/LLM-done-right_zh/projects/index.html#sensitivity)。
+
 原式 `(~P & W) | (~~P & W)` 化为 `W & (~~P | ~~P)`，之后又化为 `(~~P | ~P) & W`，末式是 `W`。取 P=0、W=1，四行真值为 1、0、1、1。第一步漏掉了非 P 的情形，第二步又补回。第一条开发样例中，模型把整条判为全对，并给出 1.00 的自报有效分。
 
 | 开发集，18 题 | 首错或全对判对 | 仅看 51 条错误链 | 强制交对 | 最高分并列题 | 并列均匀抽取时的期望交对数 |

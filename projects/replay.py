@@ -12,6 +12,7 @@ SNAP = HERE / "snapshots"
 sys.path[:0] = [str(HERE / "proof-check"), str(HERE / "math-search")]
 import proofcheck as proof
 import search
+import sensitivity
 import surface
 
 
@@ -49,7 +50,7 @@ def logic_demo(directory):
         pred = [s[row["id"]] for s in scores]
         cases.append(dict(**row, **gold, predicted=[p["first_error"] for p in pred],
                           scores=[round(p["score"], 6) for p in pred]))
-    return {"runs": runs, "cases": cases}
+    return {"runs": runs, "cases": cases, "sensitivity": sensitivity.audit(weights)["cases"]}
 
 
 def search_demo(directory):

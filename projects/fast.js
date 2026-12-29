@@ -56,7 +56,11 @@
       label.prepend(check);
       controls.append(label);
       article.append(h, create('p',task), variant, reveal, controls);
-      if (id === 'pairs' && $('pairExercise')) article.insertBefore($('pairExercise'), controls);
+      if (id === 'pairs') {
+        for (const extra of ['pairExercise','orderExercise']) {
+          if ($(extra)) article.insertBefore($(extra), controls);
+        }
+      }
       $(group).append(article);
       slots.push({check, key, id, minutes, title, route:routes[group]});
       check.onchange = () => {
@@ -79,6 +83,7 @@
   }
   function jump() {
     const id = location.hash.slice(1);
+    if (['pairExercise','orderExercise'].includes(id) && $(id)) $(id).open = true;
     const desired = id === 'gpt' ? 'gpt' : id === 'lab' ? 'proof' : slots.find(s=>s.id===id)?.route;
     if (desired && track.value !== 'both' && track.value !== desired) choose(desired);
     if (id) $(id)?.scrollIntoView();

@@ -7,11 +7,11 @@
   <title>数学研究者快速路线 · LLM 数学原理</title>
   <link rel="icon" href="../assets/icon.svg">
   <link rel="stylesheet" href="lab.css">
-  <link rel="stylesheet" href="fast.css?v=paired1">
+  <link rel="stylesheet" href="fast.css?v=audit1">
   <link rel="stylesheet" href="../assets/theme.css">
   <script src="../assets/theme.js"></script>
   <script defer src="fast-data.js"></script>
-  <script defer src="fast.js?v=paired1"></script>
+  <script defer src="fast.js?v=audit1"></script>
 </head>
 <body>
 <header><div class="wrap"><a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">LLM 数学原理</a><a href="../index.html#plan">全书精编</a><button data-theme-switch>切换主题</button></div></header>
@@ -58,7 +58,7 @@
   <p>聚焦注意力、优化、数据切分和推理评测。每章先用 25 分钟手算，再用 20 分钟排错。精编实战已有同类记录时，拿自己的答案复核即可。</p>
   <div id="lessons"></div>
   <details id="pairExercise">
-    <summary>研究变式 · 重排有没有帮忙？与上面主问题二选一</summary>
+    <summary>研究变式 A · 重排有没有帮忙？可替换本单元主问题</summary>
     <p>占用本单元原有的 20 分钟。先不看回放。比较同一道题两种方案的参考小节排名。每题的 20 个候选完全相同，允许改序。参考节是编者给出的弱标签，其他小节可能同样能解题。</p>
     <table aria-label="四题开发样本的参考节排名">
       <thead><tr><th>回放题号</th><th>题 2</th><th>题 11</th><th>题 22</th><th>题 4</th></tr></thead>
@@ -72,6 +72,19 @@
       <p>首位一增一减，两题状态不变。固定池上限为 3/4。四项变化依次为 1−1/4、1/10−1、1/5−0、0。和为 0.05，除以 4 得 +0.0125。换掉文档后覆盖不变，候选集合却变了，只能作检索系统比较。没排中来源不代表答案一定错，同章题可能相关。这四题是特选例子，不能代替全部 24 题。</p>
       <p><a href="index.html#paired" target="_blank" rel="noopener">核对 24 题配对报告与逐题回放 ↗</a></p>
     </details>
+  </details>
+  <details id="orderExercise">
+    <summary>研究变式 B · 先错后对与同分选择</summary>
+    <p>本题与配对主问题、研究变式 A 三选一，共用 20 分钟和原勾选。符号 ~ 表示非。原式 P，甲链为 ~~P → P → ~~P，乙链为 ~P → P → ~~P。假设两条链的有效分均为 0.4，并列取靠前者。</p>
+    <p><strong>手算 7 分钟　</strong>分别令 P 为 0、1，标出两条链的首错。先按甲乙，再按乙甲，记录强制选答与阈值 0.5 的结果。P 全部改名为 Q 后呢？</p>
+    <p><strong>复算 8 分钟　</strong>从仓库根目录运行下方命令。对比倒序后选项改变数与交对数，检查重复末条后准确率的分母。手机上可直接用下方回放。</p>
+    <pre>python3 -B projects/proof-check/sensitivity.py</pre>
+    <p><strong>闭卷讲 5 分钟　</strong>同分时怎样区分模型改进与顺序变化？全拒答为什么不能算百分之百准确？</p>
+    <details><summary>写完再核对</summary>
+      <p>甲每步等价。乙在第 1 步就出错，比如 P=0 时真值为 0、1、0、0。两条末式都对。强制选答从对变错，0.5 时两次都拒答，接单准确率的分母为零。合法改名保持标签不变。例中的 0.4 是设定值。</p>
+      <p>真实开发题 2 的缓存分数为 1、0、1、1。首错编号为 1、3、0、0。倒序后由第一条改成第四条，分数完全没变。追加一次末条会改变计票权重，按出现次数计分时也会改变分母。</p>
+    </details>
+    <p><a href="index.html#sensitivity" target="_blank" rel="noopener">查看 18 题的同题审计 ↗</a></p>
   </details>
 </section>
 <section id="gpt" hidden>
@@ -99,6 +112,7 @@ python3 -B projects/first-lab/lab.py run</pre>
   <details><summary>理论 · 补足一个用到的定理</summary>
   <p>校准与对数损失回看<a href="../index.html#unit-2-proof">第 2 章</a>。表示瓶颈看<a href="../index.html#unit-4-proof">第 4 章</a>。估计偏差看<a href="../index.html#unit-25-proof">第 25 章</a>。每次选一条证明，花 25 分钟找出假设在哪里用到，删去它尝试构造反例。</p></details>
   <details><summary>研究 · 让新实验推翻自己的解释</summary>
+  <p><a href="#orderExercise">手算同分选择与重复候选</a>，可替换同一配对单元的主问题或重排变式，三选一共用 20 分钟。</p>
   <p><a href="#pairs">20 分钟手算重排的同题差值</a>，可替换第 25 章的配对练习，两题共用该单元原有的勾选和时间。</p>
   <p>用 30 分钟读<a href="../index.html#unit-17-read">第 17 章</a>的干预例子，写出一条可被否证的假设。可再看<a href="../index.html#unit-10">第 10 章</a>和<a href="../index.html#unit-16">第 16 章</a>。完整的<a href="index.html#proof">推理验证项目</a>约 25–35 小时，<a href="index.html#search">证据检索项目</a>约 18–25 小时，均按需选择。</p></details>
   <details><summary>面试 · 用一个错误样例回答追问</summary>
