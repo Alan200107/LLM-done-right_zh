@@ -2,7 +2,10 @@
 const {chromium, webkit, devices} = require('playwright');
 const assert = require('node:assert/strict');
 const {readFile} = require('node:fs/promises');
-const base = new URL(process.argv[2] || 'http://127.0.0.1:8000/');
+const {pathToFileURL} = require('node:url');
+const base = process.argv[2]==='--offline' ? new URL('../',pathToFileURL(__filename)) :
+  new URL(process.argv[2] || 'http://127.0.0.1:8000/');
+const offline = base.protocol==='file:';
 const cases = [
   ['Chrome', chromium, {viewport:{width:1366,height:860}}],
   ['Android', chromium, devices['Pixel 7']],
@@ -14,15 +17,25 @@ async function test([label, engine, options], desktop) {
     {executablePath:process.env.CHROME_PATH} : {});
   try {
     const errors = [];
-    const ctx = await browser.newContext({...options, locale:'zh-CN'});
+    const settings = {...options, locale:'zh-CN', offline};
+    const ctx = await browser.newContext(settings);
+    if (offline) ctx.on('request', req => {
+      if (/^https?:/.test(req.url())) errors.push(req.url());
+    });
     ctx.setDefaultTimeout(15000);
     ctx.on('weberror', e => errors.push(e.error().message));
     const page = await ctx.newPage();
     const get = s => page.locator(s).first();
     const go = path => page.goto(new URL(path,base).href, {waitUntil:'domcontentloaded',timeout:35000});
     const click = async s => options.hasTouch ? get(s).tap() : get(s).click();
+    if (offline) {
+      await go('index.html');
+      assert.equal(await page.evaluate(()=>navigator.onLine),false);
+      await get('a[href$="projects/fast.html"]').waitFor();
+    }
     await go('read.html#c5p7');
     await get('#flag[aria-pressed=false]').waitFor();
+    await get('#p7 math').waitFor();
     await click('#flag');
     await get('#flag[aria-pressed=true]').waitFor();
     await go('index.html#unit-5');
@@ -38,6 +51,19 @@ async function test([label, engine, options], desktop) {
     await get('#entry summary').waitFor();
     assert.equal(await page.locator('article:visible').count(),31);
     assert.equal(await page.locator('details[open]').count(),0);
+    const links = await page.locator('a[data-local]').evaluateAll(nodes=>nodes.map(a=>a.href));
+    assert.equal(links.length,4);
+    if (offline) {
+      const paths = ['tiny-gpt','first-lab'].flatMap(lab=>['README.md','student.py'].map(f=>'projects/'+lab+'/'+f));
+      assert.deepEqual(links, paths.map(p=>new URL(p,base).href));
+      for (const href of links) assert.ok((await readFile(new URL(href))).length);
+    } else if (base.hostname.endsWith('.github.io')) {
+      assert(links.every(url=>url.startsWith('https://github.com/Alan200107/LLM-done-right_zh/')));
+    }
+    await click('.weekLinks a[href="#offline"]');
+    await get('#offline[open]').waitFor();
+    assert.match(await get('#offline a').getAttribute('href'),/\/archive\/refs\/heads\/main\.zip$/);
+    await click('#offline summary');
     await click('#entry summary');
     await click('#entry label');
     assert.equal(await page.locator('#entry details[open]').count(),0);
@@ -51,21 +77,27 @@ async function test([label, engine, options], desktop) {
     await get('#gpt h2').waitFor();
     assert.equal(await page.locator('article:visible').count(),30);
     assert.equal(await get('#track').inputValue(),'gpt');
+    assert.equal(await page.locator('#decoder details[open]').count(),0);
+    await click('#g-data summary');
     await click('#g-data label');
+    assert.equal(await page.locator('#decoder details[open]').count(),0);
     await page.reload();
     await get('#g-data input:checked').waitFor();
     await click('nav a[href="#lab"]');
     await get('#lab h2').waitFor();
     assert(await get('#lab h2').evaluate(el => el.getBoundingClientRect().top < innerHeight));
+    assert.equal(await page.locator('#coding details[open]').count(),0);
+    await click('#spec summary');
     await click('#spec label');
+    assert.equal(await page.locator('#coding details[open]').count(),0);
     const second = await ctx.newPage();
     await second.goto(new URL('projects/fast.html#lab',base).href);
     assert(await second.locator('#spec input').isChecked());
     await second.locator('#verify label').click();
-    await get('#verify input:checked').waitFor({state:'attached'});
+    assert(await second.locator('#verify input').isChecked());
+    // Offline WebKit may not deliver a storage event to the older tab.
+    if (!offline) await get('#verify input:checked').waitFor({state:'attached'});
     await second.close();
-    await get('#track').selectOption('both');
-    assert.equal(await page.locator('article:visible').count(),40);
     const oldBook = () => page.evaluate(()=>Object.fromEntries(Object.entries(localStorage)
       .filter(([key])=>!key.startsWith('llm-done-right.fast.'))));
     const original = await oldBook();
@@ -75,6 +107,9 @@ async function test([label, engine, options], desktop) {
     const backup = await readFile(await (await pending).path());
     const record = JSON.parse(backup);
     assert.deepEqual(record,{format:'llm-fast',version:1,checked:['entry','g-data','spec','verify']});
+    assert(await get('#verify input').isChecked());
+    await get('#track').selectOption('both');
+    assert.equal(await page.locator('article:visible').count(),40);
     await click('#entry label');
     await click('#g-fit label');
     const upload = buffer=>get('#load-fast').setInputFiles({name:'backup.json',mimeType:'application/json',buffer});
@@ -163,6 +198,30 @@ async function test([label, engine, options], desktop) {
     await click('a[href*="jump=fav0"]');
     await get('#flag[aria-pressed=true]').waitFor();
     assert.match(new URL(page.url()).hash,/^#c5p7/);
+    if (offline) {
+      await go('read.html#backup');
+      const download=page.waitForEvent('download');
+      await click('#export');
+      const book=await readFile(await (await download).path());
+      const clean=await browser.newContext(settings);
+      const fresh=await clean.newPage();
+      await fresh.goto(new URL('read.html#backup',base).href);
+      await fresh.locator('#loadFile').setInputFiles({name:'book.json',mimeType:'application/json',buffer:book});
+      await fresh.locator('#merge').click();
+      await fresh.goto(new URL('index.html#unit-5',base).href);
+      assert.equal(await fresh.locator('#plan-note').inputValue(),'只改未来分数');
+      assert(await fresh.locator('#tick-diagnose').isChecked());
+      await fresh.goto(new URL('projects/fast.html#lab',base).href);
+      assert.equal(await fresh.locator('article input:checked').count(),0);
+      await fresh.locator('#load-fast').setInputFiles({name:'fast.json',mimeType:'application/json',buffer:desktop||backup});
+      await fresh.locator('#spec input:checked').waitFor();
+      await fresh.reload();
+      await fresh.locator('#verify input:checked').waitFor();
+      assert.equal(await fresh.locator('article input:checked').count(),4);
+      await fresh.goto(new URL('read.html#c5p7',base).href);
+      await fresh.locator('#flag[aria-pressed=true]').waitFor();
+      await clean.close();
+    }
     assert.deepEqual(errors,[]);
     console.log(label, '通过快速路线、核对折叠、跨页记录、原教材书签回跳');
     return backup;

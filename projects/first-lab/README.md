@@ -8,7 +8,7 @@
 
 ## 第一次打开
 
-下载或克隆整个仓库，保留相邻的 proof-check 目录。在仓库根目录执行，以下命令适用于 macOS 或 Linux。可使用已有的 Python 3.10+ 环境。第一次检查仅需标准库。
+下载或克隆整个仓库，离线时从 `projects/fast.html` 选 B。保留相邻的 `projects/proof-check`，其中的 `proofcheck.py` 和 `surface.py` 用于生成题目和特征。在仓库根目录执行，以下命令适用于 macOS 或 Linux。可使用已有的 Python 3.10+ 环境。第一次检查仅需标准库。
 
 ~~~sh
 python3 -B projects/first-lab/lab.py check
@@ -22,7 +22,7 @@ python3 -B projects/first-lab/lab.py check
 python3 -B -c "import torch; print(torch.__version__, torch.zeros(1).device)"
 ~~~
 
-已有可用环境就继续。若未安装，基础任务仍可独立验收。在有兼容轮子的 Python 环境中可按需单独创建虚拟环境，再在同一终端完成后续任务。
+已有可用环境就继续。若未安装，基础任务仍可独立验收。需要安装时请在联网阶段提前准备。以下为可选的环境配置，离线实操无需执行这些安装命令。
 
 ~~~sh
 python3 -m venv projects/first-lab/.venv

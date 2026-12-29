@@ -6,7 +6,7 @@
 
 ## 从空白开始
 
-在仓库根目录使用能导入 PyTorch 的 Python 3.10+ 环境，只需 CPU。缺依赖时沿用[首错实操的环境准备](../first-lab/#第一次打开)。运行本实操脚本无需联网、API、外部权重或数据。
+解压整个仓库，离线时从 `projects/fast.html` 选 A。在仓库根目录使用能导入 PyTorch 的 Python 3.10+ 环境，只需 CPU。缺依赖时提前按[首错实操的环境准备](../first-lab/README.md#第一次打开)配置。运行本实操脚本无需联网、API、外部权重或数据。
 
 ~~~sh
 python3 -B -c "import torch; print(torch.__version__, torch.zeros(1).device)"
@@ -14,7 +14,7 @@ python3 -B projects/tiny-gpt/lab.py check
 python3 -B projects/tiny-gpt/lab.py run
 ~~~
 
-第一次检查未完成的 TODO 会失败。只修改 student.py。每次先写下张量形状和一条手算预期，再实现、测试、排错。run 先检查，通过才会进行固定的 80 步全批 CPU 更新。可请 Codex 给出失败输入或解释异常，自己完成四个核心函数。
+空白版首次检查应通过数据切分，另 5 项报 NotImplementedError。只修改原目录的 student.py，保留同级的 model.py、checks.py 和 lab.py。每次先写下张量形状和一条手算预期，再实现、测试、排错。run 先检查，通过才会进行固定的 80 步全批 CPU 更新。可请 Codex 给出失败输入或解释异常，自己完成四个核心函数。
 
 | 分钟 | 动手任务 | 验收 |
 | ---: | --- | --- |

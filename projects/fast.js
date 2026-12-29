@@ -9,6 +9,12 @@
   const prefix = 'llm-done-right.fast.v1.';
   const slots = [];
   const track = $('track');
+  if (location.protocol === 'file:' || ['localhost','127.0.0.1','[::1]'].includes(location.hostname)) {
+    for (const link of document.querySelectorAll('a[data-local]')) {
+      link.href = link.dataset.local;
+      link.textContent = link.dataset.local.endsWith('.md') ? '本地说明（末尾含参考）' : '本地学生文件';
+    }
+  }
   const routes = {decoder:'gpt',coding:'proof'};
   const routeKey = prefix + 'selected-track';
   let persistent = true;
@@ -72,18 +78,23 @@
     }
   }
   function refresh() {
-    try { for (const s of slots) s.check.checked = localStorage.getItem(s.key) === '1'; }
-    catch { failed(); }
+    // A failed write makes the on-screen checks the only complete copy.
+    if (persistent) {
+      try {
+        const saved = slots.map(s => localStorage.getItem(s.key) === '1');
+        slots.forEach((s,i) => { s.check.checked = saved[i]; });
+      } catch { failed(); }
+    }
     update();
   }
   function choose(value) {
     track.value = value;
     try { localStorage.setItem(routeKey, value); } catch { failed(); }
-    update();
+    refresh();
   }
   function jump() {
     const id = location.hash.slice(1);
-    if (['pairExercise','orderExercise','two-weeks'].includes(id) && $(id)) $(id).open = true;
+    if (['pairExercise','orderExercise','two-weeks','offline'].includes(id) && $(id)) $(id).open = true;
     const desired = id === 'gpt' ? 'gpt' : id === 'lab' ? 'proof' : slots.find(s=>s.id===id)?.route;
     if (desired && track.value !== 'both' && track.value !== desired) choose(desired);
     if (id) $(id)?.scrollIntoView();
@@ -99,6 +110,8 @@
   } catch { failed(); }
   const message = $('backup-result');
   $('save-fast').onclick = () => {
+    // file: tabs can share storage without delivering a storage event.
+    refresh();
     const data = {format:'llm-fast',version:1,checked:slots.filter(s=>s.check.checked).map(s=>s.id)};
     const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
     const link = create('a');
@@ -126,6 +139,7 @@
       message.textContent = '文件不符合快线 v1 格式，进度未变。请勿导入原书备份。';
       return;
     }
+    refresh();
     let added = 0;
     for (const s of slots) {
       if (!ids.includes(s.id) || s.check.checked) continue;
@@ -141,6 +155,8 @@
     if (event.key === null || event.key.startsWith(prefix)) refresh();
   });
   addEventListener('pageshow', event => { if (event.persisted) refresh(); });
+  addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   addEventListener('hashchange', jump);
   // A second click after collapsing the current fragment emits no hashchange.
   document.addEventListener('click', event => {

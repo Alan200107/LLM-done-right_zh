@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="../assets/theme.css">
   <script src="../assets/theme.js"></script>
   <script defer src="fast-data.js?v=positions1"></script>
-  <script defer src="fast.js?v=weeks1"></script>
+  <script defer src="fast.js?v=offline1"></script>
 </head>
 <body>
 <header><div class="wrap"><a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">LLM 数学原理</a><a href="../index.html#plan">全书精编</a><button data-theme-switch>切换主题</button></div></header>
@@ -28,7 +28,7 @@
   <p class="tag">选学　/　每次 20–30 分钟</p>
   <h1>数学研究者快速路线</h1>
   <p class="lead">用一张纸推导，用几十行代码检验。最后要能关掉答案，指出模型在哪一步会错，自己写出能抓住它的测试。</p>
-  <div class="actions weekLinks"><a href="#entry">第一天 · 先做 20 分钟 →</a><a href="#two-weeks">两周启动路线与跨书练习 ↓</a></div>
+  <div class="actions weekLinks"><a href="#entry">第一天 · 先做 20 分钟 →</a><a href="#two-weeks">两周启动路线与跨书练习 ↓</a><a href="#offline">下载与离线实操 ↓</a></div>
   <div class="paths">
     <a href="#gpt"><small>A · 生成模型基础 / 9 个单元</small><b>3.5 小时 · 微型 GPT　↓</b><small>从输入错位到贪心生成</small></a>
     <a href="#lab"><small>B · 首错研究 / 10 个单元</small><b>4 小时 · 推导审核　↓</b><small>从真值表到分类和重排</small></a>
@@ -41,14 +41,23 @@
     <progress id="bar" aria-label="快速路线已完成单元"></progress>
     <p class="meta" id="storage">切换路线保留所有勾选。进度保存在此浏览器，单独备份。单元里的教材链接会另开页面。</p>
     <details><summary>备份或合并快线进度</summary>
-      <p>导出两条路线和共同练习的勾选。换设备后选取文件即可合并，只增加已有记录，不撤销勾选，不修改原书、书签或草稿。无自动云同步。</p>
+      <p>导出两条路线和共同练习的勾选。导入只补勾选，不同步取消操作，也不切换当前路线。选「A + B」查看全部。<a href="../read.html#backup">原书记录另行备份</a>，两份 JSON 不能混用。无自动云同步。</p>
       <div class="actions"><button id="save-fast">导出快线 JSON</button><label for="load-fast">导入快线 JSON</label><input id="load-fast" type="file" accept=".json,application/json"></div>
       <p id="backup-result" role="status"></p>
     </details>
   </div>
   <p class="call"><b>每次都按同一顺序。</b> 先关答案，独立写出结果。再改一项假设，预测哪里会变。最后核对，合上解析，用 60 秒讲清条件、推导和反例。讲不清的单元先不勾选。</p>
-  <noscript>请启用 JavaScript 载入各单元，也可直接打开下方的学生版说明。</noscript>
+  <noscript>请启用 JavaScript 载入各单元。解压后可用编辑器打开 <a href="tiny-gpt/student.py">A 学生文件</a>或<a href="first-lab/student.py">B 学生文件</a>。</noscript>
 </section>
+<details id="offline">
+  <summary>下载整本教材，在 Mac 上离线做题</summary>
+  <ol>
+    <li>联网时<a href="https://github.com/Alan200107/LLM-done-right_zh/archive/refs/heads/main.zip">下载整个 ZIP</a>，完整解压。双击 <code>index.html</code> 读教材，或打开 <code>projects/fast.html</code> 做快线。论文原文和跨书链接需联网。</li>
+    <li>在含 <code>index.html</code> 的根目录打开终端。用 Python 3.10+。<a href="#lab">B 的首次检查</a>只需标准库。<a href="#gpt">A 全程</a>和 B 的训练需提前装好 PyTorch，可先运行 <code>python3 -B -c "import torch; print(torch.__version__)"</code>。</li>
+    <li>用编辑器打开原目录的 <code>student.py</code>，不要单独另存运行。先跑下方对应的 <code>check</code>。空白版出现 <code>NotImplementedError</code> 属正常，A 有 5 个测试报错，B 有 3 个。若找不到 <code>proofcheck</code> 或 <code>surface</code>，请检查 <code>projects/proof-check</code> 是否与 <code>first-lab</code> 同级。参考检查通过不计个人完成。</li>
+  </ol>
+  <p class="meta">本地文件和线上进度分开。浏览器也可能按文件隔离记录。长期使用可在根目录运行 <code>python3 -m http.server 8000 --bind 127.0.0.1</code>，固定用浏览器打开 <code>http://127.0.0.1:8000/</code>。换入口前分别导出快线和原书备份。</p>
+</details>
 <details id="two-weeks">
   <summary>数学研究者两周启动路线 · 选用已有练习</summary>
   <p>以 LLM 推理研究为目标，先做 8 小时共同练习，再选第二个周末的 B。想先练生成模型可改选 A。两项都做时，在上方选“A + B”。表中工作日每次不超过 90 分钟，未排满的日子可留给调试。</p>
@@ -123,7 +132,7 @@
 <section id="gpt" hidden>
   <p class="tag">02 A　/　210 分钟 · 生成模型基础</p><h2>亲手训练一个因果语言模型</h2>
   <p>手写单头注意力、错位标签、一次参数更新和贪心生成。用 16 条自造序列，在 CPU 上检查 358 个参数。安装好 PyTorch 后，可离线完成。</p>
-  <div class="actions"><a href="https://github.com/Alan200107/LLM-done-right_zh/tree/main/projects/tiny-gpt">实操说明与独立验收 ↗</a><a href="https://github.com/Alan200107/LLM-done-right_zh/blob/main/projects/tiny-gpt/student.py">学生版 ↗</a><a href="../index.html#work-5-5" target="_blank" rel="noopener">第 5 章掩码排错</a></div>
+  <div class="actions"><a data-local="tiny-gpt/README.md" href="https://github.com/Alan200107/LLM-done-right_zh/tree/main/projects/tiny-gpt">实操说明与独立验收 ↗</a><a data-local="tiny-gpt/student.py" href="https://github.com/Alan200107/LLM-done-right_zh/blob/main/projects/tiny-gpt/student.py">学生版 ↗</a><a href="#offline">离线准备</a><a href="../index.html#work-5-5" target="_blank" rel="noopener">第 5 章掩码排错</a></div>
   <p class="call">先独立编辑 <code>projects/tiny-gpt/student.py</code>。从仓库根目录运行。未填时应有测试失败。通过后故意改坏一次掩码，说明哪条测试会发现它，再修好。</p>
   <pre>python3 -B projects/tiny-gpt/lab.py check
 python3 -B projects/tiny-gpt/lab.py run</pre>
@@ -132,7 +141,7 @@ python3 -B projects/tiny-gpt/lab.py run</pre>
 <section id="lab">
   <p class="tag">02 B　/　240 分钟 · 首错研究</p><h2>自己写一个首错定位器</h2>
   <p>只用公开合成数据。训练 12 题共 48 条链，验证 6 题共 24 条链。训练一个四分类线性层，检查概率如何转成选答决策。不需要大模型、付费接口或 GPU。</p>
-  <div class="actions"><a href="https://github.com/Alan200107/LLM-done-right_zh/tree/main/projects/first-lab">实操说明与环境准备 ↗</a><a href="https://github.com/Alan200107/LLM-done-right_zh/blob/main/projects/first-lab/student.py">学生版文件 ↗</a><a href="../index.html#unit-23-project" target="_blank" rel="noopener">复用第 23 章实战</a></div>
+  <div class="actions"><a data-local="first-lab/README.md" href="https://github.com/Alan200107/LLM-done-right_zh/tree/main/projects/first-lab">实操说明与环境准备 ↗</a><a data-local="first-lab/student.py" href="https://github.com/Alan200107/LLM-done-right_zh/blob/main/projects/first-lab/student.py">学生版文件 ↗</a><a href="#offline">离线准备</a><a href="../index.html#unit-23-project" target="_blank" rel="noopener">复用第 23 章实战</a></div>
   <p class="call">在本地仓库中编辑 <code>projects/first-lab/student.py</code>。先自己写，再让 Codex 帮你阅读报错或追问边界。网页只记录自评，实际测试在本机终端运行。</p>
   <pre>python3 -B projects/first-lab/lab.py check
 python3 -B projects/first-lab/lab.py check-torch
