@@ -246,6 +246,25 @@ test('Shared-pool overlap bounds and the original VJP, risk and weighting anchor
     assert.ok(chapter(n).ps[p-1][4].includes('data-pid="'+id+'"'));
   }
 });
+test('A row shift can preserve causal outputs without preserving cached keys',()=>{
+  const chapter=n=>JSON.parse(read('chapters/'+n+'.js').trim().slice(10,-2));
+  const keys=x=>x.map(v=>v+x.reduce((a,b)=>a+b,0));
+  const p=([a,b])=>Math.exp(b)/(Math.exp(a)+Math.exp(b));
+  const [old]=keys([0]), full=keys([0,1]);
+  assert.ok(Math.abs(p(full)-p([0,1]))<1e-15);
+  const example=chapter('27').ps[12][4];
+  for(const result of [p(full),p([old,full[1]])]) assert.ok(example.includes('≈'+result.toFixed(3)));
+  assert.ok(p([old,full[1]])-p(full)>0.14);
+  const f=Math.fround, v=2**24;
+  assert.equal(f(f(v+1)-v),0);
+  assert.equal(f(v+f(1-v)),1);
+  assert.ok(JSON.parse(read('compact-book.json'))[26].proof[3].includes('0 和约 1/3'));
+  for(const [n,page,pid] of [['07',13,'b1nac0ps'],['27',13,'bfvodvk'],['27',13,'b19v6fs9'],
+                             ['27',15,'bz2a4zt'],['28',5,'bhwhrf5'],['28',5,'buj3t4h']]){
+    assert.ok(chapter(n).ps[page-1][4].includes('data-pid="'+pid+'"'));
+  }
+  assert.equal(chapter('07').cases.find(c=>c.id==='e7-3').anchors[16],'bdj6fxk');
+});
 test('legacy bookmarks, inserted paragraphs, edits and repeated blocks',()=>{
   const {study}=context();
   function blocks(...values){

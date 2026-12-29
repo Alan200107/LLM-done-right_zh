@@ -30,6 +30,20 @@ test('Optional route totals include practice and two debugging sessions', () => 
   }
 });
 
+test('RoPE reset by eight aliases one frequency but reverses the other', () => {
+  const answer = units.lessons.find(([id])=>id==='cache')[5];
+  const score = (i,j,t) => Math.cos(i*t)*(-Math.sin(j*t)) + Math.sin(i*t)*Math.cos(j*t);
+  for (const [den,resetSign] of [[4,1],[3,-1]]) {
+    const t=Math.PI/den, expected=Math.sqrt(den===4 ? 2 : 3)/2;
+    assert.ok(Math.abs(score(8,7,t)-expected)<1e-12);
+    assert.ok(Math.abs(score(0,-1,t)-expected)<1e-12);
+    assert.ok(Math.abs(score(0,7,t)-resetSign*expected)<1e-12);
+  }
+  assert.match(answer,/π\/4.*√2\/2.*π\/3.*√3\/2.*−√3\/2/);
+  const step=units.lessons.find(([id])=>id==='step')[5];
+  assert.match(step,/η=0\.25.*到零.*η=0 时参数不动.*η=0\.5 时参数反号/);
+});
+
 test('Only observed comparisons are invariant, and equivalence is stronger than implication', () => {
   const [, , , task, , answer] = units.lessons.find(([id])=>id==='identify');
   assert.match(task,/已比较的两对/);
