@@ -285,6 +285,13 @@ function refreshRecords(){
  const restore=[$('chapterlist'),$('progress'),reading].map(rememberPanel);
  const guess=$('guess')?.value,choice=$('chooseChapter')?.value;
  if(Study.isWork(view)){loadState();Course.remote(state);side()}
+ else if($('entries')){
+   // Keep the filter controls mounted, including any in-progress IME composition.
+   const old=state;
+   loadState();
+   if(old.last!==state.last||JSON.stringify(old.finish)!==JSON.stringify(state.finish))side();
+   Course.refreshDirectory(state,newDay);
+ }
  else if(view==='quiz'||view==='questions'){loadState();side();updateSelection()}
  else{
    draw(false);

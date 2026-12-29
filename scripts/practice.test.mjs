@@ -7,8 +7,8 @@ function chapter(number, title, verify) {
   const id = String(number).padStart(2, '0');
   test(`${id} · ${title}`, () => {
     const file = new URL(`../practice/${id}.json`, import.meta.url);
-    const {project, tasks} = JSON.parse(readFileSync(file, 'utf8'));
-    verify(project.solution.join('\n'), tasks);
+    const {project, tasks, quiz} = JSON.parse(readFileSync(file, 'utf8'));
+    verify(project.solution.join('\n'), tasks, {quiz, review:project.review});
   });
 }
 
@@ -22,6 +22,68 @@ function has(answer, ...results) {
 const sum = xs => xs.reduce((s, x) => s + x, 0);
 const mean = xs => sum(xs) / xs.length;
 const percent = (ratio, digits = 0) => (100 * ratio).toFixed(digits) + '%';
+
+// 诊断题校验实际选中的选项，变式和评审追问只在各自的答案中查找复算值。
+chapter(1, '诊断和变式 · 完整路径概率与放宽采样上限的边际成本', (_, tasks, {quiz}) => {
+  const [question, options, correct] = quiz[0];
+  const [token, eos] = question.match(/0\.\d+/g).map(Number);
+  assert.equal(Number(options[correct]), token * eos);
+  const [num,den,cap] = tasks[1][2].match(/\d+/g).map(Number);
+  const extended = Number(tasks[1][7].match(/\d+/)[0]);
+  const expectedSteps = n => sum(Array.from({length:n}, (_, i) => (1-num/den)**i));
+  const [,extra,total] = tasks[1][8].match(/=(\d+\/\d+).*?(\d+\/\d+)\s*步/);
+  const ratio = fraction => {
+    const [a,b] = fraction.split('/').map(Number);
+    return a/b;
+  };
+  assert.equal(ratio(extra), expectedSteps(extended)-expectedSteps(cap));
+  assert.equal(ratio(total), expectedSteps(extended));
+});
+
+chapter(2, '评审追问 · 达标后按误批与误拒成本选择', (_, __, {review:[question,,answer]}) => {
+  const [n,a,b,c,d,approve,reject,floor] = question.match(/\d+/g).map(Number);
+  const costs = [[a,b],[c,d]].map(([x,y]) => {
+    assert.ok((n-x-y)/n >= floor/100);
+    return x*approve+y*reject;
+  });
+  has(answer, `甲答对 ${n-a-b} 条`, `乙答对 ${n-c-d} 条`, `=${costs[0]}，乙为 ${costs[1]}，`,
+    `选${costs[0]<costs[1]?'甲':'乙'}`, `c=${(d-b)*reject/(a-c)}。`);
+});
+
+chapter(3, '变式 · 枚举超长工单中可能发生的配对翻转', (_, tasks) => {
+  const [,,question,,,,,variant,answer] = tasks[5];
+  const limit = Number(question.match(/乙有\s*(\d+)/)[1]);
+  const old = Number(question.match(/乙漏\s*(\d+)/)[1]);
+  const next = Number(variant.match(/漏掉\s*(\d+)/)[1]);
+  const possible = [];
+  for (let a=0; a<=old; a++) {
+    for (let b=0; b<=next; b++) {
+      if (old-a===next-b && a+b<=limit) possible.push([a,b]);
+    }
+  }
+  const pairs = Array.from(answer.matchAll(/\((\d+),\s*(\d+)\)/g), m => [+m[1],+m[2]]);
+  assert.deepEqual(pairs, possible);
+});
+
+chapter(27, '诊断和评审追问 · 整块分配及含超时的首词达标率', (_, __, {quiz,review}) => {
+  const [question, options, correct] = quiz[2];
+  const [block, used] = question.match(/\d+/g).map(Number);
+  const slots = Math.ceil(used/block)*block;
+  assert.equal(Number(options[correct]), slots-used);
+  const [n,ok,ms,timeouts,seconds] = review[0].match(/\d+/g).map(Number);
+  const [,target,deadline] = review[0].match(/(\d+)%.*?(\d+)\s*ms/);
+  assert.equal(ok+timeouts, n);
+  assert.ok(ms<=Number(deadline) && seconds*1000>Number(deadline));
+  assert.ok(ok/n<Number(target)/100);
+  has(review[2], `${ok}/${n}=${percent(ok/n)}`, `未达到 ${target}%`);
+});
+
+chapter(28, '评审追问 · 分组量化的额外存储与实际节省比例', (_, __, {review:[question,,answer]}) => {
+  const [n,group,scale,bits,baseline] = question.match(/\d+/g).map(Number);
+  const bytes = (n*bits+Math.ceil(n/group)*scale)/8;
+  const original = n*baseline/8;
+  has(answer, `合计 ${bytes} 字节`, `${8*bytes/n} bit`, `≈${percent(1-bytes/original, 2)}`);
+});
 
 chapter(1, 'EOS 计入采样成本，截断按剩余请求计', answer => {
   const eos = [400, 200, 100, 50, 25, 12, 6, 3];

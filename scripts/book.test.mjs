@@ -615,3 +615,36 @@ test('project handoffs withhold grading material and exported reports separate r
     assert.ok(run("Course.index").some(r=>r.dest==='work-'+n+'-7'&&r.meta.includes(p.review[0].toLowerCase())));
   }
 });
+
+test('cancelling before, on or after the due date keeps the correct report and review history',async()=>{
+  const {ctx,run}=context();
+  const shell={},nav={clientWidth:800,querySelector:()=>({offsetLeft:0,offsetWidth:80})};
+  let stored,download;
+  Object.assign(ctx,{
+    key:'test',localStorage:{getItem:()=>stored,setItem:(_,v)=>{stored=v}},
+    $:()=>null,reading:{querySelector:s=>s==='.course'?shell:nav},
+    Blob,URL:{createObjectURL:blob=>{download=blob;return 'blob:report'}},setTimeout:()=>{},
+    draw:()=>{},num:String
+  });
+  ctx.document.createElement=()=>({click(){}});
+  run(read('assets/problems.js'));run(read('assets/course.js'));
+  run("let view='work-5-7';Date.now=()=>200");
+  const click=act=>shell.onclick({target:{closest:()=>({dataset:{act}})}});
+  for(const at of [201,200,199]){
+    const item={at,time:100,log:[[100,1]],draft:'旧预判',draftAt:100,more:'旧测量',moreAt:100,
+      note:'旧决策',noteAt:100,checks:[true,false,false,false],checksAt:100};
+    stored=JSON.stringify({format:'math-llm-study-2',fav:[],at:{},training:{items:{'work-5-7':item}}});
+    run('Course.mount()');
+    await click('cancel');
+    const saved=JSON.parse(stored).training.items['work-5-7'];
+    assert.equal(saved.at,0);
+    assert.equal(saved.cycle,at<=200?at:0);
+    assert.deepEqual(saved.log,item.log);
+    assert.equal(saved.more,item.more);
+    run('Course.mount()');
+    await click('download');
+    const md=await download.text();
+    if(at<=200)assert.doesNotMatch(md,/旧预判|旧测量|旧决策|\[x\]/);
+    else for(const part of ['旧预判','旧测量','旧决策','[x]'])assert.ok(md.includes(part));
+  }
+});

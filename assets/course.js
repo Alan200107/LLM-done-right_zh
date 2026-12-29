@@ -142,7 +142,7 @@ const Course=(()=>{
       '<section class="focusPanel"><div class="eyebrow">'+(dueNow.length?'到期复习':'下一步')+'　/　第 '+num(n)+' 章　·　'+stages[k]+'</div><h2>'+esc(next.t)+'</h2><p>'+esc(k>0&&k<7?catalog[n-1].name+'。先预测结果，按需打开提示，再核对推导。':c.brief)+'</p><div class="workLinks">'+route(next.id,(k===0?'开始 3 题诊断':dueNow.length?'开始复习':'继续练习')+'　→','primary')+jump(n,7,'查看企业任务')+route('chapter-'+n,'原数学教材')+'</div></section>'+
       (last&&last!==next?route(last.id,'<small>上次打开 · '+num(last.n)+' '+stages[last.k]+'</small>　'+esc(last.t)+' ↗','lastTask'):'')+
       resume()+
-      '<nav class="fast">'+[['bank','算法题库','168 道主问题与变式'],['jobs','企业实战','28 项任务 · 3 个项目'],['mock','模拟面试','逐轮追问与反馈'],['drills','我的复习','错题、收藏与计划']].map(([id,t,d])=>route(id,'<b>'+t+' ↗</b><small>'+d+'</small>')).join('')+'</nav>'+
+      '<nav class="fast">'+[['bank','算法题库','168 组主问题与变式'],['jobs','企业实战','28 项任务 · 3 个项目'],['mock','模拟面试','逐轮追问与反馈'],['drills','我的复习','错题、收藏与计划']].map(([id,t,d])=>route(id,'<b>'+t+' ↗</b><small>'+d+'</small>')).join('')+'</nav>'+
       (dueNow.length?'<div class="heading"><h2>到期复习</h2>'+drillLink(0,'查看全部 →')+'</div>'+list(dueNow.slice(0,3)):'')+
       head('按章训练','routes','数学教材与先修关系')+
       '<p class="subline">先独立判断，再用 Codex 实现与验证。训练和原教材分别记录进度。</p>'+
@@ -160,59 +160,98 @@ const Course=(()=>{
     drills:'按本机日历复习。自评后安排下一轮，重做时先隐藏旧答案。'
   };
   function skills(){
-    return reveal('分项自评 · 哪类题还需要练？','<p>只统计最近一次自评。进度条显示各类训练中能独立完成或举一反三的章数，未自评单列。</p>'+
-      stages.slice(1).map((label,i)=>{
-        const pool=rows.filter(r=>r.k===i+1),good=pool.filter(r=>rank(r.id)>=3),low=pool.filter(r=>rank(r.id)>0&&rank(r.id)<3);
-        const rest=pool.length-good.length-low.length;
-        const target=low[0]||pool.find(r=>!rank(r.id));
-        return '<div class="skill"><b>'+label+'</b><progress aria-label="'+label+'可独立完成的章数" max="28" value="'+good.length+'"></progress>'+
-          '<small>独立 '+good.length+'　再练 '+low.length+'　未评 '+rest+'</small>'+
-          (target?route(target.id,(low.length?'重练':'试做')+'第 '+target.n+' 章 →'):'')+'</div>';
-      }).join(''));
+    return stages.slice(1).map((label,i)=>{
+      const pool=rows.filter(r=>r.k===i+1),good=pool.filter(r=>rank(r.id)>=3),low=pool.filter(r=>rank(r.id)>0&&rank(r.id)<3);
+      const rest=pool.length-good.length-low.length;
+      const target=low[0]||pool.find(r=>!rank(r.id));
+      return '<div class="skill"><b>'+label+'</b><progress aria-label="'+label+'可独立完成的章数" max="28" value="'+good.length+'"></progress>'+
+        '<small>独立 '+good.length+'　再练 '+low.length+'　未评 '+rest+'</small>'+
+        (target?route(target.id,(low.length?'重练':'试做')+'第 '+target.n+' 章 →'):'')+'</div>';
+    }).join('');
   }
   function directory(){
     const bank=view==='bank',review=view==='drills';
     const pools=bank?['全部题型',...stages.slice(1,7)]:review?['到期','需要再练','收藏','已计划','有草稿','全部记录']:['全部项目',...portfolios.map(p=>p[0])];
     return heading('算法岗位训练　/　'+route('today','今日学习'),tabs[view],notes[view])+
       (view==='jobs'?'<div class="portfolio">'+portfolios.map(([t,d,ns],i)=>'<button data-pick="'+(i+1)+'"><small>项目 '+num(i+1)+' · '+ns.length+' 章</small><b>'+t+'</b><span>'+d+'</span></button>').join('')+'</div>':'')+
-      (review?'<div class="workLinks">'+route('bookmarks','原教材收藏与到期复习 ↗')+readTo('backup','导入与导出')+'</div>'+skills():bank?'<div class="workLinks">'+route('quiz','原教材自测 →')+route('questions','概念例解 →')+'</div>':'')+
+      (review?'<div class="workLinks">'+route('bookmarks','原教材收藏与到期复习 ↗')+readTo('backup','导入与导出')+'</div>'+
+        reveal('分项自评 · 哪类题还需要练？','<p>只统计最近一次自评。进度条显示各类训练中能独立完成或举一反三的章数，未自评单列。</p><div id="skills">'+skills()+'</div>'):
+        bank?'<div class="workLinks">'+route('quiz','原教材自测 →')+route('questions','概念例解 →')+'</div>':'')+
       '<div class="selectors"><select id="scope" aria-label="筛选练习">'+pools.map((p,i)=>'<option value="'+i+'">'+p+'</option>').join('')+'</select>'+
       '<select id="pickChapter" aria-label="按章节筛选"><option value="0">全部章节</option>'+catalog.map(c=>'<option value="'+c.n+'">'+num(c.n)+' '+esc(c.name)+'</option>').join('')+'</select><input type="search" id="kw" aria-label="搜索训练" placeholder="搜索题目或章节…"></div>'+
       '<div role="status" id="matchCount"></div><div id="entries"></div>';
   }
+  // Retain explicit choices even when the browser blocks sessionStorage.
+  const selectedFilters=new Map();
+  function showMatches(){
+    const s=Number($('scope').value),n=Number($('pickChapter').value),terms=$('kw').value.trim().toLowerCase().split(/\s+/);
+    const items=rows.filter(r=>{
+      if(n&&n!==r.n||!terms.every(t=>r.search.includes(t)))return false;
+      if(view==='bank')return s?s===r.k:r.k>=1&&r.k<=6;
+      if(view==='drills'){
+        const t=rec(r.id),v=rank(r.id);
+        const wrong=r.k===0&&weak(r.n).some(k=>rank(idFor(r.n,k))<3);
+        return [due(r.id),wrong||v>0&&v<3,t.star,t.at,hasDraft(t),t.time][s];
+      }
+      return (view==='jobs'?r.k===7:r.k===8)&&(!s||portfolios[s-1]?.[2].includes(r.n));
+    });
+    if(view==='drills')items.sort(s===0||s===3?(a,b)=>rec(a.id).at-rec(b.id).at:byTime);
+    const count=items.length+' 项　·　'+items.filter(r=>checked(r.id)).length+' 项已提交或自评';
+    const html=list(items,view==='drills'?'当前筛选没有记录。做题后可以收藏，或在解析末尾自评并安排复习。':'试试切换章节或清除搜索。');
+    if($('matchCount').textContent!==count)$('matchCount').textContent=count;
+    if($('entries').innerHTML!==html)$('entries').innerHTML=html;
+  }
+  function refreshDirectory(raw,newDay){
+    const before=records.items;
+    load(raw);
+    if(!newDay&&JSON.stringify(before)===JSON.stringify(records.items))return;
+    if(view==='drills'){
+      if(!selectedFilters.has(view))$('scope').value=overdue().length?'0':'5';
+      const html=skills();
+      if($('skills').innerHTML!==html)$('skills').innerHTML=html;
+    }
+    showMatches();
+  }
   function filters(){
-    const storeKey=key+'.train.'+view, controls=['scope','pickChapter','kw'].map($);
-    let loaded=false;
-    try{
+    const storeKey=key+'.train.'+view,controls=['scope','pickChapter','kw'].map($);
+    if(!selectedFilters.has(view))try{
       const prev=JSON.parse(sessionStorage.getItem(storeKey));
-      if(Array.isArray(prev)&&prev.length===3){controls.forEach((el,i)=>el.value=prev[i]);loaded=true}
+      if(Array.isArray(prev)&&prev.length===3)selectedFilters.set(view,prev);
     }catch{}
     const shortcut=view==='drills'&&drillScope!==undefined;
     if(shortcut){
       controls[0].value=drillScope;controls[1].value='0';controls[2].value='';drillScope=undefined;
-    }else if(view==='drills'&&!loaded&&!overdue().length)$('scope').value='5';
-    function show(persist=true){
+    }else if(selectedFilters.has(view)){
+      controls.forEach((el,i)=>el.value=selectedFilters.get(view)[i]);
+    }else if(view==='drills'&&!overdue().length)$('scope').value='5';
+    function show(){
       const values=controls.map(x=>x.value);
-      if(persist)try{sessionStorage.setItem(storeKey,JSON.stringify(values))}catch{}
-      const [s,n]=values.map(Number),terms=values[2].trim().toLowerCase().split(/\s+/);
-      const items=rows.filter(r=>{
-        if(n&&n!==r.n||!terms.every(t=>r.search.includes(t)))return false;
-        if(view==='bank')return s?s===r.k:r.k>=1&&r.k<=6;
-        if(view==='drills'){
-          const t=rec(r.id),v=rank(r.id);
-          const wrong=r.k===0&&weak(r.n).some(k=>rank(idFor(r.n,k))<3);
-          return [due(r.id),wrong||v>0&&v<3,t.star,t.at,hasDraft(t),t.time][s];
-        }
-        return (view==='jobs'?r.k===7:r.k===8)&&(!s||portfolios[s-1]?.[2].includes(r.n));
-      });
-      if(view==='drills')items.sort(s===0||s===3?(a,b)=>rec(a.id).at-rec(b.id).at:byTime);
-      $('matchCount').textContent=items.length+' 项　·　'+items.filter(r=>checked(r.id)).length+' 项已提交或自评';
-      $('entries').innerHTML=list(items,view==='drills'?'当前筛选没有记录。做题后可以收藏，或在解析末尾自评并安排复习。':'试试切换章节或清除搜索。');
+      selectedFilters.set(view,values);
+      try{sessionStorage.setItem(storeKey,JSON.stringify(values))}catch{}
+      // A previous jump is meaningful only for the list it was made from.
+      const cursor=history.state?.workList;
+      if(cursor?.view===view&&values.some((v,i)=>v!==cursor.filters[i])){
+        try{history.replaceState({...history.state,workList:null},'')}catch{}
+      }
+      showMatches();
     }
-    controls.forEach(el=>el.oninput=show);
+    controls.forEach(el=>el.oninput=()=>show());
     for(const b of reading.querySelectorAll('[data-pick]'))b.onclick=()=>{controls[0].value=b.dataset.pick;controls[1].value='0';controls[2].value='';show()};
-    show(shortcut);
+    if(shortcut)show();else showMatches();
   }
+  // A textarea may print only its visible rows. Mirror the current attempt as
+  // plain text for pagination, never old fields that are hidden during review.
+  document.defaultView?.addEventListener('beforeprint',()=>{
+    for(const field of document.querySelectorAll('.sheet .draft textarea')){
+      const copy=field.parentElement.querySelector('.printDraft')||document.createElement('span');
+      copy.className='printDraft';
+      copy.textContent=field.value;
+      field.after(copy);
+    }
+  });
+  document.defaultView?.addEventListener('afterprint',()=>{
+    for(const copy of document.querySelectorAll('.sheet .printDraft'))copy.remove();
+  });
   function draft(label,placeholder,k='draft'){
     const t=rec(view),value=latest(t,k),old=value===undefined&&t[k];
     return '<label class="draft">'+label+'<small class="saveHint"></small><textarea maxlength="6000" data-field="'+k+'" placeholder="'+esc(placeholder)+'">'+esc(value||'')+'</textarea></label>'+
@@ -360,7 +399,8 @@ const Course=(()=>{
       $(act).hidden=false;$(act).scrollIntoView({block:'start'});$(act).querySelector('textarea').focus({preventScroll:true});b.hidden=true;
     }else if(act==='cancel'){
       const expired=due(r.id);
-      save({at:0});
+      // On an untouched due task, at may still be the only record of this round.
+      save(item=>({at:0,cycle:cycle(item)}));
       if(expired)draw(false);
       else updateGrade();
       status('已取消复习计划，自评记录已保留。');
@@ -431,5 +471,5 @@ const Course=(()=>{
       });
     });
   }
-  return {sideLinks:links,banner,mine,load,remote,render,mount,index};
+  return {sideLinks:links,banner,mine,load,remote,refreshDirectory,render,mount,index};
 })();

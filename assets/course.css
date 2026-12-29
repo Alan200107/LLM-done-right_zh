@@ -166,3 +166,33 @@
   .course .stageNav{gap:0}
   .course .sheet .answer .codeView{margin-inline:-7px}
 }
+.printDraft{display:none}
+@media print{
+  .course{--ink:#000;--muted:#222;--green:#000;--warm:#222;--line:#aaa;--tint:#fff;font-size:11pt}
+  .course :is(.stageNav,.breadcrumb,.move,.grade,.workLinks,.selectors,.portfolio,.fast,.saveHint,
+    #training-status,#pendingCount,.sheet .heading,.sheet .problemList,.explanation>a,.reveal:not([open])),
+  .course+footer{display:none!important}
+  .course .sheet{max-width:none;line-height:1.6}
+  .course .sheet h1{font-size:18pt}
+  .course .sheet h2{font-size:14pt}
+  .course .questionBody{font-size:12pt}
+  .sheet summary{list-style:none;min-height:0;padding:6pt 0;break-after:avoid}
+  .sheet :is(fieldset,.explanation,.codeView),#checks label{break-inside:avoid}
+  /* Preserve the live checked state even when backgrounds aren't printed. */
+  .sheet :is(fieldset,#checks) input{display:inline-block!important;accent-color:#000;transform:none;align-self:center}
+  .sheet fieldset label,#checks label{padding:4pt 6pt;gap:6pt;line-height:1.45}
+  .sheet input:checked+span{font-weight:700}
+  .sheet input[type=radio]:checked+span::before{content:"已选　"}
+  .sheet input[type=checkbox]:checked+span::before{content:"已核验　"}
+  .sheet .draft textarea,.sheet .printDraft{
+    display:block;padding:6pt;border:1px solid #aaa;min-height:3em;max-height:none;resize:none;
+    white-space:pre-wrap;overflow-wrap:anywhere;font:400 11pt/1.6 var(--sans);color:#000
+  }
+  .sheet .draft textarea:has(+.printDraft){display:none}
+  .sheet textarea::placeholder{color:transparent}
+  .sheet .codeView{overflow:visible}
+  .sheet .codeView pre{font-size:10pt;line-height:1.45;padding:5pt}
+  .sheet .codeView pre code{display:block;white-space:pre-wrap;overflow-wrap:anywhere}
+  .sheet .codeView pre .codeLine{display:inline;padding:0}
+  .sheet .codeView pre .codeLine::before{content:none}
+}

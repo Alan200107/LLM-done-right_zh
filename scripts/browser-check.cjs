@@ -37,6 +37,25 @@ async function test([label,engine,options],desktopBackup){
       await click(s);
       return readFile(await (await pending).path(),'utf8');
     };
+    async function verifyPrint(group,marker){
+      await page.emulateMedia({media:'print'});
+      await page.evaluate(()=>window.dispatchEvent(new Event('beforeprint')));
+      try{
+        assert.equal(await page.locator('.stageNav:visible,.move:visible,.workLinks:visible,.grade:visible').count(),0);
+        const picked=get(group+' input:checked');
+        assert.ok(await picked.isVisible());
+        assert.ok(await picked.evaluate(el=>getComputedStyle(el.nextElementSibling,'::before').content).then(s=>s.includes(marker)));
+        if(group==='#checks'){
+          const printed=get('textarea[data-field=more]+.printDraft');
+          assert.ok(await printed.isVisible());
+          assert.equal(await printed.textContent(),await part('more').inputValue());
+        }
+      }finally{
+        await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+        await page.emulateMedia({media:'screen'});
+      }
+      assert.equal(await page.locator('.printDraft').count(),0);
+    }
     const day=Date.parse('2026-05-12T15:58:00Z');
     await page.clock.setFixedTime(new Date(day));
     await go('work-5-0');
@@ -44,6 +63,7 @@ async function test([label,engine,options],desktopBackup){
     await click('#diagnose fieldset:nth-child(2) label');
     await page.reload();
     assert.equal(await page.locator('#diagnose :checked').count(),2);
+    await verifyPrint('#diagnose','已选');
     assert.equal(await page.locator('#feedbackBox h2').count(),0);
     await click('#diagnose fieldset:nth-child(3) label');
     await click('#diagnose button');
@@ -63,6 +83,27 @@ async function test([label,engine,options],desktopBackup){
     await page.waitForFunction(()=>document.activeElement?.hash==='#work-24-5');
     const box=await entry.boundingBox();
     assert.ok(box.y>=0&&box.y<page.viewportSize().height);
+    // A previous question must not override filters changed after going Back.
+    await get('#scope').selectOption('1');
+    await get('#pickChapter').selectOption('5');
+    await get('#kw').fill('注意力');
+    if(mobile){await click('.menu');await click('#side [href="#jobs"]')}
+    else await click('.top nav [href="#jobs"]');
+    await get('[data-pick]').waitFor();
+    await page.goBack();
+    await get('#entries a[href="#work-5-1"]').waitFor();
+    assert.deepEqual(await page.locator('.selectors>*').evaluateAll(els=>els.map(el=>el.value)),['1','5','注意力']);
+    // A same-origin write should update the list without detaching the search field.
+    const background=await c.newPage();
+    await background.goto(new URL('#work-5-1',base).href);
+    await page.bringToFront();
+    const search=await get('#kw').elementHandle();
+    await search.evaluate(el=>{el.focus();el.setSelectionRange(1,2)});
+    await background.locator('[data-act=star]').click();
+    await page.bringToFront();
+    await page.waitForFunction(()=>document.querySelector('#entries a[href="#work-5-1"]')?.textContent.includes('★'));
+    assert.deepEqual(await search.evaluate(el=>[el.isConnected,el===document.activeElement,el.selectionStart,el.selectionEnd]),[true,true,1,2]);
+    await background.close();
     await go('work-5-5');
     if(!mobile){
       await get('.skip').focus();await page.keyboard.press('Enter');
@@ -99,6 +140,14 @@ async function test([label,engine,options],desktopBackup){
     await page.reload();
     assert.ok(await part('note').isVisible());
     assert.equal(await part('more').inputValue(),'第二轮');
+    await go('work-4-7');
+    await part('draft').fill('旧预测');await part('more').fill('旧测量');await part('note').fill('旧结论');
+    await openTitle('展开验收清单');await click('#checks label');
+    await verifyPrint('#checks','已核验');
+    await click('[data-act=rate1]');
+    await click('[data-act=cancel]'); // Before the due date, preserve the active attempt.
+    assert.match(await download('[data-act=download]'),/旧测量/);
+    await click('[data-act=rate1]');
     await go('work-5-7');
     await part('draft').fill('上轮预判');await part('more').fill('上轮测量');
     await openTitle('展开验收清单');await click('#checks label');
@@ -117,9 +166,12 @@ async function test([label,engine,options],desktopBackup){
     assert.equal(await page.locator('.sheet details[open]').count(),0);
     await go('today');await click('.heading a[data-scope="0"]');
     await get('#entries').waitFor();
-    assert.equal(await page.locator('#entries a').count(),2);
+    assert.equal(await page.locator('#entries a').count(),3);
     await click('#entries a[href="#work-5-7"]');
     await part('draft').fill('新一轮');
+    await click('[data-act=cancel]');
+    assert.equal(await part('draft').inputValue(),'新一轮');
+    assert.doesNotMatch(await download('[data-act=download]'),/上轮测量|上轮预判|\[x\]/);
     await click('[data-act=rate2]');
     await page.reload();
     assert.equal(await part('more').inputValue(),'');
@@ -127,11 +179,24 @@ async function test([label,engine,options],desktopBackup){
     const report=await download('[data-act=download]');
     assert.match(report,/新一轮/);assert.doesNotMatch(report,/上轮测量|上轮预判|\[x\]/);
     assert.match(await get('#grading').innerText(),/最近 2 次/);
+    // Cancel BEFORE the first edit. Clearing at must not resurrect the previous answers.
+    await go('work-4-7');
+    await click('[data-act=cancel]');
+    await page.reload();
+    for(const k of ['draft','more','note'])assert.equal(await part(k).inputValue(),'');
+    assert.equal(await page.locator('#checks :checked').count(),0);
+    assert.equal(await page.locator('details.previous:not([open])').count(),3);
+    await part('draft').fill('只填本轮预判');
+    const cancelled=await download('[data-act=download]');
+    assert.match(cancelled,/只填本轮预判/);
+    assert.doesNotMatch(cancelled,/旧预测|旧测量|旧结论|\[x\]/);
     await go('work-5-5');
     await openTitle('上次作答 · 我的作答');
     assert.match(await get('details.previous').innerText(),/核对分母/);
     await click('[data-act=cancel]');
     assert.doesNotMatch(await get('.sheet .kicker').innerText(),/已到期/);
+    assert.equal(await part('draft').inputValue(),'');
+    assert.ok(await get('details.previous').isVisible());
     await go('bookmarks');await click('a[data-scope="2"]');
     await get('#entries a[href="#work-5-5"]').waitFor();
     await go('work-3-0');await click('#diagnose label');
@@ -154,7 +219,8 @@ async function test([label,engine,options],desktopBackup){
     await second.locator('#diagnose input:checked').waitFor();
     await second.goto(new URL('learn/index.zh.html#work-5-5',base).href);
     await second.locator('.star[aria-pressed=true]').waitFor();
-    assert.equal(await second.locator('textarea[data-field=draft]').inputValue(),'保留前缀 <k>，核对分母。');
+    assert.equal(await second.locator('textarea[data-field=draft]').inputValue(),'');
+    assert.match(await second.locator('details.previous').first().textContent(),/保留前缀 <k>，核对分母。/);
     await second.goto(new URL('learn/index.zh.html#work-5-7',base).href);
     await second.locator('.sheet #grading summary').waitFor();
     assert.match(await second.locator('#grading').innerText(),/最近 2 次/);
