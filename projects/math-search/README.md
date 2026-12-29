@@ -12,7 +12,7 @@ python3 projects/math-search/search.py --split dev
 # --out 指向新目录或空目录，每次保留独立的实验记录
 run_dir="$(mktemp -d)"
 python3 projects/math-search/search.py --split dev --out "$run_dir"
-python3 projects/math-search/search.py --split dev --submission "$run_dir/bm25.jsonl"
+python3 projects/math-search/search.py --split dev --mode rerank --submission "$run_dir/bm25.jsonl"
 ```
 
 最后一步把程序自己的检索排名按外部模型格式重新提交。核对 `submission` 与 `bm25` 得分完全一致，再接入自选模型。
@@ -42,6 +42,22 @@ python3 projects/math-search/search.py --split dev --submission "$run_dir/bm25.j
 
 **如何读这张表**　3 道题的参考节没进入前 20，单改重排无法挽回。重排后前一名的命中总数没变，但命中对象换了。开发集中第 10 章“冻结核 K 的两行”由第 4 升至第 1，第 17 章“两个候选头分别传二值信号”由第 1 降至第 10。先人工核对这两题的候选是否也相关，再讨论模型是否有收益。4 个开发章无法支持稳定的跨领域提升结论。
 
+### 同题比较
+
+[查看逐章回放](https://alan200107.github.io/LLM-done-right_zh/projects/index.html#paired) · [20 分钟独立手算](https://alan200107.github.io/LLM-done-right_zh/projects/fast.html#pairs)
+
+“对”只指来源小节排在首位。逐题配对，先计算新排名的前十倒数分减去 BM25 的前十倒数分，再对所有题求平均。先算差再舍入。
+
+| 线性重排相对 BM25 | 未中变命中 | 命中变未中 | 状态不变 | Δ MRR@10 |
+| --- | ---: | ---: | ---: | ---: |
+| 3 章 | 0 | 0 | 6 | 0 |
+| 10 章 | 1 | 0 | 5 | +0.225000 |
+| 17 章 | 0 | 1 | 5 | −0.136111 |
+| 24 章 | 0 | 0 | 6 | −0.051190 |
+| 24 题 | 1 | 1 | 22 | +0.009425 |
+
+22 题中 9 题都命中，13 题都未命中。“不变”仅指命中状态，首选文档可能不同。全体平均差精确值为 19/2016。每一题的参考节只作为弱标签，多个小节可能足以解答。同一章的问题可能相关，开发集只有四个章节簇，表中差值只做诊断。即使固定候选，线性模型重排 20 个位置与模型从前 5 中置顶一项的可选范围及预算仍不同。
+
 ## 对接新模型
 
 | 导出文件 | 每行内容与用途 |
@@ -51,15 +67,22 @@ python3 projects/math-search/search.py --split dev --submission "$run_dir/bm25.j
 | `train.jsonl` | `qid, text, positive, negatives`，后两项为参考文档 ID 和负例 ID 列表 |
 | `bm25.jsonl`、`rerank.jsonl` | `qid, ranking`，初排和重排结果 |
 | `dev-labels.jsonl`、`dev-review.jsonl` | 仅开发集。参考 ID、逐题各模型排名与首选，排名为 null 表示未召回。用于人工排错，禁止作模型输入 |
-| `report.json` | 单个 JSON 对象，记录切分、条数、权重和指标 |
+| `dev-pairs.jsonl` | 仅开发集。每个问题与每个比较方案一行，含原排名、候选排名、池变化、首位状态与未取整的倒数排名差 |
+| `report.json` | 切分、权重、指标。提交时附 submission 类型与候选池摘要，开发集附 paired_dev 及按章统计 |
 
-提交为 UTF-8 JSONL。每个选定切分的 `qid` 恰出现一次，其 `ranking` 必须含 20 个来自 `corpus.jsonl` 的不同 `doc_id`，最相关的排第一。若仅替换重排器，请逐题确认集合与 `bm25.jsonl` 相同。若替换召回器，允许新候选，单独报告 Recall@20。
+提交为 UTF-8 JSONL。每个选定切分的 `qid` 恰出现一次，其 `ranking` 必须含 20 个来自 `corpus.jsonl` 的不同 `doc_id`，最相关的排第一。程序根据本版本的教材和 BM25 重新生成基准。文件行顺序可变，匹配只按 qid。
+
+| 模式 | 候选限制 | 如何解释 |
+| --- | --- | --- |
+| `--mode rerank` | 每题集合必须与该题 BM25 前 20 完全一致。换掉一个就报题号并退出，不写结果 | 允许比较同池排序。还需注明预算等差异 |
+| `--mode retrieval` | 允许从全书换入新文档 | 比较检索系统，分别报告各自池的 Recall@20 和首位命中 |
+| 沿用旧命令，省略模式 | 保留原提交格式和指标，标记 `undeclared` | 即使碰巧同池，也不标为严格重排 |
+
+报告的 `submission.changed_pools` 是集合变化的题数。两个 SHA-256 摘要按问题和文档 ID 排序后计算，忽略候选名次，便于复核。只在显式严格重排且检查通过时 `strict_rerank` 才为真。原有 `weak_label_metrics.rerank` 仍指自带线性基线，外部方案始终看 `submission`。同样的 Recall@20 不足以证明同池，例如把第 20 位非参考文档换成另一篇非参考文档，覆盖不变而集合已变。
 
 ```bash
-python3 projects/math-search/search.py --split dev --submission my-dev.jsonl
-# 在开发集锁定模型、词表、阈值与代码后使用保留集
-python3 projects/math-search/search.py --split test --out "$(mktemp -d)"
-python3 projects/math-search/search.py --split test --submission my-test.jsonl
+python3 -B projects/math-search/search.py --split dev --mode rerank --submission projects/snapshots/search.jsonl
+python3 -B projects/math-search/search.py --split dev --mode retrieval --submission my-dev.jsonl
 ```
 
-**下一步实验**　固定召回池和计算预算，比较随机负例与难负例；锁定训练集，比较字符初排和向量初排；单独观察公式符号丢失的题目。记录每题排名变化与查询耗时，在独立人工标注集上复验。可结合[第 24 章检索](https://alan200107.github.io/LLM-done-right_zh/#unit-24)、[第 25 章评估](https://alan200107.github.io/LLM-done-right_zh/#unit-25)学习。
+**下一步实验**　固定召回池和计算预算，比较随机负例与难负例。锁定训练集，比较字符初排和向量初排。保留集只在方案锁定后使用，测试模式不提供逐题对照。可结合[第 24 章检索](https://alan200107.github.io/LLM-done-right_zh/#unit-24)、[第 25 章评估](https://alan200107.github.io/LLM-done-right_zh/#unit-25)学习。

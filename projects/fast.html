@@ -7,11 +7,11 @@
   <title>数学研究者快速路线 · LLM 数学原理</title>
   <link rel="icon" href="../assets/icon.svg">
   <link rel="stylesheet" href="lab.css">
-  <link rel="stylesheet" href="fast.css">
+  <link rel="stylesheet" href="fast.css?v=paired1">
   <link rel="stylesheet" href="../assets/theme.css">
   <script src="../assets/theme.js"></script>
   <script defer src="fast-data.js"></script>
-  <script defer src="fast.js"></script>
+  <script defer src="fast.js?v=paired1"></script>
 </head>
 <body>
 <header><div class="wrap"><a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">LLM 数学原理</a><a href="../index.html#plan">全书精编</a><button data-theme-switch>切换主题</button></div></header>
@@ -57,6 +57,22 @@
   <p class="tag">01　/　8 章 × 45 分钟 + 50 分钟收尾</p><h2>每章一题，换条件再试一次</h2>
   <p>聚焦注意力、优化、数据切分和推理评测。每章先用 25 分钟手算，再用 20 分钟排错。精编实战已有同类记录时，拿自己的答案复核即可。</p>
   <div id="lessons"></div>
+  <details id="pairExercise">
+    <summary>研究变式 · 重排有没有帮忙？与上面主问题二选一</summary>
+    <p>占用本单元原有的 20 分钟。先不看回放。比较同一道题两种方案的参考小节排名。每题的 20 个候选完全相同，允许改序。参考节是编者给出的弱标签，其他小节可能同样能解题。</p>
+    <table aria-label="四题开发样本的参考节排名">
+      <thead><tr><th>回放题号</th><th>题 2</th><th>题 11</th><th>题 22</th><th>题 4</th></tr></thead>
+      <tbody><tr><td>BM25</td><td>4</td><td>1</td><td>16</td><td>&gt;20</td></tr>
+      <tr><td>线性重排</td><td>1</td><td>10</td><td>5</td><td>&gt;20</td></tr></tbody>
+    </table>
+    <p><strong>手算 10 分钟　</strong>数出首位未命中变命中、命中变未命中、状态不变各几题。固定候选时，最多几题能把来源节排到第一？对每题用前十内的倒数排名计分，其他记零，算新减旧的平均差。</p>
+    <p><strong>改条件 5 分钟　</strong>只把题 4 的一篇非参考文档换成另一篇未入池的非参考文档。Recall@20 会变吗？它还能算纯重排吗？</p>
+    <p><strong>口述 5 分钟　</strong>为什么首位命中数没变，平均倒数排名却能提高？说明弱标签和同章聚类各限制了什么结论。</p>
+    <details><summary>独立算完再核对</summary>
+      <p>首位一增一减，两题状态不变。固定池上限为 3/4。四项变化依次为 1−1/4、1/10−1、1/5−0、0。和为 0.05，除以 4 得 +0.0125。换掉文档后覆盖不变，候选集合却变了，只能作检索系统比较。没排中来源不代表答案一定错，同章题可能相关。这四题是特选例子，不能代替全部 24 题。</p>
+      <p><a href="index.html#paired" target="_blank" rel="noopener">核对 24 题配对报告与逐题回放 ↗</a></p>
+    </details>
+  </details>
 </section>
 <section id="gpt" hidden>
   <p class="tag">02 A　/　210 分钟 · 生成模型基础</p><h2>亲手训练一个因果语言模型</h2>
@@ -83,6 +99,7 @@ python3 -B projects/first-lab/lab.py run</pre>
   <details><summary>理论 · 补足一个用到的定理</summary>
   <p>校准与对数损失回看<a href="../index.html#unit-2-proof">第 2 章</a>。表示瓶颈看<a href="../index.html#unit-4-proof">第 4 章</a>。估计偏差看<a href="../index.html#unit-25-proof">第 25 章</a>。每次选一条证明，花 25 分钟找出假设在哪里用到，删去它尝试构造反例。</p></details>
   <details><summary>研究 · 让新实验推翻自己的解释</summary>
+  <p><a href="#pairs">20 分钟手算重排的同题差值</a>，可替换第 25 章的配对练习，两题共用该单元原有的勾选和时间。</p>
   <p>用 30 分钟读<a href="../index.html#unit-17-read">第 17 章</a>的干预例子，写出一条可被否证的假设。可再看<a href="../index.html#unit-10">第 10 章</a>和<a href="../index.html#unit-16">第 16 章</a>。完整的<a href="index.html#proof">推理验证项目</a>约 25–35 小时，<a href="index.html#search">证据检索项目</a>约 18–25 小时，均按需选择。</p></details>
   <details><summary>面试 · 用一个错误样例回答追问</summary>
   <p>从<a href="../index.html#work-23-8">验证器追问</a>或<a href="../index.html#work-25-8">评估追问</a>选一组，用 20 分钟录一版口述。先说个人实现，再说同一批输入、比较标准和失效条件。公开参考预测不算个人实验成果。</p></details>

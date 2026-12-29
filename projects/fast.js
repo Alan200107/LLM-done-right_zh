@@ -56,10 +56,11 @@
       label.prepend(check);
       controls.append(label);
       article.append(h, create('p',task), variant, reveal, controls);
+      if (id === 'pairs' && $('pairExercise')) article.insertBefore($('pairExercise'), controls);
       $(group).append(article);
       slots.push({check, key, id, minutes, title, route:routes[group]});
       check.onchange = () => {
-        if (check.checked) reveal.open = false;
+        if (check.checked) article.querySelectorAll('details').forEach(d => d.open = false);
         try { localStorage.setItem(key, check.checked ? '1' : '0'); }
         catch { failed(); }
         update();

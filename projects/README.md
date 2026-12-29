@@ -26,7 +26,7 @@ python3 -B -m unittest discover -s projects/math-search
 python3 -B projects/proof-check/proofcheck.py export --out projects/runs/proof
 python3 -B projects/proof-check/surface.py --data projects/runs/proof --split dev --out projects/runs/surface.jsonl
 python3 -B projects/proof-check/proofcheck.py evaluate --input projects/runs/proof/dev.jsonl --scores projects/snapshots/proof.jsonl
-python3 -B projects/math-search/search.py --split dev --out projects/runs/search --submission projects/snapshots/search.jsonl
+python3 -B projects/math-search/search.py --split dev --out projects/runs/search --mode rerank --submission projects/snapshots/search.jsonl
 ~~~
 
 运行目录默认忽略。重复实验请改用新的输出路径。公开的测试切分用于协议检查，独立作品建议另建未用于开发的保留集。切勿把学生作业、个人简历、公司文档、私有日志或凭证提交到公开仓库。
@@ -40,8 +40,8 @@ python3 -B projects/local_model.py proof projects/runs/proof/dev.jsonl projects/
 python3 -B projects/local_model.py search projects/runs/search projects/runs/new-search.jsonl
 python3 -B projects/local_model.py search projects/runs/search projects/runs/reversed.jsonl --reverse
 python3 -B projects/proof-check/proofcheck.py evaluate --input projects/runs/proof/dev.jsonl --scores projects/runs/new-proof.jsonl
-python3 -B projects/math-search/search.py --split dev --submission projects/runs/new-search.jsonl
-python3 -B projects/math-search/search.py --split dev --submission projects/runs/reversed.jsonl
+python3 -B projects/math-search/search.py --split dev --mode rerank --submission projects/runs/new-search.jsonl
+python3 -B projects/math-search/search.py --split dev --mode rerank --submission projects/runs/reversed.jsonl
 ~~~
 
 [提示词和接口](local_model.py)使用 [Ollama Chat](https://docs.ollama.com/api/chat) 的[结构化输出](https://docs.ollama.com/capabilities/structured-outputs)。[快照](snapshots/)记录 Qwen3 8B 的规范化预测、模型摘要、输入摘要和推理配置，温度 0，种子 42，关闭思考模式。重新推理可能受硬件和版本影响。程序遇到不完整输出会中止，部分文件不能当成完整评测。正式评测另加失败记录、耗时与重试上限，保留全部分母。
@@ -79,6 +79,8 @@ python3 -B projects/math-search/search.py --split dev --submission projects/runs
 **交付对象**　技术知识库的搜索团队。输入一条问题，返回能支持解题的小节与证据句。证据不足时明确提示。可回看第 3、12、19、24、25 章。预计投入 18–25 小时。
 
 ### 一个排名变化说明了什么
+
+[开发集同题报告](https://alan200107.github.io/LLM-done-right_zh/projects/index.html#paired)可按章切换到变动的题目。纯重排须用 `--mode rerank` 锁定每题候选集合，换召回器时用 `--mode retrieval`。省略类型的旧命令会标为未声明。详见[提交协议](math-search/README.md#对接新模型)。
 
 “两个候选头分别传二值信号”的题目问的是必要性和充分性。BM25 把 17.4 排第一，训练后的线性模型将其降至第十，首选变成 27.4“带宽与延迟”。同一题，Qwen3 正序回放选 17.4，反转输入后选 17.5。先核对每节能否解释题中的干预方式。只有查了正文，才知道这是词面相似、假负例还是标注不全。
 

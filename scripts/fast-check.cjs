@@ -87,6 +87,24 @@ async function test([label, engine, options], desktop) {
     await get('#g-fit input:checked').waitFor();
     assert.equal(await page.locator('article input:checked').count(),5);
     assert.deepEqual(await oldBook(),original);
+    await click('#pairExercise > summary');
+    assert.equal(await page.locator('#pairs #pairExercise details[open]').count(),0);
+    await click('#pairExercise details summary');
+    const pairTab = ctx.waitForEvent('page');
+    await click('#pairExercise a[href="index.html#paired"]');
+    const pairs = await pairTab;
+    await pairs.locator('#pairRows tr').first().waitFor();
+    assert.equal(await pairs.locator('#pairRows tr').count(),5);
+    assert.match(await pairs.locator('#pairRows tr').first().innerText(),/0\.009425/);
+    assert.equal(await pairs.locator('#revisit button').count(),2);
+    await pairs.locator('#revisit button').first().click();
+    assert.equal(await pairs.locator('#case').inputValue(),'1');
+    await pairs.locator('#pairMethod').selectOption('reverse');
+    assert.equal(await pairs.locator('#revisit button').count(),4);
+    await pairs.locator('#pairMethod').selectOption('submission');
+    assert.equal(await pairs.locator('#revisit button').count(),3);
+    assert(await pairs.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await pairs.close();
     await click('[data-theme-switch]');
     assert.equal(await page.evaluate(()=>{
       document.querySelectorAll('details').forEach(d=>d.open=true);

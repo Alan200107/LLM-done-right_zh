@@ -58,3 +58,27 @@ test('Browser ranking agrees with the recorded BM25, including source links', ()
     assert.equal(idx === -1 ? null : idx+1, q.ranks.bm25);
   }
 });
+
+test('Paired retrieval report uses per-query rank contributions, including misses', () => {
+  const rr = rank => rank && rank <= 10 ? 1 / rank : 0;
+  for (const method of ['rerank', 'submission', 'reverse']) {
+    const report = search.paired[method];
+    assert.equal(report.changed_pools, 0);
+    assert.equal(report.mode, 'rerank');
+    assert.equal(report.coverage_at_20.bm25_hits, 21);
+    for (const [chapter, row] of [['all',report], ...Object.entries(report.by_chapter)]) {
+      const qs = search.cases.filter(q=>chapter === 'all' || q.chapter === +chapter);
+      const d = qs.reduce((s,q)=>s+rr(q.ranks[method])-rr(q.ranks.bm25),0) / qs.length;
+      assert.ok(Math.abs(row.mrr10_delta - d) <= 5e-10);
+      const counts = row.top1;
+      assert.equal(counts.wrong_to_correct,qs.filter(q=>q.ranks.bm25!==1 && q.ranks[method]===1).length);
+      assert.equal(counts.correct_to_wrong,qs.filter(q=>q.ranks.bm25===1 && q.ranks[method]!==1).length);
+      assert.equal(counts.unchanged,counts.both_hit+counts.both_miss);
+      assert.equal(counts.unchanged+counts.wrong_to_correct+counts.correct_to_wrong,qs.length);
+    }
+  }
+  for (const [i,left,right] of [[2,4,1],[11,1,10],[22,16,5],[4,null,null]]) {
+    const ranks = search.cases[i-1].ranks;
+    assert.deepEqual([ranks.bm25,ranks.rerank],[left,right]);
+  }
+});

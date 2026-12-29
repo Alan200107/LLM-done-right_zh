@@ -7,13 +7,13 @@
   <title>算法项目实验室 · LLM 数学原理</title>
   <meta name="description" content="审计逻辑推导，检索中文证据。逐题查看模型输出，复算开发集结果，设计独立对照实验。">
   <link rel="icon" href="../assets/icon.svg">
-  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="lab.css?v=paired1">
   <link rel="stylesheet" href="../assets/theme.css">
   <script src="../assets/theme.js"></script>
-  <script defer src="pilot.js"></script>
+  <script defer src="pilot.js?v=paired1"></script>
   <script defer src="docs.js"></script>
   <script defer src="live.js"></script>
-  <script defer src="lab.js"></script>
+  <script defer src="lab.js?v=paired1"></script>
 </head>
 <body>
 <header><div class="wrap">
@@ -121,6 +121,21 @@
   </table>
   <p class="meta">MRR@10 对每题取参考小节排名的倒数，未进前十记零，再求平均。线性重排可调整前二十名，Qwen3 只移动前五名中的一段，两者可调整范围和计算成本不同。</p>
   <p class="call">倒序后 7 题换了首选。还有 3 题的参考节从未进入前二十，给重排器再多时间也选不到。参考节只是来源标签，其他段落也可能充分解答，必须人工核查。</p>
+  <div class="demo" id="paired">
+    <h3>比起 BM25，哪些题的首位命中变了？</h3>
+    <div class="toggle"><label for="pairMethod">比较方案</label>
+      <select id="pairMethod"><option value="rerank">线性重排</option><option value="submission">Qwen3</option><option value="reverse">Qwen3 倒序</option></select>
+    </div>
+    <p id="poolBoundary"></p>
+    <table aria-label="逐章首位命中变化与平均倒数排名差">
+      <thead><tr><th>章节</th><th>错→对</th><th>对→错</th><th>不变</th><th>Δ MRR@10</th></tr></thead>
+      <tbody id="pairRows"></tbody>
+    </table>
+    <p id="pairedExplain" aria-live="polite"></p>
+    <div id="revisit" class="actions"></div>
+    <p class="meta">“对”只表示首位命中参考节。差值按每题新分数减去 BM25 分数再平均，前十以外记零。同章题目可能相关，只有四个章节，不能把 24 题视作 24 次独立验证。</p>
+    <p><a href="fast.html#pairs">试做第 25 章的 20 分钟研究变式 →</a></p>
+  </div>
   <details><summary>接下来由你完成的实验</summary>
     <ol>
       <li>独立写 60 个读者问题，涵盖口语改写、容易混淆的相邻概念、带公式的问题和书中缺少证据的问题。20 条调试，40 条封存，后者预留 8 条无答案。</li>

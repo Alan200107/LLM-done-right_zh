@@ -50,13 +50,14 @@ class RetrievalTests(unittest.TestCase):
             'Recall@20': round(5 / 6, 6), 'MRR@10': round((1 + 1/5 + 1/10) / 6, 6)})
 
     def test_bad_submissions(self):
-        docs = list(range(20))
+        docs = [str(i) for i in range(20)]
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'pred.jsonl'
             good = dict(qid='x', ranking=docs)
             for rows in [[], [good, good], [dict(good, qid='z')],
-                         [dict(good, ranking=docs[:-1])], [dict(good, ranking=[0]*20)],
-                         [dict(good, ranking=[*docs[:-1], 999])]]:
+                         [dict(good, ranking=docs[:-1])], [dict(good, ranking=['0']*20)],
+                         [dict(good, ranking=[*docs[:-1], '999'])], [None], [{}],
+                         [dict(good, ranking=[*docs[:-1], []])]]:
                 path.write_text('\n'.join(map(json.dumps, rows)), encoding='utf-8')
                 with self.assertRaises(ValueError):
                     search.external(path, {'x': None}, docs)
@@ -66,7 +67,19 @@ class RetrievalTests(unittest.TestCase):
             out = Path(tmp)
             cmd = [sys.executable, '-B', search.__file__, '--split', 'dev']
             run = lambda flags: json.loads(subprocess.check_output(cmd + flags))
-            original = run(['--out', tmp])['weak_label_metrics']
+            report = run(['--out', tmp])
+            original = report['weak_label_metrics']
+            pairs = report['paired_dev']['rerank']
+            self.assertEqual(pairs['top1'], dict(wrong_to_correct=1, correct_to_wrong=1,
+                                                unchanged=22, both_hit=9, both_miss=13))
+            self.assertEqual(pairs['changed_pools'], 0)
+            self.assertEqual(pairs['coverage_at_20']['bm25_hits'], 21)
+            self.assertEqual(pairs['coverage_at_20']['candidate_top1_ceiling'], 0.875)
+            self.assertAlmostEqual(pairs['mrr10_delta'], 19/2016, places=9)
+            for chapter, delta in {'3':0, '10':9/40, '17':-49/360, '24':-43/840}.items():
+                group = pairs['by_chapter'][chapter]
+                self.assertEqual(group['queries'], 6)
+                self.assertAlmostEqual(group['mrr10_delta'], delta, places=9)
             result = run(['--submission', str(out / 'bm25.jsonl')])['weak_label_metrics']
             self.assertEqual(result['submission'], original['bm25'])
             self.assertEqual(original['bm25']['Recall@20'], original['rerank']['Recall@20'])
@@ -75,6 +88,10 @@ class RetrievalTests(unittest.TestCase):
             self.assertTrue(all(set(r) == {'qid', 'text'} for r in rows('queries.jsonl')))
             self.assertTrue(all(set(r) == {'doc_id', 'text'} for r in rows('corpus.jsonl')))
             self.assertEqual(len(rows('dev-review.jsonl')), 24)
+            changes = rows('dev-pairs.jsonl')
+            self.assertEqual(len(changes), 24)
+            self.assertAlmostEqual(math.fsum(r['rr10_delta'] for r in changes)/24, 19/2016)
+            self.assertEqual({r['qid'] for r in changes}, {r['qid'] for r in rows('queries.jsonl')})
             for before, after in zip(rows('bm25.jsonl'), rows('rerank.jsonl'), strict=True):
                 self.assertEqual(before['qid'], after['qid'])
                 self.assertEqual(set(before['ranking']), set(after['ranking']))

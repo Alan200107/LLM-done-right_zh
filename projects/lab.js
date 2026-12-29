@@ -107,6 +107,40 @@
   $('case').value = '10';
   $('case').onchange = () => displayQuery(+$('case').value);
   displayQuery(10);
+  function showPairs(method) {
+    const report = pilot.search.paired[method];
+    const cap = report.coverage_at_20;
+    $('poolBoundary').textContent = '已按题核对 BM25 的 20 个候选。' +
+      '只调顺序，首位命中最多 ' + cap.bm25_hits + '/' + report.queries +
+      '（' + (100 * cap.bm25_top1_ceiling).toFixed(1) + '%）。';
+    const rows = [['全部', report], ...Object.entries(report.by_chapter)];
+    $('pairRows').replaceChildren(...rows.map(([name, stats]) => {
+      const tr = el('tr', ''), top = stats.top1, d = stats.mrr10_delta;
+      for (const text of [name, top.wrong_to_correct, top.correct_to_wrong, top.unchanged,
+                          (d > 0 ? '+' : '') + d.toFixed(6)]) tr.append(el('td',text));
+      return tr;
+    }));
+    const top = report.top1;
+    $('pairedExplain').textContent = '命中状态不变的 ' + top.unchanged + ' 题中，' +
+      top.both_hit + ' 题两次都命中，' + top.both_miss + ' 题都没命中。首选文档仍可能发生变化。';
+    $('revisit').replaceChildren();
+    queries.forEach((row,i) => {
+      const before = row.ranks.bm25 === 1, after = row.ranks[method] === 1;
+      if (before === after) return;
+      const b = el('button','看题 ' + (i+1) + (after?' · 错→对':' · 对→错'));
+      b.onclick = () => {
+        $('case').value = String(i);
+        displayQuery(i);
+        $('case').focus({preventScroll:true});
+        $('case').scrollIntoView({block:'start'});
+      };
+      $('revisit').append(b);
+    });
+  }
+  if ($('pairMethod') && pilot.search.paired) {
+    $('pairMethod').onchange = () => showPairs($('pairMethod').value);
+    showPairs($('pairMethod').value);
+  }
   for (const button of document.querySelectorAll('.copy')) {
     const original = button.textContent;
     button.onclick = async () => {

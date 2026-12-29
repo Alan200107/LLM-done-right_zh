@@ -56,19 +56,23 @@ def search_demo(directory):
     script = str(HERE / "math-search" / "search.py")
     snap = SNAP / "search.jsonl"
     args = [sys.executable, "-B", script, "--split", "dev", "--out", str(directory),
-            "--submission", str(snap)]
+            "--submission", str(snap), "--mode", "rerank"]
     report = json.loads(subprocess.check_output(args, encoding="utf-8"))
     check_inputs("search", directory)
     docs, queries = search.load_data()
     queries = {key: value for key, value in queries.items() if value[0] in search.DEV}
     inputs = search.external(directory / "bm25.jsonl", queries, docs)
-    flipped = search.external(check_inputs("search", directory, reverse=True), queries, docs)
-    for predictions in [search.external(snap, queries, docs), flipped]:
+    flipped = search.external(check_inputs("search", directory, reverse=True), queries, docs,
+                              mode="rerank", baseline=inputs)
+    for predictions in [search.external(snap, queries, docs, mode="rerank", baseline=inputs), flipped]:
         for qid, before in inputs.items():
             after = predictions[qid]
             if after[0] not in before[:5] or after[1:] != [d for d in before if d != after[0]]:
                 raise ValueError("Prediction did not preserve the BM25 pool")
     report["weak_label_metrics"]["reverse"] = search.evaluate(flipped, queries)
+    modes = {"reverse": "rerank"}
+    reversed_pairs = search.paired_rows(queries, {"bm25": inputs, "reverse": flipped}, modes)
+    report["paired_dev"].update(search.paired_report(list(reversed_pairs), modes))
     lookup = {}
     book = json.loads((HERE.parent / "compact-book.json").read_text(encoding="utf-8"))
     for unit in book:
@@ -85,7 +89,7 @@ def search_demo(directory):
         pos = row["positive"]
         row["ranks"]["reverse"] = ranking.index(pos) + 1 if pos in ranking else None
     used = {doc for row in cases for doc in [row["positive"], *row["first"].values()]}
-    return {"runs": report["weak_label_metrics"], "cases": cases,
+    return {"runs": report["weak_label_metrics"], "cases": cases, "paired": report["paired_dev"],
             "lookup": {doc: lookup[doc] for doc in sorted(used)}}
 
 
