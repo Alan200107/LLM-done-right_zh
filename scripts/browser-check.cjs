@@ -326,7 +326,9 @@ async function test([label,engine,options],desktopBackup){
     assert.equal(await page.locator('.planAnswer[open]').count(),0);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await click('#step-read-3 .fullLesson');
-    await page.waitForFunction(()=>active===5&&page===11&&!navLock);
+    // Cross-document navigation can resolve the tap before the reader script runs.
+    await page.locator('#reader #p11').waitFor();
+    await page.waitForFunction(()=>typeof active!=='undefined'&&active===5&&page===11&&!navLock);
     await click('#backToMap');
     await page.waitForFunction(()=>document.activeElement?.id==='step-read-3');
     assert.equal(await get('#plan-note').inputValue(),'先写清可见集合。');
