@@ -80,8 +80,40 @@ const Study=(()=>{
     if(t.n!==u.n||t.p!==u.p)return false;
     if(t.pid&&u.pid)return t.pid===u.pid;
     if((t.slug||'')!==(u.slug||''))return false;
-    if(t.slug&&!t.pid&&!t.w&&t.j<0)return t.slug===u.pid||t.slug==='lab';
+    if(t.pid)return sameBookmark(u,t);
+    if(u.pid&&t.slug&&!t.w&&t.j<0)return t.slug===u.pid||t.slug==='lab';
     return (t.j??-1)===(u.j??-1);
+  }
+  // Resolve an old numeric position against one anchored record before comparing
+  // sets. Two different IDs can have the same index after a paragraph insertion.
+  function bookmarks(records,base=[],local=[]){
+    const pages=new Map(),page=t=>t.n+'/'+t.p;
+    for(const t of [...records,...local,...base]){
+      if(!t.pid)continue;
+      if(!pages.has(page(t)))pages.set(page(t),[]);
+      pages.get(page(t)).push(t);
+    }
+    for(const group of pages.values())group.sort((a,b)=>b.time-a.time);
+    function index(items){
+      const map=new Map();
+      for(let t of items){
+        const anchor=!t.pid&&pages.get(page(t))?.find(u=>sameBookmark(t,u));
+        if(anchor)t={...t,pid:anchor.pid};
+        const k=bookmarkKey(t);
+        if(!map.has(k)||t.time>map.get(k).time)map.set(k,t);
+      }
+      return map;
+    }
+    const result=index(records);
+    if(base.length||local.length){
+      const before=index(base),after=index(local);
+      for(const k of before.keys())if(!after.has(k))result.delete(k);
+      for(const [k,t] of after){
+        if(JSON.stringify(before.get(k))===JSON.stringify(t))continue;
+        if(!result.has(k)||t.time>=result.get(k).time)result.set(k,t);
+      }
+    }
+    return [...result.values()].sort((a,b)=>b.time-a.time);
   }
   const rows=[];
   for(const c of catalog){
@@ -228,11 +260,15 @@ const Study=(()=>{
     for(const [n,pages] of Object.entries(local.seen)){
       if(changed(base.seen[n],pages))s.seen[n]=list(base.seen[n]||[],pages,s.seen[n]||[]);
     }
-    s.fav=list(base.fav,local.fav,latest.fav,bookmarkKey);
+    s.fav=bookmarks(latest.fav,base.fav,local.fav);
     s.log=list(base.log,local.log,latest.log,logKey).slice(0,120);
     const b=base.review,l=local.review,r=latest.review;
-    const current=l.time!==b.time||l.last!==b.last;
+    // Two writes can share a timestamp. Never attach this tab's scroll or
+    // solution visibility to another tab's card.
+    const current=['time','last','top','show'].some(k=>l[k]!==b[k]);
     s.review=current?{...l}:fields(b,l,r);
+    // Moving within a card updates the cursor, not the user's preferences.
+    for(const k of ['size','autoHide'])s.review[k]=l[k]!==b[k]?l[k]:r[k];
     if(current)s.lastView='review';
     for(const k of ['seen','later'])s.review[k]=list(b[k],l[k],r[k]);
     s.review.plans=fields(b.plans,l.plans,r.plans);
@@ -244,16 +280,13 @@ const Study=(()=>{
     for(const [n,v] of Object.entries(b.seen))s.seen[n]=unique(s.seen[n]||[],v);
     for(const [n,t] of Object.entries(b.at))if(!s.at[n]||t.time>s.at[n].time)s.at[n]=t;
     s.last=Object.values(s.at).sort((x,y)=>y.time-x.time)[0]?.n||0;
-    const combine=(field,identity)=>{
-      const used=new Set();
-      return [...a[field],...b[field]].sort((x,y)=>y.time-x.time).filter(t=>{
-        const k=identity(t);
-        if(used.has(k))return false;
-        used.add(k);return true;
-      });
-    };
-    s.fav=combine('fav',bookmarkKey);
-    s.log=combine('log',logKey).slice(0,120);
+    s.fav=bookmarks([...a.fav,...b.fav]);
+    const used=new Set();
+    s.log=[...a.log,...b.log].sort((x,y)=>y.time-x.time).filter(t=>{
+      const k=logKey(t);
+      if(used.has(k))return false;
+      used.add(k);return true;
+    }).slice(0,120);
     const x=a.review,y=b.review;
     const laterFirst=(y.time||0)>(x.time||0)||(!x.last&&y.last);
     const r={...(laterFirst?y:x),size:x.size,seen:unique(x.seen,y.seen),later:unique(x.later,y.later),
@@ -297,5 +330,5 @@ const Study=(()=>{
     return '';
   }
   return {esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
-    assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
+    assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,bookmarks,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
 })();

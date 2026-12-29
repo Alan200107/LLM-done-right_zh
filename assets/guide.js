@@ -29,6 +29,7 @@ function loadState(){
  try{state=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{state={}}
  if(typeof state!=='object')state={};
  for(const k of ['fav','log'])if(!Array.isArray(state[k]))state[k]=[];
+ state.fav=Study.bookmarks(state.fav.filter(p=>Number.isInteger(p?.n)&&C[p.n]&&Number.isInteger(p.p)&&C[p.n].pages[p.p-1]));
  review=state.review&&typeof state.review==='object'?state.review:{};
  for(const k of ['seen','hist','later'])review[k]=Array.isArray(review[k])?[...new Set(review[k].filter(id=>byID.has(id)))]:[];
  review.plans=Object.fromEntries(Object.entries(review.plans||{}).filter(([id,t])=>
@@ -174,7 +175,7 @@ function menu(open){
  drawer.classList.toggle('open',open);$('shade').hidden=!open;document.querySelector('.menu').setAttribute('aria-expanded',String(open));document.body.classList.toggle('menu-open',open)
 }
 function draw(top=true){
- loadState();menu(false);
+ loadState();if(top)menu(false);
  view=location.hash.slice(1)||'routes';
  if(!/^(routes|index|mine|questions|quiz|recent|bookmarks|symbols|route-[1-7]|chapter-([1-9]|1\d|2[0-8]))$/.test(view))view='routes';
  side();
@@ -204,20 +205,38 @@ addEventListener('keydown',e=>{
  if(e.key==='Escape')menu(false);
  if(!$('lookup').open&&Study.shortcut(e)){e.preventDefault();$('find').click()}
 });
-addEventListener('hashchange',()=>draw());addEventListener('pageshow',e=>{if(e.persisted)draw(false)});
+addEventListener('hashchange',()=>draw());addEventListener('pageshow',e=>{if(e.persisted){stale=true;refreshRecords()}});
 let stale=false;
+// A background save can change the resume link or move a bookmark. Keep focus
+// on the same control, including repeated chapter links in separate sections.
+function rememberPanel(panel){
+ const open=Array.from(panel.querySelectorAll('details'),el=>el.open);
+ const active=document.activeElement,scroll=panel.scrollTop;
+ const inside=panel.contains(active);
+ const peers=()=>Array.from(panel.querySelectorAll('a,summary')).filter(el=>
+   el.tagName===active.tagName&&el.className===active.className&&
+   (el.matches('.primary,.continue')||el.hash===active.hash));
+ const idx=inside&&!active.id?peers().indexOf(active):-1;
+ return ()=>{
+   panel.querySelectorAll('details').forEach((el,i)=>{if(i<open.length)el.open=open[i]});
+   panel.scrollTop=scroll;
+   if(!inside||active.isConnected)return;
+   const target=active.id?$(active.id):peers()[idx];
+   target?.focus({preventScroll:true});
+ };
+}
 function refreshRecords(){
  if(!stale||document.hidden||$('lookup').open)return;
  stale=false;
- if(view==='quiz'||view==='questions'){loadState();side();updateSelection();return}
- if(view==='routes'){
-   const guess=$('guess')?.value,choice=$('chooseChapter')?.value;
+ const restore=[$('chapterlist'),$('progress'),reading].map(rememberPanel);
+ const guess=$('guess')?.value,choice=$('chooseChapter')?.value;
+ if(view==='quiz'||view==='questions'){loadState();side();updateSelection()}
+ else{
    draw(false);
    if(guess&&$('guess')){$('guess').value=guess;$('guess').oninput()}
    if(choice&&$('chooseChapter')){$('chooseChapter').value=choice;dependencies()}
-   return
  }
- draw(false);
+ for(const apply of restore)apply();
 }
 addEventListener('storage',e=>{if(e.key===key||e.key===null){stale=true;refreshRecords()}});
 document.addEventListener('visibilitychange',refreshRecords);

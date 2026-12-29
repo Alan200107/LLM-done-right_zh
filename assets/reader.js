@@ -53,7 +53,8 @@ function verify(obj){
   if(Array.isArray(obj.seen[n]))s.seen[n]=[...new Set(obj.seen[n].filter(i=>valid(n,i)))];
  }
  if(Number.isInteger(obj.last)&&s.at[obj.last])s.last=obj.last;
- s.lastView=obj.lastView;s.review=reviewCheck(obj.review);s.log=obj.log.map(trimLoc).filter(Boolean).slice(0,120);s.fav=obj.fav.map(trimLoc).filter(Boolean).slice(0,1500);return s;
+ s.lastView=obj.lastView;s.review=reviewCheck(obj.review);s.log=obj.log.map(trimLoc).filter(Boolean).slice(0,120);
+ s.fav=Study.bookmarks(obj.fav.map(trimLoc).filter(Boolean).slice(0,1500));return s;
 }
 const decode=raw=>raw===null?blank():verify(JSON.parse(raw));
 let store=blank(),readOnly=false,disk=null,baseline,rvSession=null;
@@ -64,9 +65,16 @@ let active=0,page=0,mode='all',homeKind='contents',homeY=0,session=null,navLock=
 const at=n=>store.at[n]||{n,p:1,mode:'all'},last=()=>store.at[store.last],font=()=>document.documentElement.style.setProperty('--f',store.font+'px');
 font();if('scrollRestoration' in history)history.scrollRestoration='manual';
 function adopt(next,raw){
+ const previous=store.review;
  store=next;disk=raw;baseline=JSON.stringify(store);
  // Other tabs may change a plan but must not navigate this tab to their card.
- if(rvSession)for(const k of ['plans','later','hist','seen'])rvSession[k]=store.review[k];
+ if(rvSession){
+   for(const k of ['plans','later','hist','seen','size','autoHide'])rvSession[k]=store.review[k];
+   reviews.style.setProperty('--rSize',rvSession.size+'px');
+   // A scroll can discover a newer snapshot before the storage event arrives.
+   if(by('opening').hidden&&(rvTab||rvRendered&&rvRendered===rvSession.last)&&
+      ['plans','seen','later'].some(k=>JSON.stringify(previous[k])!==JSON.stringify(store.review[k])))refreshReview();
+ }
 }
 function save(){
  if(rvSession){
@@ -100,10 +108,6 @@ function syncTabs(){
  else if(!rvSession){
    if(homeKind==='contents')refreshContents(old);
    else if(['recent','marked','complete'].includes(homeKind))showHome(homeKind);
- }
- if(rvSession&&by('opening').hidden){
-   if(rvTab)rvResults();
-   else if(['plans','seen','later'].some(k=>JSON.stringify(old.review[k])!==JSON.stringify(store.review[k])))rvDraw(rvScroll.scrollTop);
  }
 }
 window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)syncTabs()});
@@ -148,7 +152,7 @@ function refreshContents(old){
  for(const c of book){
    const row=by('row'+c.n);
    if(!row)continue;
-   if(old.at[c.n]?.time!==store.at[c.n]?.time){
+   if(old.at[c.n]?.time!==store.at[c.n]?.time||old.seen[c.n]?.length!==store.seen[c.n]?.length){
      const expanded=row.querySelector('details').open;
      row.outerHTML=item(c);
      by('row'+c.n).querySelector('details').open=expanded;
@@ -430,7 +434,7 @@ by('loadFile').onchange=async e=>{
      const raw=JSON.stringify(next);
      try{localStorage.setItem(KEY,raw)}
      catch{backup();by('fileNote').textContent='存储空间不足或不可用，未改动记录。';return}
-     token++;active=0;navLock=false;clearTimeout(saveLater);
+     token++;active=0;navLock=false;clearTimeout(saveLater);saveLater=null;
      adopt(next,raw);readOnly=false;by('warn').hidden=true;
      rvPrev=[];rvSaved={};rvSavedTop=rvListPos=0;
      font();home('contents',true);setHistory(null,false);say('已导入阅读记录')
@@ -526,15 +530,15 @@ function startFromHash(){
  if(loc){
    const list=store[loc[1]];
    let saved=list?.[Number(loc[2])];
-   if(s.includes('~')&&Array.isArray(list)&&(!saved||!Study.matchesSpot(C[saved.n],saved,s)))
-     saved=list.find(p=>Study.matchesSpot(C[p.n],p,s));
+   if((s.includes('~')||/^lab\d+(?:p\d+)?$/.test(s))&&Array.isArray(list)&&(!saved||!Study.matchesSpot(C[saved.n],saved,s)))
+     saved=list.find(p=>Study.savedDest(C[p.n],p)===s);
    if(saved&&Study.matchesSpot(C[saved.n],saved,s)){
      navigate(saved,{replace:true,origin:true});return
    }
  }
  const block=s.match(/^c(\d+)p(\d+)~([\w.-]{1,100})$/);
  if(block&&valid(+block[1],+block[2])){
-   navigate({n:+block[1],p:+block[2],pid:block[3]},{replace:true,origin:true});return
+   navigate({n:+block[1],p:+block[2],pid:block[3]==='top'?undefined:block[3]},{replace:true,origin:true});return
  }
  const widget=s.match(/^lab(\d+)p(\d+)$/);
  if(widget&&C[+widget[1]]?.widgets?.some(([p])=>p===+widget[2])){
@@ -834,9 +838,9 @@ function rvTabs(){
 function planControls(v,r){
  if(!['q','e'].includes(v.type))return '';
  const due=Study.planLabel(r,v.id);
- return '<div class="plans"><b>下次复习</b>　'+(due||'尚未安排')+
+ return '<div class="plans"><b>下次复习</b>　<span>'+(due||'尚未安排')+'</span>'+
  '<div>'+[1,3,7,30].map(d=>'<button data-days="'+d+'">'+d+' 天后</button>').join('')+
- (due?'<button data-days="0">取消</button>':'')+'</div></div>';
+ '<button data-days="0" '+(due?'':'hidden')+'>取消</button></div></div>';
 }
 function rvDetail(v){
  let r=revState(),sub=v.n+' 章　'+C[v.n].name;
@@ -857,7 +861,7 @@ function rvDetail(v){
   body='<div class="text rvtext">'+v.question+'</div><button data-rc="solution" aria-controls="rvSol" aria-keyshortcuts="A" title="按 A 展开或收起详解" aria-expanded="'+r.show+'" class="rvshow '+(r.show?'rvshown':'')+'">'+(r.show?'收起详解':'查看推导与答案')+'</button><div id="rvSol" class="text rvtext" '+(r.show?'':'hidden')+'>'+v.solution+'</div>';
   more='<button class="rvmore" id="rvWhole" '+(r.show?'':'hidden')+' data-rbook="'+v.n+'-'+v.sol+'"><span>整页详解 · 第 '+v.sol+' 页</span>'+rvIcon('next',17)+'</button>'
  }
- return '<div class="rvbox"><div class="rvmeta"><span class="rvn">'+pad(v.n)+'</span><span class="rvlabel">'+(v.type==='r'?clean(C[v.n].name):sub)+'</span>'+(r.seen.includes(v.id)?'<button data-rc="unread" class="rvtick" aria-label="取消已读">'+rvIcon('check',15)+' 已读</button>':'')+'</div><h1 class="rvt">'+title+'</h1>'+body+'<button class="rvmore" data-rbook="'+v.n+'-'+v.page+'"'+(v.extra?' data-extra="'+v.extra+'"':'')+'>'+rvIcon('book',18)+'<span>'+(v.type==='q'?'查看原题与上下文':v.type==='s'?'接着读这一节':v.extra?'阅读完整专题':'回到教材推导')+' · 第 '+v.page+' 页</span>'+rvIcon('next',16)+'</button>'+more+planControls(v,r)+'</div>'
+ return '<div class="rvbox"><div class="rvmeta"><span class="rvn">'+pad(v.n)+'</span><span class="rvlabel">'+(v.type==='r'?clean(C[v.n].name):sub)+'</span><button data-rc="unread" class="rvtick" aria-label="取消已读" '+(r.seen.includes(v.id)?'':'hidden')+'>'+rvIcon('check',15)+' 已读</button></div><h1 class="rvt">'+title+'</h1>'+body+'<button class="rvmore" data-rbook="'+v.n+'-'+v.page+'"'+(v.extra?' data-extra="'+v.extra+'"':'')+'>'+rvIcon('book',18)+'<span>'+(v.type==='q'?'查看原题与上下文':v.type==='s'?'接着读这一节':v.extra?'阅读完整专题':'回到教材推导')+' · 第 '+v.page+' 页</span>'+rvIcon('next',16)+'</button>'+more+planControls(v,r)+'</div>'
 }
 function rvFilter(){
  let r=revState();
@@ -892,8 +896,10 @@ function rvResults(){
   });
   count.textContent=note+pool.length+' 条'+(r.kind==='r'?'　·　按教材章节收录，跨章引用分列':'');
   const empty=r.scope==='due'&&!terms.length?'当前范围没有到期的卡片。':'没有符合条件的条目。';
+  const focused=document.activeElement?.dataset?.rid;
   box.innerHTML=pool.map(v=>rvRow(v,r,terms)).join('')||
     (note.startsWith('正在')?'':'<div class="rvindex">'+empty+'<button data-rc="clear">查看全部</button></div>');
+  if(focused)(box.querySelector('[data-rid="'+focused+'"]')||by('rvFind')).focus({preventScroll:true});
  });
 }
 function primaryLabel(v,r){
@@ -915,11 +921,35 @@ function toggleSolution(r){
  if((r.show&&el.getBoundingClientRect().top>bottom-150)||button.getBoundingClientRect().top<top)
    button.scrollIntoView({block:'start'});
 }
+function rvStatus(r,v){
+ const pool=rvPool(),index=pool.indexOf(v),seen=r.seen.filter(id=>id[0]===r.kind).length;
+ const counter=index<0?'':(index+1)+' / '+pool.length;
+ const hint='已读 '+seen+' / '+rvData[r.kind].length+' '+(r.kind==='q'?'题':r.kind==='s'?'节':r.kind==='e'?'例':'条')+'　·　待复习 '+r.later.filter(id=>id[0]===r.kind).length+'　·　进度保存在本浏览器';
+ const held=r.later.includes(v.id);
+ return {seen,counter,hint,held,holdLabel:rvIcon(held?'marked':'mark',18)+(held?'已收藏':'待复习')};
+}
+// Storage updates should not tear down a focused control, a zoomed figure or a scrolled equation.
+function refreshReview(){
+ const r=revState(),v=rvCurrent(),s=rvStatus(r,v);
+ rvH.querySelector('.rvprog i').style.width=100*s.seen/rvData[r.kind].length+'%';
+ if(rvTab){rvResults();return}
+ rvScroll.querySelector('.rvcounter').textContent=s.counter;
+ rvScroll.querySelector('.rvhint').textContent=s.hint;
+ rvScroll.querySelector('.rvtick').hidden=!r.seen.includes(v.id);
+ const hold=rvDock.querySelector('.rvhold');
+ hold.setAttribute('aria-pressed',String(s.held));hold.innerHTML=s.holdLabel;
+ rvDock.querySelector('.rvgo span').textContent=primaryLabel(v,r);
+ if(['e','q'].includes(v.type)){
+   const date=Study.planLabel(r,v.id);
+   rvScroll.querySelector('.plans span').textContent=date||'尚未安排';
+   rvScroll.querySelector('[data-days="0"]').hidden=!date;
+ }
+}
 function rvDraw(top=0){
- let r=revState(),v=rvCurrent(),pool=rvPool(),index=pool.indexOf(v),seen=rvData[r.kind].filter(t=>r.seen.includes(t.id)).length;
+ let r=revState(),v=rvCurrent();
  if(!rvTab&&!C[v.n].loaded)return withChapter(v.n,()=>rvDraw(top));
  cancelLoading();
- let isHold=r.later.includes(v.id);
+ const {seen,counter,hint,held,holdLabel}=rvStatus(r,v);
  reviews.style.setProperty('--rSize',r.size+'px');
  document.title=(rvTab?'复习目录':v.ask)+' · 随身复习';
  rvH.innerHTML='<div class="rvbar"><a class="rvlogo" href="index.html" data-map>'+rvIcon('prev',18)+'学习路线</a><span class="rvspace"></span><button class="rvnav" data-rc="size" aria-label="调整字号">Aa</button><button class="rvnav" data-rc="index">'+(rvTab?'回到卡片':rvIcon('list',17)+'目录')+'</button><button class="rvnav rvbook" data-rc="book">'+rvIcon('book',18)+'教材</button></div><div class="rvprog"><i style="width:'+100*seen/rvData[r.kind].length+'%"></i></div>'+(readOnly||!by('warn').hidden?'<div class="rvbad">本地存储不可用，离开前请从教材的阅读记录中导出备份。</div>':'');
@@ -927,7 +957,7 @@ function rvDraw(top=0){
  if(rvTab)main+=rvFilter();
  else{
   let filter=(r.chapter?'第 '+r.chapter+' 章':r.scope==='all'?'全书':'')+(r.scope!=='all'?' '+rvModes[r.scope]:'');
-  main+='<div class="rvtools"><button data-rc="index">'+rvIcon('list',17)+filter+' <span class="rvcounter">'+(index<0?'':(index+1)+' / '+pool.length)+'</span></button><button data-rc="random">'+rvIcon('shuffle',17)+'换一条</button></div>'+rvDetail(v)+'<div class="rvhint">已读 '+seen+' / '+rvData[r.kind].length+' '+(r.kind==='q'?'题':r.kind==='s'?'节':r.kind==='e'?'例':'条')+'　·　待复习 '+r.later.filter(id=>id[0]===r.kind).length+'　·　进度保存在本浏览器</div>'
+  main+='<div class="rvtools"><button data-rc="index">'+rvIcon('list',17)+filter+' <span class="rvcounter">'+counter+'</span></button><button data-rc="random">'+rvIcon('shuffle',17)+'换一条</button></div>'+rvDetail(v)+'<div class="rvhint">'+hint+'</div>'
  }
  rvScroll.innerHTML=main+'</div>';
  rvDock.hidden=rvTab;
@@ -939,7 +969,7 @@ function rvDraw(top=0){
   for(let el of rvScroll.querySelectorAll('div.widget')){el.innerHTML='<button data-rbook="'+v.n+'-'+v.page+'">进入教材做互动验算 →</button>';el.removeAttribute('id')}
   enableFigures(rvScroll);
   for(let el of rvScroll.querySelectorAll('.text .display')){el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label','展开公式')}
-  rvDock.innerHTML='<div class="rvfoot"><button class="rvprev" data-rc="prev" aria-label="上一条">'+rvIcon('prev')+'</button><button data-rc="hold" class="rvhold" aria-pressed="'+isHold+'">'+rvIcon(isHold?'marked':'mark',18)+(isHold?'已收藏':'待复习')+'</button><button data-rc="done" class="rvgo"><span>'+primaryLabel(v,r)+'</span>'+rvIcon('next',17)+'</button></div>'
+  rvDock.innerHTML='<div class="rvfoot"><button class="rvprev" data-rc="prev" aria-label="上一条">'+rvIcon('prev')+'</button><button data-rc="hold" class="rvhold" aria-pressed="'+held+'">'+holdLabel+'</button><button data-rc="done" class="rvgo"><span>'+primaryLabel(v,r)+'</span>'+rvIcon('next',17)+'</button></div>'
  }
  if(!rvTab)rvRendered=v.id;
  rvScroll.scrollTop=top;
@@ -1036,8 +1066,12 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if(reviews.hidden||dialog.open)return;
  if(e.target.matches('figure.art')&&['Enter',' ','ArrowLeft','ArrowRight'].includes(e.key))return;
- if(['ArrowLeft','ArrowRight'].includes(e.key)&&e.target.scrollWidth>e.target.clientWidth+1&&
-    e.target.matches('.display,pre,.tabl,.text p,.text li'))return;
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){
+  const scrollers='.display,pre,.tabl,.text p,.text li';
+  for(let el=e.target.closest(scrollers);el;el=el.parentElement?.closest(scrollers)){
+   if(el.scrollWidth>el.clientWidth+1)return;
+  }
+ }
  if(e.key==='Escape'){if(rvTab)rvMove('index');else rvHide();e.preventDefault()}
  if((e.key==='Enter'||e.key===' ')&&e.target.matches('#review .display[role]')){e.preventDefault();showFormula(e.target)}
  if(Study.shortcut(e)){

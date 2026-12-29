@@ -269,8 +269,8 @@ function reviewShell(hash,storage=new Map()){
   const {ctx,run}=context(),events={},nodes=new Map(),noop=()=>{};
   function node(id){
     if(!nodes.has(id))nodes.set(id,{
-      hidden:true,isConnected:true,style:{setProperty:noop},classList:{toggle:noop,add:noop,remove:noop},
-      focus:noop,replaceChildren:noop,addEventListener:noop,querySelectorAll:()=>[]
+      hidden:true,isConnected:true,style:{setProperty(k,v){this[k]=v}},classList:{toggle:noop,add:noop,remove:noop},
+      focus:noop,replaceChildren:noop,addEventListener:noop,querySelectorAll:()=>[],querySelector:node,setAttribute:noop
     });
     return nodes.get(id);
   }
@@ -317,13 +317,14 @@ test('closing a direct review link stays on site and cannot go back to an extern
 });
 test('reader distinguishes shared, stale, matching and refreshed experiment links',()=>{
   const {run,location,history}=reviewShell('#contents');
-  run("let target; navigate=t=>{target=t}; store.fav=[{n:1,p:8,slug:'lab'},{n:1,p:22,slug:'lab',pid:'stopping-widget',w:390}]");
+  run("let target; navigate=t=>{target=t}; store.fav=[{n:1,p:8,slug:'lab'},{n:1,p:22,slug:'lab',pid:'stopping-widget',w:390,r:.35}]");
   location.hash='#lab1p22';
   for(const search of ['','?jump=fav0','?jump=fav9']){
     location.search=search;
     run('startFromHash()');
     assert.equal(run('target.p'),22);
-    assert.equal(run('target.focus'),'lab');
+    if(search)assert.equal(run('target.r'),.35);
+    else assert.equal(run('target.focus'),'lab');
   }
   location.search='?jump=fav1';
   run('startFromHash()');
@@ -379,6 +380,50 @@ test('a storage notification updates shared plans but never switches the visible
   assert.equal(JSON.parse(disk.get('llm-done-right.zh.2')).review.last,'q1-2');
 });
 
+test('review settings survive delayed storage events and scrolling in a stale tab',()=>{
+  for(const notify of [true,false]){
+    const disk=new Map(),a=reviewShell('#contents',disk),b=reviewShell('#contents',disk);
+    for(const tab of [a,b])tab.run(read('chapters/01.js'));
+    a.run("Date.now=()=>12345;rvOpen('q1-1')");
+    a.run("rvDraw=()=>{throw Error('card remounted during sync')}");
+    b.run("rvOpen('q1-2');revState().size=22;revState().autoHide=true;revState().later.push('q1-1');save()");
+    if(notify){
+      a.events.storage({key:'llm-done-right.zh.2'});
+      assert.equal(a.run("reviews.style['--rSize']"),'22px');
+    }
+    a.run('rvScroll.scrollTop=120;saveCardPosition()');
+    const r=JSON.parse(disk.get('llm-done-right.zh.2')).review;
+    assert.equal(r.last,'q1-1');assert.equal(r.top,120);
+    assert.equal(r.size,22);assert.equal(r.autoHide,true);
+    assert.match(a.run("rvDock.querySelector('.rvhold').innerHTML"),/已收藏/);
+    assert.equal(a.run("reviews.style['--rSize']"),'22px');
+    a.run('revState().size=17;save()');
+    assert.equal(JSON.parse(disk.get('llm-done-right.zh.2')).review.size,17);
+  }
+});
+
+test('legacy bookmarks share an identity with their anchored versions, never with two distinct IDs',()=>{
+  const {run}=reviewShell('#contents');
+  run(`
+    const old=trimLoc({n:6,p:20,slug:'topic',j:5,time:2,w:900,r:.2});
+    const current={...old,pid:'bxyz',time:4,r:.7}, other={...current,pid:'bother',time:5};
+    const bookmarks=(...fav)=>({...blank(),fav});
+    const mix=(a,b)=>Study.merged(bookmarks(a),bookmarks(b)).fav;
+  `);
+  for(const pair of ['old,current','current,old']){
+    assert.equal(run('mix('+pair+').length'),1);
+    assert.equal(run('mix('+pair+')[0].r'),.7);
+  }
+  assert.equal(run('mix({...old,time:8},current)[0].pid'),'bxyz');
+  assert.equal(run('mix({...old,time:8},current)[0].r'),.2);
+  assert.equal(run('verify(bookmarks(old,current,other)).fav.length'),2);
+  assert.equal(run('Study.rebase(blank(),bookmarks(old),bookmarks(current)).fav[0].time'),4);
+  assert.equal(run('Study.rebase(bookmarks(old),blank(),bookmarks(current)).fav.length'),0);
+  assert.equal(run('Study.rebase(bookmarks(current),blank(),bookmarks(other)).fav.length'),1);
+  assert.equal(run('mix(old,{...current,j:6}).length'),2);
+  assert.equal(run('mix(old,{...current,slug:""}).length'),2);
+});
+
 test('same-page paragraphs have distinct portable links and survive reordering and backup merge',()=>{
   const {run,location}=reviewShell('#contents');
   run("const one=trimLoc({n:2,p:22,pid:'bfirst',j:3,time:3,w:1200,r:.25,quote:'原句'}),two=trimLoc({...one,pid:'bnext',j:4,time:5});store.fav=[two,one]");
@@ -396,7 +441,7 @@ test('same-page paragraphs have distinct portable links and survive reordering a
   assert.equal(run('target.p'),22);
   location.hash='#c2p22~top';
   run('store.fav=[two];startFromHash()');
-  assert.notEqual(run('target.pid'),'bnext');
+  assert.equal(run('target.pid'),undefined);
 });
 
 test('recent review traversal does not loop between two cards as history changes',()=>{
