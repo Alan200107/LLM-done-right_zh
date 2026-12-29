@@ -1,0 +1,83 @@
+// Optional browser checks. Use isolated, empty contexts and leave existing readers untouched.
+const {chromium, webkit, devices} = require('playwright');
+const assert = require('node:assert/strict');
+const base = new URL(process.argv[2] || 'http://127.0.0.1:8000/');
+const cases = [
+  ['Chrome', chromium, {viewport:{width:1366,height:860}}],
+  ['Android', chromium, devices['Pixel 7']],
+  ['iPhone', webkit, devices['iPhone 13']]
+];
+
+async function test([label, engine, options]) {
+  const browser = await engine.launch(engine===chromium && process.env.CHROME_PATH ?
+    {executablePath:process.env.CHROME_PATH} : {});
+  try {
+    const errors = [];
+    const ctx = await browser.newContext({...options, locale:'zh-CN'});
+    ctx.setDefaultTimeout(15000);
+    ctx.on('weberror', e => errors.push(e.error().message));
+    const page = await ctx.newPage();
+    const get = s => page.locator(s).first();
+    const go = path => page.goto(new URL(path,base).href, {waitUntil:'domcontentloaded',timeout:35000});
+    const click = async s => options.hasTouch ? get(s).tap() : get(s).click();
+    await go('read.html#c5p7');
+    await get('#flag[aria-pressed=false]').waitFor();
+    await click('#flag');
+    await get('#flag[aria-pressed=true]').waitFor();
+    await go('index.html#unit-5');
+    await get('#plan-note').fill('只改未来分数');
+    await click('#tick-diagnose');
+    const entry = 'a[href$="projects/fast.html"]';
+    for (const path of ['index.html#today', 'index.html#plan', 'learn/index.zh.html#jobs']) {
+      await go(path);
+      await get(entry).waitFor();
+      assert.equal(await get(entry).evaluate(a=>a.href),new URL('projects/fast.html',base).href);
+    }
+    await click(entry);
+    await get('#entry summary').waitFor();
+    assert.equal(await page.locator('article').count(),31);
+    assert.equal(await page.locator('details[open]').count(),0);
+    await click('#entry summary');
+    await click('#entry label');
+    assert.equal(await page.locator('#entry details[open]').count(),0);
+    await page.reload();
+    await get('#entry label').waitFor();
+    assert(await get('#entry input').isChecked());
+    assert.equal(await get('#resume').getAttribute('href'),'#loss');
+    await click('#resume');
+    assert.equal(new URL(page.url()).hash,'#loss');
+    await click('nav a[href="#lab"]');
+    assert(await get('#lab h2').evaluate(el => el.getBoundingClientRect().top < innerHeight));
+    await click('#spec label');
+    const second = await ctx.newPage();
+    await second.goto(new URL('projects/fast.html#lab',base).href);
+    assert(await second.locator('#spec input').isChecked());
+    await second.locator('#verify label').click();
+    await get('#verify input:checked').waitFor({state:'attached'});
+    await second.close();
+    await click('[data-theme-switch]');
+    assert.equal(await page.evaluate(()=>{
+      document.querySelectorAll('details').forEach(d=>d.open=true);
+      return document.documentElement.scrollWidth <= innerWidth+1;
+    }),true);
+    const child = ctx.waitForEvent('page');
+    await click('#mask a');
+    const dest = await child;
+    await dest.locator('#step-read-2 h4').waitFor();
+    assert.match(await dest.locator('#step-read-2 h4').textContent(),/掩码/);
+    await dest.close();
+    await go('index.html#unit-5');
+    await get('#tick-diagnose').waitFor({state:'attached'});
+    assert.equal(await get('#plan-note').inputValue(),'只改未来分数');
+    assert(await get('#tick-diagnose').isChecked());
+    await go('index.html#bookmarks');
+    await click('a[href*="jump=fav0"]');
+    await get('#flag[aria-pressed=true]').waitFor();
+    assert.match(new URL(page.url()).hash,/^#c5p7/);
+    assert.deepEqual(errors,[]);
+    console.log(label, '通过快速路线、核对折叠、跨页记录、原教材书签回跳');
+  } finally {
+    await browser.close();
+  }
+}
+(async()=>{for(const row of cases) await test(row)})().catch(e=>{console.error(e);process.exitCode=1});

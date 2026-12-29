@@ -81,6 +81,7 @@ const Plan=(()=>{
       '<section class="planNow"><div><small>'+completed(units)+' / 28 章已完成　·　'+spent()+'</small><h2>'+
       (d?'第 '+d.n+' 章　'+esc(d.goal):'已完成全书精编')+'</h2></div>'+
       (d?link(resumeUnit(d),done(d.n)?'接着学 →':'开始学习 →','primary'):'<a href="#drills" data-scope="1">回看错题 →</a>')+'</section>'+
+      '<a class="planJump" href="'+(typeof root==='string'?root:'')+'projects/fast.html">选学 · 数学研究者快速路线　约 12 小时，含首错实操 →</a>'+
       intro()+prep()+groups.map(([lo,hi,name],i)=>{
         const ds=units.slice(lo-1,hi);
         return '<section class="planPart"><div class="eyebrow">第 '+(i+1)+' 篇　·　'+completed(ds)+' / '+ds.length+' 章　·　'+duration(ds.reduce((v,d)=>v+d.minutes,0))+'</div><h2>'+esc(name)+'</h2>'+

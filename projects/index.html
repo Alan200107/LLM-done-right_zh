@@ -33,6 +33,7 @@
   <p class="tag">企业实战　/　独立项目</p>
   <h1>算法项目实验室</h1>
   <p class="lead">模型写出了四份解答，哪一份能交给学生？学生追问依据时，哪一段教材足以支持这一步？</p>
+  <p class="call"><a href="fast.html">数学研究者快速路线</a>　从诊断和手算开始，或 <a href="fast.html#lab">直接做 4 小时首错实操</a>。先自己写 Python 和训练步骤，下方两个完整项目可选。</p>
   <div class="paths">
     <a href="#proof"><small>01　推理评测 · 后训练数据</small><b>找出推导中最早的错误　↓</b><small>建议先做　约 25–35 小时</small></a>
     <a href="#search"><small>02　搜索排序 · 检索增强生成</small><b>为解题找到可核对的证据　↓</b><small>第二个项目　约 18–25 小时</small></a>
@@ -138,8 +139,8 @@
   <p>在仓库根目录用 Python 3.10 以上版本运行下方命令。它重新训练两个轻量基线，核对输入并读取保存的模型预测，离线复算页面结果。不会调用付费服务，也不会在保留集上评分。</p>
   <pre>python3 -B projects/replay.py</pre>
   <button class="copy">复制命令</button>
-  <p><strong>交给 Codex</strong>　实现、单元测试、批量运行、画图和重现错误。</p>
-  <p><strong>自己负责</strong>　定义成功、独立标注、锁定基线与评价方式。挑一例具体解释模型为什么错、哪项实验能验证你的猜想，以及收益是否值得成本。</p>
+  <p><strong>先独立完成</strong>　自己写一段批处理和训练循环，读懂报错，设计失败测试。再定义成功、独立标注、锁定基线与评价方式，解释一个能改变判断的反例。</p>
+  <p><strong>再请 Codex 协助</strong>　审查实现、补边界测试、批量运行和画图。区分沿用的公开脚本与自己的改动，逐项验收。</p>
   <p>交付一份可复现报告，至少有一个独立对照、一张保留集结果表、三个失败案例和一个暂缓上线的理由。开发集数字只供练习，写入简历时标明你亲自完成的工作与实际样本量。</p>
   <div class="actions"><a href="https://github.com/Alan200107/LLM-done-right_zh/tree/main/projects">完整实验计划与运行命令 ↗</a><a href="https://github.com/Alan200107/LLM-done-right_zh/blob/main/projects/REPORT.md">实验报告与中英文简历模板 ↗</a></div>
 </section>

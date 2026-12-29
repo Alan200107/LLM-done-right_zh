@@ -41,7 +41,8 @@ const Course=(()=>{
   const fmt=s=>s.split('```').map((x,i)=>i%2?codeBlock(x):'<span class="written">'+esc(x.trim())+'</span>').join('');
   const steps=a=>'<ol class="steps">'+a.map(t=>'<li>'+fmt(t)+'</li>').join('')+'</ol>';
   const route=(id,label,cls='')=>'<a class="'+cls+'" href="#'+id+'">'+label+'</a>';
-  const projectLab=()=>'<a class="planJump" href="'+(typeof root==='string'?root:'')+'projects/index.html">算法项目实验室　·　推理首错定位与中文证据检索　→</a>';
+  const projectLab=()=>['fast','index'].map((path,i)=>'<a class="planJump" href="'+(typeof root==='string'?root:'')+'projects/'+path+'.html">'+
+    (i?'算法项目实验室　·　推理首错定位与中文证据检索　→':'数学研究者快速路线　·　8 小时核心练习 + 4 小时独立编程　→')+'</a>').join('');
   const jump=(n,k,...a)=>route(idFor(n,k),...a);
   const box=(title,body,cls='')=>'<section class="box '+cls+'"><h2>'+title+'</h2>'+body+'</section>';
   const control=(action,t,cls='outline')=>'<button type="button" class="'+cls+'" data-act="'+action+'">'+t+'</button>';

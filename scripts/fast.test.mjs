@@ -1,0 +1,44 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+
+const root = new URL('..',import.meta.url);
+const text = path => readFileSync(new URL(path, root), 'utf8');
+const units = runInNewContext(text('projects/fast-data.js') + '\nfastUnits');
+const all = Object.values(units).flat();
+const total = a => a.reduce((sum, row) => sum+row[1], 0);
+
+test('Optional route totals include practice and two debugging sessions', () => {
+  assert.equal(all.length,31);
+  assert.equal(new Set(all.map(row => row[0])).size,all.length);
+  assert.equal(total(units.warmup)+total(units.lessons), 480);
+  assert.equal(total(units.coding), 240);
+  assert.equal(total(all.filter(([id]) => ['debug','repair'].includes(id))),60);
+  for (const [id,minutes,title,task,change,key,...links] of all) {
+    assert.ok(minutes>=15 && minutes<=30 && title && task && change && key,id);
+    for (const [fragment,label] of links) {
+      assert.match(fragment,/^(chapter-0-(4|7|10)|unit-\d+-(read-[1-6]|proof|project)|work-5-5)$/);
+      assert.ok(label);
+    }
+  }
+  for (const n of [5,6,7,9,11,19,23,25]) {
+    assert.ok(units.lessons.some(x=>x[2].startsWith('第 '+n+' 章')));
+  }
+});
+
+test('Independent student and reference files, standard library alone verifies frozen groups', () => {
+  const lab = 'projects/first-lab/';
+  const report = execFileSync('python3',['-B',lab+'lab.py','check','--reference'],
+    {cwd:root,encoding:'utf8',stdio:'pipe'});
+  assert.match(report,/参考版/);
+  assert.notEqual(text(lab+'student.py'),text(lab+'reference.py'));
+});
+
+test('Existing browser scripts and project entry pages still link to fast route', () => {
+  assert.match(text('assets/course.js'),/\['fast','index'\]/);
+  assert.match(text('assets/plan.js'),/projects\/fast.html/);
+  assert.match(text('projects/index.html'),/fast.html#lab/);
+  for (const key of Object.keys(units)) assert.ok(text('projects/fast.html').includes('id="'+key+'"'));
+});

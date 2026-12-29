@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f9faf7">
+  <title>数学研究者快速路线 · LLM 数学原理</title>
+  <link rel="icon" href="../assets/icon.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="fast.css">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script src="../assets/theme.js"></script>
+  <script defer src="fast-data.js"></script>
+  <script defer src="fast.js"></script>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">LLM 数学原理</a><a href="../index.html#plan">全书精编</a><button data-theme-switch>切换主题</button></div></header>
+<div class="wrap grid">
+<nav aria-label="快速路线">
+  <a href="#start"><i>00</i>诊断</a>
+  <a href="#core"><i>01</i>核心练习</a>
+  <a href="#lab"><i>02</i>独立实操</a>
+  <a href="#extra"><i>03</i>选读</a>
+</nav>
+<main>
+<section id="intro">
+  <p class="tag">选学　/　每次 20–30 分钟</p>
+  <h1>数学研究者快速路线</h1>
+  <p class="lead">用一张纸推导，用几十行代码检验。最后要能关掉答案，指出模型在哪一步会错，自己写出能抓住它的测试。</p>
+  <div class="paths">
+    <a href="#start"><small>先判断 · 21 个单元</small><b>8 小时 · 从诊断到决策　↓</b><small>70 分钟起步 + 360 分钟核心 + 50 分钟复盘</small></a>
+    <a href="#lab"><small>可以单独完成 · 10 个单元</small><b>4 小时 · 首错定位实操　↓</b><small>Python 与 PyTorch，CPU 即可</small></a>
+  </div>
+  <p class="meta">预计共 12 小时，含两段各 30 分钟的调试。按已有数学基础、会写基本 Python、环境就绪估算。环境安装、第 0 章补课、超时返工和选读另计。原 <a href="../index.html#plan">80 小时计划</a>和所有章节保留。</p>
+  <div class="demo">
+    <div class="toggle"><b id="progress" role="status">正在载入单元</b><a id="resume" href="#start">继续学习 →</a></div>
+    <progress id="bar" aria-label="快速路线已完成单元"></progress>
+    <p class="meta" id="storage">勾选只保存在此浏览器，独立于原书进度和备份。单元里的教材链接会另开页面。</p>
+  </div>
+  <p class="call"><b>每次都按同一顺序。</b> 先关答案，独立写出结果。再改一项假设，预测哪里会变。最后核对，合上解析，用 60 秒讲清条件、推导和反例。讲不清的单元先不勾选。</p>
+  <noscript>请启用 JavaScript 载入各单元，也可直接打开下方的学生版说明。</noscript>
+</section>
+<section id="start">
+  <p class="tag">00　/　70 分钟</p><h2>先诊断，熟悉的基础免修</h2>
+  <p>三项诊断都能独立回答，直接跳过第 0 章。某项卡住，只回看对应的小节，换一个数重算。免修不会自动标记原章已读。</p>
+  <div id="warmup"></div>
+</section>
+<section id="core">
+  <p class="tag">01　/　8 章 × 45 分钟 + 50 分钟收尾</p><h2>每章一题，换条件再试一次</h2>
+  <p>聚焦注意力、优化、数据切分和推理评测。每章先用 25 分钟手算，再用 20 分钟排错。精编实战已有同类记录时，拿自己的答案复核即可。</p>
+  <div id="lessons"></div>
+</section>
+<section id="lab">
+  <p class="tag">02　/　240 分钟 · 可独立开始</p><h2>自己写一个首错定位器</h2>
+  <p>只用公开合成数据。训练 12 题共 48 条链，验证 6 题共 24 条链。训练一个四分类线性层，检查概率如何转成选答决策。不需要大模型、付费接口或 GPU。</p>
+  <div class="actions"><a href="https://github.com/Alan200107/LLM-done-right_zh/tree/main/projects/first-lab">实操说明与环境准备 ↗</a><a href="https://github.com/Alan200107/LLM-done-right_zh/blob/main/projects/first-lab/student.py">学生版文件 ↗</a><a href="../index.html#unit-23-project" target="_blank" rel="noopener">复用第 23 章实战</a></div>
+  <p class="call">在本地仓库中编辑 <code>projects/first-lab/student.py</code>。先自己写，再让 Codex 帮你阅读报错或追问边界。网页只记录自评，实际测试在本机终端运行。</p>
+  <pre>python3 -B projects/first-lab/lab.py check
+python3 -B projects/first-lab/lab.py check-torch
+python3 -B projects/first-lab/lab.py run</pre>
+  <p class="meta">在仓库根目录运行。第一条只用标准库，未填 TODO 时应失败。后两条需 PyTorch。做完的标准是通过测试、解释梯度并独立改一次假设，分数高低不作门槛。</p>
+  <div id="coding"></div>
+</section>
+<section id="extra">
+  <p class="tag">03　/　选读，不计入 12 小时</p><h2>按用途继续</h2>
+  <details><summary>理论 · 补足一个用到的定理</summary>
+  <p>校准与对数损失回看<a href="../index.html#unit-2-proof">第 2 章</a>。表示瓶颈看<a href="../index.html#unit-4-proof">第 4 章</a>。估计偏差看<a href="../index.html#unit-25-proof">第 25 章</a>。每次选一条证明，花 25 分钟找出假设在哪里用到，删去它尝试构造反例。</p></details>
+  <details><summary>研究 · 让新实验推翻自己的解释</summary>
+  <p>用 30 分钟读<a href="../index.html#unit-17-read">第 17 章</a>的干预例子，写出一条可被否证的假设。可再看<a href="../index.html#unit-10">第 10 章</a>和<a href="../index.html#unit-16">第 16 章</a>。完整的<a href="index.html#proof">推理验证项目</a>约 25–35 小时，<a href="index.html#search">证据检索项目</a>约 18–25 小时，均按需选择。</p></details>
+  <details><summary>面试 · 用一个错误样例回答追问</summary>
+  <p>从<a href="../index.html#work-23-8">验证器追问</a>或<a href="../index.html#work-25-8">评估追问</a>选一组，用 20 分钟录一版口述。先说个人实现，再说同一批输入、比较标准和失效条件。公开参考预测不算个人实验成果。</p></details>
+</section>
+</main></div>
+<footer><div class="wrap"><a href="../index.html#plan">← 全书精编</a><a href="index.html">完整版项目</a><a href="#intro">查看进度 ↑</a></div></footer>
+</body></html>
