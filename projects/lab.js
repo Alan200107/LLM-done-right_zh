@@ -63,7 +63,12 @@
         else if (rule === 'random') correct += tied.filter(x => !x.first_error).length / tied.length;
         else correct += Number(!tied[0].first_error);
       }
-      $('decision').append(el('p', label + '　交对 ' + fmt(correct) + '　交错 ' + fmt(chains.length / 4 - rejected - correct) + '　拒答 ' + rejected));
+      const total = chains.length / 4, served = total - rejected, wrong = served - correct;
+      const risk = served ? fmt(100 * wrong / served) + '%' : '未定义（全拒答）';
+      const row = el('p', label + '　交对 ' + fmt(correct) + '　交错 ' + fmt(wrong) + '　拒答 ' + rejected);
+      row.append(document.createElement('br'), el('small',
+        '接单率 ' + served + '/' + total + '（' + fmt(100 * served / total) + '%）　选择性风险 ' + risk));
+      $('decision').append(row);
     }
   }
   $('cut').oninput = $('tie').onchange = simulate;

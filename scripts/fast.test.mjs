@@ -30,6 +30,21 @@ test('Optional route totals include practice and two debugging sessions', () => 
   }
 });
 
+test('Only observed comparisons are invariant, and equivalence is stronger than implication', () => {
+  const [, , , task, , answer] = units.lessons.find(([id])=>id==='identify');
+  assert.match(task,/已比较的两对/);
+  const [before,after] = [...answer.matchAll(/\((\d+,\d+,\d+,\d+)\)/g)].map(m=>m[1].split(',').map(Number));
+  const within = ([a,b,c,d]) => [a-b,c-d];
+  assert.deepEqual(within(before),within(after));
+  assert.ok((before[0]-before[2])*(after[0]-after[2]) < 0);
+  const witness = units.lessons.find(([id])=>id==='witness');
+  assert.match(witness[3],/等价/);
+  const rows = [0,1].flatMap(p=>[0,1].map(q=>[p & q,q & p,p | q,p & q]));
+  const first = broken => [1,2,3].find(i=>rows.some(r=>broken(r[i-1],r[i])));
+  assert.ok(witness[5].includes('第 '+first((a,b)=>a!==b)+' 步已不等价'));
+  assert.ok(witness[5].includes('第 '+first((a,b)=>a&&!b)+' 步才错'));
+});
+
 test('Independent student and reference files, standard library alone verifies frozen groups', () => {
   const lab = 'projects/first-lab/';
   const report = execFileSync('python3',['-B',lab+'lab.py','check','--reference'],

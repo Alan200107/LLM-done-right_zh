@@ -111,6 +111,15 @@ async function test([label, engine, options], desktop) {
     await click('#orderExercise a[href="index.html#sensitivity"]');
     const proof = await proofTab;
     await proof.locator('#sensitivityRows tr').first().waitFor();
+    const surface = proof.locator('#decision p').first(), qwen = proof.locator('#decision p').last();
+    assert.match(await surface.innerText(),/接单率 18\/18（100%）　选择性风险 50%/);
+    await proof.locator('#cut').fill('0.5');
+    assert.match(await surface.innerText(),/接单率 0\/18（0%）　选择性风险 未定义（全拒答）/);
+    await proof.locator('#tie').selectOption('random');
+    assert.match(await qwen.innerText(),/选择性风险 48\.15%/); // (18 − 28/3) / 18
+    await proof.locator('#tie').selectOption('reject');
+    assert.match(await qwen.innerText(),/接单率 3\/18（16\.67%）/);
+    assert.doesNotMatch(await proof.locator('#decision').innerText(),/NaN|Infinity/);
     const policy = proof.locator('#policy');
     assert.match(await proof.locator('#sensitivityRows tr').nth(1).innerText(),/11 \/ 7 \/ 0/);
     await policy.selectOption('surface@0.5');
@@ -138,6 +147,14 @@ async function test([label, engine, options], desktop) {
     await dest.locator('#step-read-2 h4').waitFor();
     assert.match(await dest.locator('#step-read-2 h4').textContent(),/掩码/);
     await dest.close();
+    assert.match(await get('#identify > p').innerText(),/已比较的两对/);
+    assert.match(await get('#witness > p').innerText(),/等价/);
+    await go('learn/index.zh.html#work-25-4');
+    await get('.questionBody').waitFor();
+    assert.equal(await page.locator('.sheet .answer[open]').count(),0);
+    await click('.sheet .answer summary');
+    await get('.answer .steps').waitFor();
+    assert.match(await get('.answer .steps').innerText(),/甲为 0\/0，未定义。乙为 0\/50=0/);
     await go('index.html#unit-5');
     await get('#tick-diagnose').waitFor({state:'attached'});
     assert.equal(await get('#plan-note').inputValue(),'只改未来分数');

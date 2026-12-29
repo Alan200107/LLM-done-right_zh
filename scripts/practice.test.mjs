@@ -289,6 +289,23 @@ chapter(24, '补证据的净收益与已有证据组的新增合格下界', answ
   has(answer, `净增 ${gained-lost} 题`, `至少有 ${Math.max(0,gained-missing)} 道新对`);
 });
 
+chapter(25, '同一份答卷的分辨力、接单覆盖和选择性风险', (_, tasks) => {
+  const solution = tasks[3][5].join(' ');
+  const y = Array.from({length:100},(_,i)=>Number(i<80));
+  const reports = [y.map(()=>0.8), y.map((_,i)=>i<50 ? 1 : 0.6)];
+  for(const scores of reports){
+    for(const s of new Set(scores)){
+      assert.equal(mean(y.filter((_,i)=>scores[i]===s)),s);
+    }
+    const brier = mean(y.map((v,i)=>(scores[i]-v)**2));
+    const accepted = y.filter((_,i)=>scores[i]>=0.9);
+    const wrong = accepted.length - sum(accepted);
+    const ratio = wrong+'/'+accepted.length;
+    has(solution, '='+brier.toFixed(2), accepted.length+'/'+y.length,
+        accepted.length ? ratio+'='+wrong/accepted.length : ratio+'，未定义');
+  }
+});
+
 chapter(25, '以制度为抽样单位重算配对标准误', answer => {
   const se = xs => {
     const avg = mean(xs);

@@ -24,6 +24,12 @@ test('First-error counts, grouped decisions and tie sensitivity', () => {
   assert.equal(cases.length, 72);
   assert.equal(cases.filter(x => x.final_ok && x.first_error).length, 30);
   for (const j of [0,1]) {
+    const brier = cases.reduce((s,c)=>s+(c.scores[j]-Number(c.first_error===0))**2,0)/cases.length;
+    assert.ok(Math.abs(logic.runs[j].brier-brier) < 1e-6);
+    assert.equal(logic.runs[j].coverage,Number((15/18).toFixed(6)));
+    const atHalf = logic.runs[j].selective;
+    assert.equal(atHalf.accepted_precision, j ? Number((8/18).toFixed(6)) : null);
+    assert.equal(atHalf.rejected, j ? 0 : 18);
     assert.equal(cases.filter(x => x.first_error === x.predicted[j]).length, [33,46][j]);
     let tied = 0, mixed = 0, expected = 0, delivered = 0;
     for (let i=0; i<cases.length; i+=4) {

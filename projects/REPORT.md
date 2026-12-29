@@ -39,10 +39,10 @@
 
 ### 数学推理首错定位与候选重排
 
-- 在 [N] 道命题逻辑题、[K] 条模型生成推导上，以真值表和反例赋值核验步骤，建立按 [G] 个模板组隔离的评测集。比较 [策略] 与 [基线]，在接单率 [X] 下，交错率由 [A] 变为 [B]。通过 [对照] 定位 [具体失败条件]。
-- Audited [K] model-generated derivations across [N] logic problems using truth-table counterexamples. Compared [method] with [baseline] on held-out template groups. At [X] coverage, incorrect deliveries changed from [A] to [B]. Isolated [failure mode] through [ablation].
+- 在 [N] 道命题逻辑题、[K] 条模型生成推导上，以真值表和反例赋值核验步骤，建立按 [G] 个模板组隔离的评测集。比较 [策略] 与 [基线]，在相同接单率 [X] 下，接单内错误率由 [A] 变为 [B]。通过 [对照] 定位 [具体失败条件]。
+- Audited [K] model-generated derivations across [N] logic problems using truth-table counterexamples. Compared [method] with [baseline] on held-out template groups. At the same acceptance rate of [X], the error rate among accepted answers changed from [A] to [B]. Isolated [failure mode] through [ablation].
 
-面试展示一条末式正确却应拒绝的链，再说明为什么知道首错位置仍可能排错候选。若被问到为什么不用真值表，说明可以直接部署检查器的范围，以及自然语言部分还缺什么验证。
+接单率不同时分列两组数字，全拒答时接单内错误率未定义。面试展示一条末式正确却应拒绝的链，再说明为什么知道首错位置仍可能排错候选。若被问到为什么不用真值表，说明可以直接部署检查器的范围，以及自然语言部分还缺什么验证。
 
 ### 中文技术文档检索与证据重排
 

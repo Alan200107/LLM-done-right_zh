@@ -13,7 +13,7 @@
   <script defer src="pilot.js?v=audit1"></script>
   <script defer src="docs.js"></script>
   <script defer src="live.js"></script>
-  <script defer src="lab.js?v=audit1"></script>
+  <script defer src="lab.js?v=risk1"></script>
 </head>
 <body>
 <header><div class="wrap">
@@ -69,13 +69,14 @@
     </tbody>
   </table>
   <p class="meta">末式按字符串投票。并列均取靠前的一条。真值表给出这批候选能达到的上限，三题没有任何正确候选。字符分类器仅用训练集的 144 条链学习符号变化。</p>
-  <div class="demo">
+  <div class="demo" id="risk">
     <h3>只改并列处理和拒答阈值</h3>
+    <p class="meta">有解的题始终是 15/18。接单率看 18 题中交了几题。选择性风险只看接单中交错的比例，全拒答时没有分母。试把阈值从 0 调到 0.5。</p>
     <div class="toggle"><label for="tie">最高分并列时</label><select id="tie"><option value="first">选最前一条</option><option value="random">等概率抽取，显示期望</option><option value="reject">整题拒答</option></select></div>
     <label for="cut">最低有效分　<output id="cutValue" for="cut">0.00</output></label>
     <input id="cut" type="range" min="0" max="1" step="0.01" value="0">
     <div id="decision" aria-live="polite"></div>
-    <p class="meta">若两条并列且仅一条有效，均匀抽取贡献 0.5 道期望正确数。分数取自快照，分类器保留六位小数。两个模型的分数未经统一校准。</p>
+    <p class="meta">并列均匀抽取时显示期望值。例如两条中一条有效，贡献 0.5 题，接单数不变。按快照分数计算，字符分类器保留六位小数，两模型未经统一校准。</p>
   </div>
   <p class="call">Qwen3 有 15 题最高分并列，其中 10 题好坏混在一起。若只改为并列均匀抽取，交对数的期望从 8 变成 9⅓，分类器仍为 9。仅凭这批题，不能判定谁更会选答案。</p>
   <div class="demo" id="sensitivity">
@@ -95,7 +96,7 @@
     <ol>
       <li>先手查 12 条链，按“过程错但结论对”“末式也错”“全对”各取 4 条。写出反例或穷举依据，对照检查器。</li>
       <li>把人造错误换成模型真实解答。先用 20 道开发题，让固定生成器每题独立采样 4 条化为否定范式的推导。提前规定格式失败、重复和未达目标的计分方式。</li>
-      <li>冻结候选后，比较投票、直接评分和逐步检查。只用开发集选阈值，再用新模板的 100 道保留题报告交对率、交错率、拒答率及配对差值。按模板分组，别把同一道题的四份答案当成四个独立样本。</li>
+      <li>冻结候选后，比较投票、直接评分和逐步检查。只用开发集选阈值，再用新模板的 100 道保留题报告交对、交错、拒答数及配对差值。比较接单内错误率时并列接单率。按模板分组，别把同一道题的四份答案当成四个独立样本。</li>
     </ol>
     <p>在这个小逻辑域里，直接用精确检查器最可靠。训练价值在于生成可核实的监督信号，测出模型的判断失误。若研究自然语言迁移，可另看 <a href="https://arxiv.org/abs/2412.06559">ProcessBench</a> 的人工首错标注任务，分开报告结果。</p>
   </details>

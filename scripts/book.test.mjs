@@ -231,6 +231,21 @@ test('7 search shards, safe literal highlighting and cross-chapter content',asyn
   assert.equal(study.highlight('<x&y>.*',['.*']),'&lt;x&amp;y&gt;<mark>.*</mark>');
   assert.equal(study.highlight('a<b',['<']),'a<mark>&lt;</mark>b');
 });
+test('Shared-pool overlap bounds and the original VJP, risk and weighting anchors',()=>{
+  const chapter=n=>JSON.parse(read('chapters/'+n+'.js').trim().slice(10,-2));
+  const {cases}=chapter('25');
+  const overlap=cases.find(x=>x.id==='e25-2').lim;
+  for(const n of [80,100]){
+    // Two 60-element success sets squeezed against opposite ends of the eligible range.
+    const eligible=Array.from({length:n},(_,i)=>i);
+    const a=new Set(eligible.slice(0,60)), b=eligible.slice(-60);
+    assert.ok(overlap.includes('60+60−'+n+'='+b.filter(i=>a.has(i)).length));
+  }
+  assert.equal(cases.find(x=>x.id==='e25-5').anchors[23],'b7bucea');
+  for(const [n,p,id] of [['05',21,'bhuqf06'],['23',29,'b1x28s8q'],['23',36,'bnimdvg']]){
+    assert.ok(chapter(n).ps[p-1][4].includes('data-pid="'+id+'"'));
+  }
+});
 test('legacy bookmarks, inserted paragraphs, edits and repeated blocks',()=>{
   const {study}=context();
   function blocks(...values){

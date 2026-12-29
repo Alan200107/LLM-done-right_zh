@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="fast.css?v=weeks1">
   <link rel="stylesheet" href="../assets/theme.css">
   <script src="../assets/theme.js"></script>
-  <script defer src="fast-data.js"></script>
+  <script defer src="fast-data.js?v=proof2"></script>
   <script defer src="fast.js?v=weeks1"></script>
 </head>
 <body>
@@ -108,14 +108,14 @@
   </details>
   <details id="orderExercise">
     <summary>研究变式 B · 先错后对与同分选择</summary>
-    <p>本题与配对主问题、研究变式 A 三选一，共用 20 分钟和原勾选。符号 ~ 表示非。原式 P，甲链为 ~~P → P → ~~P，乙链为 ~P → P → ~~P。假设两条链的有效分均为 0.4，并列取靠前者。</p>
+    <p>本题与配对主问题、研究变式 A 三选一，共用 20 分钟和原勾选。符号 ~ 表示非。原式 P，甲链为 ~~P → P → ~~P，乙链为 ~P → P → ~~P。第 1 步与原式比较，每一步都要求等价。两条链的有效分均为 0.4，并列取靠前者。</p>
     <p><strong>手算 7 分钟　</strong>分别令 P 为 0、1，标出两条链的首错。先按甲乙，再按乙甲，记录强制选答与阈值 0.5 的结果。P 全部改名为 Q 后呢？</p>
     <p><strong>复算 8 分钟　</strong>从仓库根目录运行下方命令。对比倒序后选项改变数与交对数，检查重复末条后准确率的分母。手机上可直接用下方回放。</p>
     <pre>python3 -B projects/proof-check/sensitivity.py</pre>
     <p><strong>闭卷讲 5 分钟　</strong>同分时怎样区分模型改进与顺序变化？全拒答为什么不能算百分之百准确？</p>
     <details><summary>写完再核对</summary>
       <p>甲每步等价。乙在第 1 步就出错，比如 P=0 时真值为 0、1、0、0。两条末式都对。强制选答从对变错，0.5 时两次都拒答，接单准确率的分母为零。合法改名保持标签不变。例中的 0.4 是设定值。</p>
-      <p>真实开发题 2 的缓存分数为 1、0、1、1。首错编号为 1、3、0、0。倒序后由第一条改成第四条，分数完全没变。追加一次末条会改变计票权重，按出现次数计分时也会改变分母。</p>
+      <p>开发题 2 的缓存分数为 1、0、1、1，首错编号为 1、3、0、0。倒序后由原第 1 条改选原第 4 条。每题追加一次末条后，投票多算一票。逐次统计首错的分母从 72 变为 90，按题统计交对的分母仍为 18。</p>
     </details>
     <p><a href="index.html#sensitivity" target="_blank" rel="noopener">查看 18 题的同题审计 ↗</a></p>
   </details>
