@@ -1,4 +1,5 @@
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import {strict as assert} from 'node:assert';
 import {fileURLToPath} from 'node:url';
 import {Script} from 'node:vm';
@@ -182,7 +183,44 @@ const lite='<div class="paperLite" id="lite"><h1>大语言模型的数学原理<
   chapters.map(c=>'<a href="#lite-'+c.n+'">'+pad(c.n)+'</a>').join('')+'</div>\n'+
   chapters.map(c=>'<h2 id="lite-'+c.n+'">第 '+c.n+' 章　'+esc(c.name)+'</h2>\n'+c.papers.map(slip).join('\n')).join('\n')+'</div>';
 assert.equal(template.split('<!--PAPERS-->').length,2);
-out.set('assets/catalog.js','const groups='+json(groups)+',catalog='+json(catalog)+';\n');
+// Keep chapter zero outside the numbered volumes and their persistent IDs.
+const foundations=JSON.parse(read('foundations.json'));
+const formulas=new Set(),covered=new Set();
+assert.equal(foundations.length,12);
+for(const [i,b] of foundations.entries()){
+  const where='基础 0.'+(i+1);
+  assert.equal(b.id,i+1,where);
+  assert(b.defs.length>=3&&b.proof.length>=3&&b.links.length>0,where);
+  for(const n of b.links){assert(Number.isInteger(n)&&n>=1&&n<=28,where);covered.add(n)}
+  for(const text of [b.title,b.ask,...b.defs,b.proofTitle,...b.proof,b.example,b.pitfall,b.quiz,b.hint,b.answer]){
+    assert(typeof text==='string'&&text.trim(),where);
+    const parts=text.split('$');
+    assert.equal(parts.length%2,1,where+' 未闭合的公式');
+    for(let j=1;j<parts.length;j+=2){assert(parts[j].trim(),where);formulas.add(parts[j])}
+  }
+}
+assert.equal(covered.size,28,'缺少基础回链');
+// Store only distinct equations in a lazy script. Reuse checked-in MathML so
+// that ordinary builds and CI need no additional software or network access.
+const mathFile='assets/basics.js',prefix='const foundationMath=';
+const cache=existsSync(mathFile)?JSON.parse(read(mathFile).trim().slice(prefix.length,-1)):{};
+const missing=[...formulas].filter(t=>!Object.hasOwn(cache,t));
+if(missing.length){
+  assert(!check,'新增公式请用 node build.mjs 生成 MathML');
+  const p=spawnSync('pandoc',['-f','markdown','-t','html','--mathml','--wrap=none'],{
+    input:missing.map(t=>'$'+t+'$').join('\n\n'),encoding:'utf8',maxBuffer:4*1024*1024});
+  if(p.error)throw p.error;
+  assert(p.status===0&&!p.stderr,p.stderr);
+  const results=p.stdout.match(/<math\b[^]*?<\/math>/g)||[];
+  assert.equal(results.length,missing.length,'公式转换不完整');
+  missing.forEach((t,i)=>{cache[t]=results[i]});
+}
+for(const t of formulas){
+  const m=cache[t].match(/^<math\b[^]*?<annotation encoding="application\/x-tex">([^]*?)<\/annotation><\/semantics><\/math>$/);
+  assert(m&&m[1].replaceAll('&#39;',"'").replaceAll('&quot;','"').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')===t,'公式不匹配 '+t);
+}
+out.set(mathFile,prefix+json(Object.fromEntries([...formulas].map(t=>[t,cache[t]])))+';\n');
+out.set('assets/catalog.js','const groups='+json(groups)+',catalog='+json(catalog)+';\nconst foundations='+json(foundations)+';\n');
 shards.forEach((data,i)=>out.set('assets/search/'+(i+1)+'.js','Study.addIndex('+(i+1)+','+json(data)+');\n'));
 // Invalidate the loader and its lazy chapters/indexes together after an update.
 const revision=s=>createHash('sha256').update(s).digest('hex').slice(0,12);

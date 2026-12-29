@@ -26,7 +26,7 @@ const Plan=(()=>{
   const done=i=>steps.filter(([k])=>get(i,k)).length;
   const complete=i=>done(i)===steps.length;
   function next(){
-    const last=Object.entries(log).sort((a,b)=>b[1].t-a[1].t)[0];
+    const last=Object.entries(log).filter(([k])=>!k.startsWith('0-')).sort((a,b)=>b[1].t-a[1].t)[0];
     const start=last?Number(last[0].split('-')[0])-1:0;
     return [...units.slice(start),...units.slice(0,start)].find(d=>!complete(d.n));
   }
@@ -47,17 +47,17 @@ const Plan=(()=>{
   function banner(){
     const d=next();
     return '<div class="planBanner">'+link('plan','<strong>全书精编</strong>　80 小时以内 · 已完成 '+completed(units)+' / 28 章')+
-      (d?link(resumeUnit(d),'继续第 '+d.n+' 章 →'):link('plan','查看进度 →'))+'</div>';
+      basicLink(0,'第 0 章 · 数学基础')+(d?link(resumeUnit(d),'继续第 '+d.n+' 章 →'):link('plan','查看进度 →'))+'</div>';
   }
   function home(fallback){
     const d=next();
     if(!d)return '<section class="focusPanel"><h2>28 章精编已完成</h2>'+link('plan','查看全书进度 →')+'　<a href="#drills" data-scope="1">回看错题 →</a></section>';
-    if(!Object.keys(log).length&&Object.keys(records).length)return banner()+fallback;
+    if(Object.keys(log).every(k=>k.startsWith('0-'))&&Object.keys(records).length)return banner()+fallback;
     const [k,,title]=steps.find(([k])=>!get(d.n,k));
     return '<section class="focusPanel"><div class="eyebrow">全书精编　/　第 '+d.n+' 章　·　'+duration(d.minutes)+'</div>'+
       '<h2>'+esc(d.goal)+'</h2><p>下一项 · '+title+'（'+timeFor(d.n,k)+' 分钟）。28 章全部覆盖，按自己的节奏学习。</p>'+
       '<div class="workLinks">'+link(resumeUnit(d),done(d.n)?'继续学习 →':'开始本章 →','primary')+
-      link('plan','精编全书 · '+completed(units)+' / 28 章')+link('work-'+d.n+'-0','原版训练')+'</div></section>';
+      link('plan','精编全书 · '+completed(units)+' / 28 章')+basicLink(0,'第 0 章 · 数学基础')+link('work-'+d.n+'-0','原版训练')+'</div></section>';
   }
   function chapter(n){
     const d=units[n-1];
@@ -79,7 +79,7 @@ const Plan=(()=>{
       '<section class="planNow"><div><small>'+completed(units)+' / 28 章已完成　·　'+spent()+'</small><h2>'+
       (d?'第 '+d.n+' 章　'+esc(d.goal):'已完成全书精编')+'</h2></div>'+
       (d?link(resumeUnit(d),done(d.n)?'接着学 →':'开始学习 →','primary'):'<a href="#drills" data-scope="1">回看错题 →</a>')+'</section>'+
-      intro()+groups.map(([lo,hi,name],i)=>{
+      intro()+prep()+groups.map(([lo,hi,name],i)=>{
         const ds=units.slice(lo-1,hi);
         return '<section class="planPart"><div class="eyebrow">第 '+(i+1)+' 篇　·　'+completed(ds)+' / '+ds.length+' 章　·　'+duration(ds.reduce((v,d)=>v+d.minutes,0))+'</div><h2>'+esc(name)+'</h2>'+
           ds.map(({n,goal,minutes})=>unitLink(n,'<span>第 '+n+' 章</span><div><b>'+esc(C[n].name)+'</b><small>'+esc(goal)+'</small></div>'+
@@ -177,7 +177,7 @@ const Plan=(()=>{
     const {n,minutes}=d;
     return '<div class="planChapter"><div class="breadcrumb">'+link('plan','← 全书精编')+' / 第 '+n+' 章 / '+duration(minutes)+'</div>'+
       '<h1>'+esc(C[n].name)+'</h1><p>'+esc(d.goal)+'　·　'+link('chapter-'+n,'原书目录')+'</p>'+
-      '<div class="planMeter"><span id="unitCount">'+summary(d)+'</span><progress id="unitProgress" max="'+steps.length+'" value="'+done(n)+'" aria-label="本章完成项"></progress></div>'+
+      prereqs(n)+'<div class="planMeter"><span id="unitCount">'+summary(d)+'</span><progress id="unitProgress" max="'+steps.length+'" value="'+done(n)+'" aria-label="本章完成项"></progress></div>'+
       '<nav class="stepMenu" aria-label="跳到本章任务">'+steps.map(([k,,t],i)=>link('unit-'+n+'-'+k,'<span>'+t+'</span><b>'+['诊断','精讲','推导','论文','手推','排错','快练','实战','速查','面试'][i]+'</b>')).join('')+'</nav>'+
       '<p class="planTip">按分钟数控制节奏，练过后勾选。没弄懂的记入复盘，优先用全书的 8 小时余量补。</p>'+
       steps.map(([k,,title])=>'<section class="planStep" id="step-'+k+'" tabindex="-1"><div class="stepBar">'+
@@ -186,8 +186,62 @@ const Plan=(()=>{
       '<div class="planActual"><label>本章实际用时 <input type="number" id="plan-minutes" min="0" max="1440" step="1" inputmode="numeric" placeholder="选填" data-log="minutes" value="'+(get(n,'minutes')??'')+'"> 分钟</label><span id="unitBudget"></span></div>'+
       '<p class="planTip" id="unitSummary">'+summary(d)+'</p><div class="move">'+(n>1?unitLink(n-1,'← 第 '+(n-1)+' 章'):link('plan','全书总览'))+
       (n<28?unitLink(n+1,'第 '+(n+1)+' 章 →','primary'):link('plan','查看全书进度 →','primary'))+'</div>'+
-      '<div class="unitBar"><button type="button" id="topOfUnit">本章目录 ↑</button><span id="planStatus" role="status">'+(volatile?'保存失败，请先复制笔记。':'进度与笔记保存在本机')+'</span></div></div>';
+      '<div class="unitBar"><button type="button" id="topOfUnit">本章目录 ↑</button>'+saveStatus()+'</div></div>';
   }
+  // The optional chapter has its own section cursor and completion checks.
+  const basicLink=(id,t,cls)=>link('chapter-0'+(id?'-'+id:''),t,cls);
+  const hasRead=b=>!!get('0-'+b.id,'read');
+  const basicsCount=()=>foundations.filter(hasRead).length+' / '+foundations.length+' 节已读';
+  const prep=()=>basicLink(0,'第 0 章 · 数学基础　｜　'+basicsCount()+'，按需查阅，不计入全书用时 →','planJump');
+  const prereqs=n=>details('本章用到的数学基础','<div class="planPages">'+
+    foundations.filter(b=>b.links.includes(n)).map(b=>basicLink(b.id,'0.'+b.id+'　'+esc(b.title)+(hasRead(b)?'　✓':''))).join('')+
+    basicLink(0,'查看第 0 章全部小节 →')+'</div>','planGuide');
+  const activeUnit=()=>Study.basicRoute(view)?{n:'0-'+view.split('-')[2]}:units[Number(view.split('-')[1])-1];
+  const saveStatus=()=>'<span id="planStatus" role="status">'+(volatile?'保存失败，请先复制笔记。':'进度与笔记保存在本机')+'</span>';
+  function basicMenu(){
+    const recent=Object.entries(log).filter(([k])=>k.startsWith('0-')).sort((a,b)=>b[1].t-a[1].t)[0];
+    const start=recent?+recent[0].split('-')[1]-1:0;
+    const b=[...foundations.slice(start),...foundations.slice(0,start)].find(x=>!hasRead(x));
+    return '<div class="planOverview basics">'+heading('第 0 章　/　独立预备章','数学基础',
+      '从一个具体问题开始。能说清条件并做出自测，就可以回到正在读的章节。这里不设时限，进度单独记录。')+
+      '<section class="planNow"><div><small>'+basicsCount()+'</small><h2>'+(b?'0.'+b.id+'　'+esc(b.title):'数学基础已读完')+'</h2></div>'+
+      (b?basicLink(b.id,recent?'接着读 →':'开始阅读 →','primary'):link('plan','全书精编 →','primary'))+'</section>'+
+      '<div class="baseShortcuts">'+link('plan','返回全书精编')+unitLink(1,'直接读第 1 章 →')+'</div>'+
+      ['数学语言与概率','随机变量与线性代数','微积分、优化与统计'].map((name,j)=>
+        '<section class="planPart"><h2>'+name+'</h2>'+foundations.slice(4*j,4*j+4).map(x=>
+          basicLink(x.id,'<span>0.'+x.id+'</span><div><b>'+esc(x.title)+'</b><small>'+esc(x.ask.replaceAll('$',''))+'</small></div><small>'+(hasRead(x)?'✓ 已读':get('0-'+x.id,'note')?'有草稿':'阅读 →')+'</small>','unitPlanRow'+(x===b?' upcoming':''))).join('')+'</section>').join('')+
+      '<p class="planTip">'+readTo('backup','备份进度与笔记 →')+'</p></div>';
+  }
+  // Keep TeX readable even when opening an incomplete offline copy.
+  const tex=s=>s.split('$').map((t,i)=>i%2?'<span class="baseMath">'+esc(t)+'</span>':esc(t)).join('');
+  function basicPage(b){
+    const {id}=b;
+    return '<article class="basics planChapter"><div class="breadcrumb">'+basicLink(0,'← 第 0 章 · 数学基础')+' / 0.'+id+'</div>'+
+      '<h1>'+esc(b.title)+'</h1><p class="planLead">'+tex(b.ask)+'</p><div id="mathStatus" role="status"></div>'+
+      '<h2>先看定义</h2>'+b.defs.map(t=>'<p>'+tex(t)+'</p>').join('')+
+      '<h2>'+esc(b.proofTitle)+'</h2><ol class="planProof">'+b.proof.map(t=>'<li>'+tex(t)+'</li>').join('')+'</ol>'+
+      '<h2>回到开头的问题</h2><p>'+tex(b.example)+'</p><p class="baseLimit"><b>容易忽略的条件</b>　'+tex(b.pitfall)+'</p>'+
+      '<h2>自己试一试</h2><p>'+tex(b.quiz)+'</p>'+draft('0-'+id,'note','我的解法','写下条件、推导和还没想明白的地方')+
+      details('看提示','<p>'+tex(b.hint)+'</p>')+details('核对答案与推导','<p>'+tex(b.answer)+'</p>')+
+      '<label class="baseCheck"><input type="checkbox" data-log="read" id="baseRead" '+(hasRead(b)?'checked':'')+'> 标记本节已读</label>'+
+      '<h2>在模型中用到它的地方</h2><div class="planPages">'+b.links.map(n=>link(resumeUnit(units[n-1]),'第 '+n+' 章　'+esc(units[n-1].goal)+(done(n)&&!complete(n)?'　· 继续学习':''))).join('')+'</div>'+
+      '<div class="move">'+(id>1?basicLink(id-1,'← 上一节 0.'+(id-1)):basicLink(0,'基础目录'))+
+      (id<foundations.length?basicLink(id+1,'下一节 0.'+(id+1)+' →','primary'):link('plan','全书精编 →','primary'))+'</div>'+
+      '<div class="unitBar">'+basicLink(0,'基础目录 · <span id="baseCount">'+basicsCount()+'</span>')+saveStatus()+'</div></article>';
+  }
+  async function typeset(page){
+    const status=page.querySelector('#mathStatus');
+    try{
+      await Study.script('assets/basics.js',()=>typeof foundationMath!=='undefined');
+      if(!page.isConnected)return;
+      for(const eq of page.querySelectorAll('.baseMath'))eq.innerHTML=foundationMath[eq.textContent];
+      status.textContent='';
+    }catch{
+      status.innerHTML='公式暂以 LaTeX 显示。<button type="button">重试加载</button>';
+      status.querySelector('button').onclick=()=>typeset(page);
+    }
+  }
+
   function write(id,v,el,replace=false){
     const apply=data=>{
       data[id]={v,t:Math.max(Date.now(),(data[id]?.t||0)+1)};
@@ -217,7 +271,7 @@ const Plan=(()=>{
     box.className='planConflict';box.setAttribute('role','alert');
     box.innerHTML='另一页改过这一栏。本页内容尚未保存，切换前请选择。 <button type="button">载入另一页</button> <button type="button">保留本页</button>';
     el.closest('label').after(box);
-    const d=units[Number(view.split('-')[1])-1],id=d.n+'-'+el.dataset.log;
+    const d=activeUnit(),id=d.n+'-'+el.dataset.log;
     box.onclick=e=>{
       if(e.target.tagName!=='BUTTON')return;
       if(e.target===box.firstElementChild)el.value=log[id]?.v??'';
@@ -230,6 +284,7 @@ const Plan=(()=>{
   }
   const valueOf=el=>el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?null:+el.value):el.value;
   function update(d){
+    if(Study.basicRoute(view)){$('baseCount').textContent=basicsCount();return}
     $('unitProgress').value=done(d.n);
     $('unitCount').textContent=$('unitSummary').textContent=summary(d);
     const m=get(d.n,'minutes');
@@ -237,7 +292,7 @@ const Plan=(()=>{
   }
   function refresh(profile){
     const before=log;load(profile);
-    const d=units[Number(view.split('-')[1])-1];
+    const d=activeUnit();
     for(const el of reading.querySelectorAll('[data-log]')){
       const k=el.dataset.log;
       if(el.type==='checkbox')el.checked=!!get(d.n,k);
@@ -245,14 +300,24 @@ const Plan=(()=>{
       else if(el!==document.activeElement)el.value=get(d.n,k)??'';
       else if(before[d.n+'-'+k]?.v!==get(d.n,k)&&valueOf(el)!==get(d.n,k))conflict(el);
     }
+    if(Study.basicRoute(view)){update(d);return}
     for(const [k,index] of [['diagnose',0],['math',d.math],['applied',d.applied]]){
       $('step-'+k).querySelector('.stepBody').innerHTML=work(d,index);
     }
     update(d);
   }
   function mount(){
-    if(view==='plan')return;
-    const d=units[Number(view.split('-')[1])-1];
+    if(view==='plan'||view==='chapter-0')return;
+    const d=activeUnit(),page=reading.querySelector('.planChapter');
+    page.oninput=e=>{
+      const el=e.target,k=el.dataset.log;
+      if(!k||el.dataset.conflict)return;
+      if(k==='minutes'&&!el.validity.valid){
+        $('unitBudget').textContent='请输入 0 到 1440 之间的整数';return;
+      }
+      write(d.n+'-'+k,valueOf(el),el);update(d);
+    };
+    if(Study.basicRoute(view)){typeset(page);return}
     update(d);
     $('topOfUnit').onclick=()=>{
       const nav=reading.querySelector('.stepMenu');
@@ -268,7 +333,6 @@ const Plan=(()=>{
         target.textContent='请手动复制';target.append(box);box.focus();box.select();
       }
     };
-    const page=reading.querySelector('.planChapter');
     for(const el of page.querySelectorAll('[data-kind]'))el.ontoggle=()=>reveal(el,d.n);
     page.onclick=e=>{
       const a=e.target.closest('a');
@@ -278,21 +342,14 @@ const Plan=(()=>{
       // Back returns to the exercise that was opened, even after a previous direct link.
       try{history.replaceState(history.state,'','#unit-'+d.n+'-'+step.id.slice(5))}catch{}
     };
-    page.oninput=e=>{
-      const el=e.target,k=el.dataset.log;
-      if(!k||el.dataset.conflict)return;
-      if(k==='minutes'&&!el.validity.valid){
-        $('unitBudget').textContent='请输入 0 到 1440 之间的整数';return;
-      }
-      write(d.n+'-'+k,valueOf(el),el);update(d);
-    };
   }
   function focus(){
+    if(Study.basicRoute(view))return;
     const k=view.split('-')[2];
     if(!k)return;
     const el=$('step-'+k);
     el.focus({preventScroll:true});el.scrollIntoView({block:'start'});
   }
-  const render=route=>route==='plan'?overview():chapterPage(units[+route.split('-')[1]-1]);
-  return {load,refresh,banner,home,chapter,back,render,mount,focus,index};
+  const render=route=>route==='chapter-0'?basicMenu():Study.basicRoute(route)?basicPage(foundations[+route.split('-')[2]-1]):route==='plan'?overview():chapterPage(units[+route.split('-')[1]-1]);
+  return {load,refresh,banner,home,chapter,back,render,mount,focus,index,prep,prereqs};
 })();

@@ -46,7 +46,7 @@ function side(){
  '<a class="all" href="#index">全部章节</a><a class="all" href="#symbols">符号与记号</a>'+readTo('star','首轮重点','all')+readTo('topics','研究专题','all')+readTo('review-paperlist','论文索引','all');
  const count=catalog.filter(c=>done(c.n)).length;
  $('progress').innerHTML='<span>全书已读 <b>'+count+' / '+catalog.length+'</b></span>'+progress(count,catalog.length)+readTo('backup','阅读记录与备份 ↗');
- for(const a of document.querySelectorAll('.top a,.sidetabs a,#chapterlist a'))a.classList.toggle('active',a.getAttribute('href')==='#'+(Study.planRoute(view)?'plan':view));
+ for(const a of document.querySelectorAll('.top a,.sidetabs a,#chapterlist a'))a.classList.toggle('active',a.getAttribute('href')==='#'+(Study.basicRoute(view)?'chapter-0':Study.planRoute(view)?'plan':view));
 }
 function pageRef(p,i,kind){
  const c=C[p?.n];if(!Number.isInteger(p?.n)||!c||!Number.isInteger(p.p)||!c.pages[p.p-1])return;
@@ -98,7 +98,7 @@ function chapterLine(c,long=false){
 function chapter(n){
  const c=C[n],i=chGroup(n),saved=state.at?.[n]?.p,m=Study.following(n);
  return heading('<a href="#route-'+(i+1)+'">'+groups[i][2]+'</a>　/　'+pathLabel(n)+' · 第 '+num(n)+' 章',escapeHTML(c.name),escapeHTML(c.question))+
- Plan.chapter(n)+Course.banner(n)+Study.needs(c,(m,t)=>'<a href="#chapter-'+m+'" title="'+escapeHTML(C[m].name)+'">'+t+'</a>')+
+ Plan.chapter(n)+Plan.prereqs(n)+Course.banner(n)+Study.needs(c,(m,t)=>'<a href="#chapter-'+m+'" title="'+escapeHTML(C[m].name)+'">'+t+'</a>')+
  '<div class="actions big">'+resumeChapter(n,saved?'续读第 '+saved+' 页　→':'开始精读　→')+readTo('lab'+n,'动手验算')+readTo('c'+n+'p'+c.paper,'论文导读')+readTo('c'+n+'p'+c.q,'课后习题')+'</div>'+
  '<div class="goal">'+escapeHTML(c.focus)+'</div>'+head('本章小节')+c.labs.map(([id,name,tag],j)=>'<section class="lesson"><div>'+readTo('c'+n+'p'+c.starts[j],'<small>'+id+'</small>　'+escapeHTML(name))+'<em>'+tag+'</em></div>'+readTo('review-e'+n+'-'+(j+1),'例解　'+escapeHTML(c.eg[j][1])+' →')+'</section>').join('')+
  head('专题与实验')+list(c.eg.slice(6).map(x=>byID.get(x[0])))+readTo('topic'+n,'读专题证明　·　'+escapeHTML(c.topic[1])+' →','accent')+
@@ -183,7 +183,7 @@ function draw(top=true){
  if(!Study.trainRoute(view)&&!/^(routes|index|mine|questions|quiz|recent|bookmarks|symbols|route-[1-7]|chapter-([1-9]|1\d|2[0-8]))$/.test(view))view='routes';
  side();
  const i=Number(view.split('-')[1]);
- reading.innerHTML=(Study.trainRoute(view)?Course.render(view):view==='routes'?home():view==='symbols'?symbols():view==='index'?heading('7 篇　/　28 章','全部章节','选章名查看小节导览，或直接读正文、看例解、做自测。')+groups.map(([a,b,t],i)=>head(num(i+1)+'　'+t,'route-'+(i+1),'阅读路线')+chapters(i).map(c=>chapterLine(c)).join('')).join(''):['quiz','questions'].includes(view)?selection():view.startsWith('chapter-')?chapter(i):view.startsWith('route-')?route(i-1):personal())+
+ reading.innerHTML=(Study.trainRoute(view)?Course.render(view):view==='routes'?home():view==='symbols'?symbols():view==='index'?heading('7 篇　/　28 章','全部章节','选章名查看小节导览，或直接读正文、看例解、做自测。')+Plan.prep()+groups.map(([a,b,t],i)=>head(num(i+1)+'　'+t,'route-'+(i+1),'阅读路线')+chapters(i).map(c=>chapterLine(c)).join('')).join(''):['quiz','questions'].includes(view)?selection():view.startsWith('chapter-')?chapter(i):view.startsWith('route-')?route(i-1):personal())+
  '<footer><a href="#routes">大语言模型的数学原理</a><a href="https://github.com/Alan200107/LLM-done-right_zh">GitHub ↗</a></footer>';
  if(Study.trainRoute(view))Course.mount();
  document.title=reading.querySelector('h1').textContent+' · 大语言模型的数学原理';
@@ -286,7 +286,7 @@ function refreshRecords(){
  stale=false;
  const restore=[$('chapterlist'),$('progress'),reading].map(rememberPanel);
  const guess=$('guess')?.value,choice=$('chooseChapter')?.value;
- if(view.startsWith('unit-')){loadState();Plan.refresh(state);side()}
+ if(view.startsWith('unit-')||view.startsWith('chapter-0-')){loadState();Plan.refresh(state);side()}
  else if(Study.isWork(view)){loadState();Course.remote(state);side()}
  else if($('entries')){
    // Keep the filter controls mounted, including any in-progress IME composition.

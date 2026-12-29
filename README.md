@@ -4,7 +4,17 @@
 
 [数学教材](https://alan200107.github.io/LLM-done-right_zh/#routes) · [概念例解](https://alan200107.github.io/LLM-done-right_zh/#questions) · [全部章节](https://alan200107.github.io/LLM-done-right_zh/#index) · [符号与记号](https://alan200107.github.io/LLM-done-right_zh/#symbols) · [课后自测](https://alan200107.github.io/LLM-done-right_zh/#quiz) · [论文索引](https://alan200107.github.io/LLM-done-right_zh/read.html#review-paperlist)
 
-一套从概率论、信息几何与优化出发的中文 LLM 教材。全书 7 篇、28 章，附 198 组例解、336 道自测与详解和 95 张论文定位卡。无需登录。
+一套从概率论、信息几何与优化出发的中文 LLM 教材。正文 7 篇、28 章，另有独立的第 0 章。正文附 198 组例解、336 道自测与详解和 95 张论文定位卡。无需登录。
+
+## 第 0 章 · 数学基础
+
+[数学基础](https://alan200107.github.io/LLM-done-right_zh/#chapter-0)共 12 节，可从头学，也可以随用随查。第 0 章不设时限，不计入下方的 80 小时和 28 章完成数。已读标记和解题草稿单独保存，随阅读备份导出。
+
+- 0.1–0.4 从集合、量词、求和与计数读到指数、对数和条件概率。试算[能查出九成错误的检测器，报警后有多大概率真的出错](https://alan200107.github.io/LLM-done-right_zh/#chapter-0-4)。
+- 0.5–0.8 从期望与方差读到向量、投影、矩阵、最小二乘和奇异值分解。看看[为什么权重近似误差最小，仍可能丢掉模型最需要的方向](https://alan200107.github.io/LLM-done-right_zh/#chapter-0-8)。
+- 0.9–0.12 从泰勒公式读到反向传播、凸性、优化和统计检验。动手算一遍[共享权重的两条梯度路径](https://alan200107.github.io/LLM-done-right_zh/#chapter-0-10)。
+
+每节都有问题、定义、分步推导、算例、易错点和自测。提示与答案可分别展开。各章导览和精编页都可以展开「本章用到的数学基础」，从基础小节末尾也能跳回相关章节。
 
 ## 用 80 小时学完全书精编
 
@@ -60,6 +70,8 @@
 ## 运行与维护
 
 精编正文在 `compact-book.json`，章号与原书一致。`assets/plan.js` 按章组织内容。修改后运行 `node build.mjs` 和测试。可直接访问 `#unit-章号`，或用 `#unit-5-proof` 等地址定位推导。
+
+第 0 章在 `foundations.json`，行内公式使用 `$...$`。新增或修改公式时，构建脚本会调用本机 Pandoc 转成 MathML，请一并提交 `assets/basics.js` 和其他生成文件。阅读和日常校验无需安装 Pandoc。
 
 下载整个仓库并解压，直接打开 `index.html`，或运行 `python3 -m http.server 8000 --bind 127.0.0.1` 后访问 http://127.0.0.1:8000/ 。请使用支持 MathML 的现代浏览器。正文、公式、实验和搜索随仓库提供，外部论文需联网。
 

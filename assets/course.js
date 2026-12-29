@@ -2,7 +2,7 @@
 // The same IDs are used in the URL, recommendation queue, answers and backup.
 const Course=(()=>{
   const esc=Study.esc;
-  const tabs={today:'今日学习',plan:'全书精编',bank:'算法题库',jobs:'企业实战',mock:'模拟面试',drills:'我的复习'};
+  const tabs={today:'今日学习',plan:'全书精编','chapter-0':'第 0 章 · 数学基础',bank:'算法题库',jobs:'企业实战',mock:'模拟面试',drills:'我的复习'};
   const stages=['入章诊断','概念辨析','手算预测','数学推导','比较与反例','代码审查','实验排错','企业实战','模拟面试'];
   const ratings=['未自评','还不会','看提示会','独立完成','能举一反三'];
   const intervals=[0,1,3,7,30];

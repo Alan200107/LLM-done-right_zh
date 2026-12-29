@@ -115,7 +115,10 @@ const Study=(()=>{
     }
     return [...result.values()].sort((a,b)=>b.time-a.time);
   }
-  const rows=[];
+  const rows=foundations.map(b=>({
+    n:0,type:'数学基础',title:'0.'+b.id+'　'+b.title,dest:'chapter-0-'+b.id,
+    meta:['数学基础',b.ask,...b.defs,b.proofTitle,...b.proof,b.example,b.pitfall,b.quiz].join(' ').replaceAll('$','')
+  }));
   for(const c of catalog){
     const add=(type,title,dest,more='',id='',page=0)=>{
       rows.push({n:c.n,type,title,dest,id,page,meta:[type,c.name,more].join(' ')});
@@ -258,13 +261,15 @@ const Study=(()=>{
   const unique=(a,b)=>[...new Set([...a,...b])];
   // Stage 0 is the diagnostic, 1–6 are individual exercises, 7–8 project/interview.
   const isWork=id=>typeof id==='string'&&/^work-([1-9]|1\d|2[0-8])-[0-8]$/.test(id);
-  const planRoute=id=>id==='plan'||/^unit-([1-9]|1\d|2[0-8])(-(diagnose|read|proof|papers|math|applied|others|project|quiz|exit))?$/.test(id);
+  const basicRoute=id=>/^chapter-0(?:-(?:[1-9]|1[0-2]))?$/.test(id);
+  const planRoute=id=>basicRoute(id)||id==='plan'||/^unit-([1-9]|1\d|2[0-8])(-(diagnose|read|proof|papers|math|applied|others|project|quiz|exit))?$/.test(id);
   const trainRoute=id=>isWork(id)||planRoute(id)||['today','bank','jobs','mock','drills'].includes(id);
   // Store each checkbox and draft independently. A later uncheck also survives import.
   function planLog(raw){
     const data={};
     for(const [id,item] of Object.entries(raw||{})){
-      const match=/^([1-9]|1\d|2[0-8])-(diagnose|read|proof|papers|math|applied|others|project|quiz|exit|minutes|report|note)$/.exec(id);
+      const match=/^([1-9]|1\d|2[0-8])-(diagnose|read|proof|papers|math|applied|others|project|quiz|exit|minutes|report|note)$/.exec(id)
+        ||/^(0-(?:[1-9]|1[0-2]))-(read|note)$/.exec(id);
       if(!match||!Number.isSafeInteger(item?.t)||item.t<=0||item.t>=8640000000000000)continue;
       const field=match[2],v=item.v;
       if(field==='minutes'){
@@ -414,6 +419,6 @@ const Study=(()=>{
     if(kind==='q'&&!e.repeat&&e.key.toLowerCase()==='a')return 'solution';
     return '';
   }
-  return {main,extra,core,optional,chapterMatch,chapterOptions,following,isWork,planRoute,planLog,trainRoute,training,esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
+  return {main,extra,core,optional,chapterMatch,chapterOptions,following,isWork,basicRoute,planRoute,planLog,trainRoute,training,esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
     blockId,assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,bookmarks,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
 })();

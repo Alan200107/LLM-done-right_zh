@@ -93,6 +93,37 @@ test('every chapter guide links to its own derivations and all 26 checkpoints ha
     assert.equal(guide.includes('合上书后试一试'),n>=23);
   }
 });
+test('chapter zero has standalone math lessons, links and notes outside the plan budget',()=>{
+  const {run,study}=context();
+  for(const file of ['problems','plan','basics'])run(read('assets/'+file+'.js'));
+  run("const C=[null,...catalog],heading=()=>'',readTo=()=>'';Plan.load({})");
+  assert.equal((run("Plan.render('chapter-0')").match(/class="unitPlanRow/g)||[]).length,12);
+  const related=new Set();
+  for(const x of run('foundations')){
+    const route='chapter-0-'+x.id;
+    assert(study.trainRoute(route));
+    const lesson=run("Plan.render('"+route+"')");
+    assert.doesNotMatch(lesson,/plan-minutes|unitBudget|小时|分钟|undefined/);
+    assert.match(lesson,/看提示[\s\S]+核对答案与推导/);
+    assert.equal((lesson.match(/class="baseMath"/g)||[]).length,Object.values(x).flat().filter(s=>typeof s==='string').join('').split('$').length>>1);
+    for(const n of x.links){
+      related.add(n);
+      assert.ok(lesson.includes('href="#unit-'+n+'"'));
+      assert.ok(run("Plan.render('unit-"+n+"')").includes('href="#'+route+'"'));
+    }
+  }
+  assert.equal(related.size,28);
+  assert.ok(study.results(['贝叶斯','条件概率']).some(r=>r.dest==='chapter-0-4'));
+  for(const id of ['chapter-0-13','chapter-0-0','chapter-00','chapter-0-1-read'])assert.equal(study.trainRoute(id),false);
+  run("Plan.load({plan:{'5-diagnose':{v:true,t:1},'5-minutes':{v:138,t:2},'0-4-read':{v:true,t:3},'0-4-note':{v:'<x>',t:4},'0-4-minutes':{v:100,t:5}}})");
+  const plan=run("Plan.render('plan')");
+  assert.match(plan,/0 \/ 28 章已完成/);
+  assert.match(plan,/1 \/ 12 节已读/);
+  assert.match(plan,/预计余量 8 小时 22 分/);
+  assert.match(plan,/href="#unit-5-read"/);
+  assert.match(run("Plan.render('chapter-0-4')"),/&lt;x&gt;/);
+  assert.equal(study.planLog({'0-4-minutes':{v:10,t:6}})['0-4-minutes'],undefined);
+});
 test('compact text covers 28 chapters and 168 sections in 72 hours plus 8 hours of reserve',()=>{
   const {run}=context();
   for(const file of ['problems','plan'])run(read('assets/'+file+'.js'));
