@@ -261,6 +261,24 @@ chapter(22, '投机解码拒绝后误采样的分布偏差与每词耗时', answ
     `≈${(17/words).toFixed(2)} ms/词`);
 });
 
+chapter(22, '逐格复算两步投机解码的目标联合表与错误实现', answer => {
+  const p=[0.5,0.3,0.2],q=[0.2,0.3,0.5];
+  function old(target) {
+    const probabilities=[0,0,0];
+    q.forEach((proposal,i)=>{
+      const accept=Math.min(1,target[i]/proposal);
+      probabilities[i]+=proposal*accept;
+      target.forEach((fallback,j)=>probabilities[j]+=proposal*(1-accept)*fallback);
+    });
+    return probabilities;
+  }
+  const row=(initial,conditional,digits)=>'('+conditional.map(x=>(x*initial).toFixed(digits)).join(',')+')';
+  for(let i=0;i<3;i++){
+    const second=p.map((_,j)=>p[(j-i+3)%3]);
+    has(answer,row(p[i],second,2),row(old(p)[i],old(second),4));
+  }
+});
+
 chapter(23, '覆盖后的条件选择率与配对交付增益', answer => {
   has(answer, `=${percent(138/184)} 与 152/160=${percent(152/160)}`,
     `=${100*(24-10)/200} 个百分点`, `=${200-138-24}。交付率`);
@@ -279,6 +297,8 @@ chapter(25, '以制度为抽样单位重算配对标准误', answer => {
   const questions = [...Array(16).fill(1), ...Array(4).fill(-1), ...Array(180).fill(0)];
   const policies = [9,5,-2,...Array(17).fill(0)].map(n => n/10);
   has(answer, `≈${se(questions).toFixed(3)}。以制度`, `≈${se(policies).toFixed(3)}。`);
+  const leaveOneOut=policies.slice(0,4).map((_,i)=>percent(mean(policies.filter((x,j)=>j!==i)),2));
+  has(answer,leaveOneOut.join('、'));
 });
 
 chapter(26, '分布式有效词元加权和四卡扩展效率', answer => {

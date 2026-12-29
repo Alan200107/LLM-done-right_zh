@@ -100,7 +100,7 @@ const Course=(()=>{
     }
     draw(false);
   }
-  const problemLink=r=>route(r.id,'<small>'+num(r.n)+' · '+stages[r.k]+'</small><b>'+esc(r.t)+'</b><span>'+tags(r)+' ↗</span>','problemLink');
+  const problemLink=r=>route(r.id,'<small>'+(Study.optional(r.n)?'选读 ':'')+num(r.n)+' · '+stages[r.k]+'</small><b>'+esc(r.t)+'</b><span>'+tags(r)+' ↗</span>','problemLink');
   function list(items,empty='没有符合条件的题目。'){
     return items.length?'<div class="problemList">'+items.map(problemLink).join('')+'</div>':'<p class="empty">'+empty+'</p>';
   }
@@ -185,12 +185,12 @@ const Course=(()=>{
     const bank=view==='bank',review=view==='drills';
     const pools=bank?['全部题型',...stages.slice(1,7)]:review?['到期','需要再练','收藏','已计划','有草稿','全部记录']:['全部项目',...portfolios.map(p=>p[0])];
     return heading('算法岗位训练　/　'+route('today','今日学习'),tabs[view],notes[view])+
-      (view==='jobs'?'<div class="portfolio">'+portfolios.map(([t,d,ns],i)=>'<button data-pick="'+(i+1)+'"><small>项目 '+num(i+1)+' · '+ns.length+' 章</small><b>'+t+'</b><span>'+d+'</span></button>').join('')+'</div>':'')+
+      (view==='jobs'?'<div class="portfolio">'+portfolios.map(([t,d,ns],i)=>'<button data-pick="'+(i+1)+'"><small>项目 '+num(i+1)+' · 主线 '+ns.filter(n=>!Study.optional(n)).length+' 章'+(ns.some(Study.optional)?' / 选读 '+ns.filter(Study.optional).length+' 章':'')+'</small><b>'+t+'</b><span>'+d+'</span></button>').join('')+'</div>':'')+
       (review?'<div class="workLinks">'+route('bookmarks','原教材收藏与到期复习 ↗')+readTo('backup','导入与导出')+'</div>'+
         reveal('分项自评 · 哪类题还需要练？','<p>只统计最近一次自评。进度条显示各类训练中能独立完成或举一反三的章数，未自评单列。</p><div id="skills">'+skills()+'</div>'):
         bank?'<div class="workLinks">'+route('quiz','原教材自测 →')+route('questions','概念例解 →')+'</div>':'')+
       '<div class="selectors"><select id="scope" aria-label="筛选练习">'+pools.map((p,i)=>'<option value="'+i+'">'+p+'</option>').join('')+'</select>'+
-      '<select id="pickChapter" aria-label="按章节筛选"><option value="0">全部章节</option>'+catalog.map(c=>'<option value="'+c.n+'">'+num(c.n)+' '+esc(c.name)+'</option>').join('')+'</select><input type="search" id="kw" aria-label="搜索训练" placeholder="搜索题目或章节…"></div>'+
+      '<select id="pickChapter" aria-label="按章节筛选">'+Study.chapterOptions()+'</select><input type="search" id="kw" aria-label="搜索训练" placeholder="搜索题目或章节…"></div>'+
       '<div role="status" id="matchCount"></div><div id="entries"></div>';
   }
   // Retain explicit choices even when the browser blocks sessionStorage.
@@ -198,7 +198,7 @@ const Course=(()=>{
   function showMatches(){
     const s=Number($('scope').value),n=Number($('pickChapter').value),terms=$('kw').value.trim().toLowerCase().split(/\s+/);
     const items=rows.filter(r=>{
-      if(n&&n!==r.n||!terms.every(t=>r.search.includes(t)))return false;
+      if(!Study.chapterMatch(r.n,n)||!terms.every(t=>r.search.includes(t)))return false;
       if(view==='bank')return s?s===r.k:r.k>=1&&r.k<=6;
       if(view==='drills'){
         const t=rec(r.id),v=rank(r.id);
@@ -248,7 +248,7 @@ const Course=(()=>{
       showMatches();
     }
     controls.forEach(el=>el.oninput=()=>show());
-    for(const b of reading.querySelectorAll('[data-pick]'))b.onclick=()=>{controls[0].value=b.dataset.pick;controls[1].value='0';controls[2].value='';show()};
+    for(const b of reading.querySelectorAll('[data-pick]'))b.onclick=()=>{controls[0].value=b.dataset.pick;if(+controls[1].value>0)controls[1].value='0';controls[2].value='';show()};
     if(shortcut)show();else showMatches();
   }
   // A textarea may print only its visible rows. Mirror the current attempt as

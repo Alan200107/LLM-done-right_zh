@@ -30,6 +30,8 @@
 
 ## 如何读
 
+- 在[课后自测](https://alan200107.github.io/LLM-done-right_zh/#quiz)、算法题库、企业实战和模拟面试中，章节筛选可选「主线 20 章」。从筛选后的自测列表进入卡片，翻到第 7 章末题后，下一题直接进入第 9 章。复习目录也可切回全书。
+- 主线 240 道课后题在正文和复习卡上都能单独看提示。以[第 23 章第 7 题](https://alan200107.github.io/LLM-done-right_zh/read.html#review-q23-6)为例，先根据提示列出同一道题的两个评分之差，再打开答案核对标准误的推导。看提示不会展开答案或完成复习。
 - 点每章第 2 页的导读链接直达关键推导。第 3 章起还可跳到章末检验题或核对思路。点击独立公式可展开并复制 LaTeX。
 - 只有几分钟时，可以试试[同样猜对八次，为什么损失不同](https://alan200107.github.io/LLM-done-right_zh/read.html#review-e2-1)。例解附方法比较、反例和推导入口。
 - 第 1、2 章有多个实验，点章节目录里的「算」可直达每个实验。例如[第 1 章第 22 页的存活曲线](https://alan200107.github.io/LLM-done-right_zh/read.html#lab1p22)可以单独分享。选中插图后按回车或空格可放大、还原。第 3 至 28 章也可边调参数边看图，例如[投机采样的互动图](https://alan200107.github.io/LLM-done-right_zh/read.html#lab22)。

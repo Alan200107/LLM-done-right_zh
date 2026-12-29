@@ -221,6 +221,12 @@ const Study=(()=>{
   ];
   const core=main.flatMap(([,ns])=>ns);
   const optional=n=>!core.includes(n);
+  // Positive values retain the original chapter numbers, including in saved filters.
+  const chapterMatch=(n,choice)=>choice===-1?!optional(n):choice===-2?optional(n):!choice||n===choice;
+  const chapterOptions=(choice=0)=>[
+    [0,'全部 '+catalog.length+' 章'],[-1,'主线 '+core.length+' 章'],[-2,'选读 '+(catalog.length-core.length)+' 章'],
+    ...catalog.map(c=>[c.n,String(c.n).padStart(2,'0')+' '+(optional(c.n)?'选读 · ':'')+c.name])
+  ].map(([value,label])=>'<option value="'+value+'"'+(choice===value?' selected':'')+'>'+esc(label)+'</option>').join('');
   function following(n){
     const order=optional(n)?extra.find(([,ns])=>ns.includes(n))?.[1]:core;
     return order?.[order.indexOf(n)+1];
@@ -385,6 +391,6 @@ const Study=(()=>{
     if(kind==='q'&&!e.repeat&&e.key.toLowerCase()==='a')return 'solution';
     return '';
   }
-  return {main,extra,core,optional,following,isWork,trainRoute,training,esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
+  return {main,extra,core,optional,chapterMatch,chapterOptions,following,isWork,trainRoute,training,esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
     blockId,assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,bookmarks,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
 })();

@@ -121,13 +121,13 @@ function personal(){
 }
 function selection(){
  const test=view==='quiz',name=test?'自测':'例解';
- return heading('全书　/　'+(test?'336 道习题':'198 组例解'),test?'自测题':'从一个问题开始',test?'先尝试推导，再打开详解。答案页可以跳回对应章节。':'每组从一个具体情境开始，算清关键步骤，再比较其他方法，最后改变条件检验结论。')+
- '<div class="filters"><select aria-label="按章节筛选" id="chapterfilter"><option value="0">全部 28 章</option>'+catalog.map(c=>'<option value="'+c.n+'">'+num(c.n)+' '+c.name+'</option>').join('')+'</select><input id="filter" type="search" aria-label="搜索当前列表" placeholder="'+(test?'搜索自测题':'搜索概念或问题')+'"></div><div id="matches" aria-live="polite"></div><div id="selection"></div>';
+ return heading('全书　/　'+(test?'336 道习题':'198 组例解'),test?'自测题':'从一个问题开始',test?'主线 240 题可单独展开提示。先自己试算，再打开详解核对。':'每组从一个具体情境开始，算清关键步骤，再比较其他方法，最后改变条件检验结论。')+
+ '<div class="filters"><select aria-label="按章节筛选" id="chapterfilter">'+Study.chapterOptions()+'</select><input id="filter" type="search" aria-label="搜索当前列表" placeholder="'+(test?'搜索自测题':'搜索概念或问题')+'"></div><div id="matches" aria-live="polite"></div><div id="selection"></div>';
 }
 function updateSelection(){
- const rr=rows.filter(r=>r.type===(view==='quiz'?'自测':'例解')&&(!filter||r.n===filter)&&match(r,term));
+ const rr=rows.filter(r=>r.type===(view==='quiz'?'自测':'例解')&&Study.chapterMatch(r.n,filter)&&match(r,term));
  $('matches').textContent=rr.length+' 条　·　已读 '+rr.filter(seen).length+' 条';
- $('selection').innerHTML=rr.length?list(rr):'<p class="empty">没有找到对应条目。试试换个词或选择全部章节。</p>'
+ $('selection').innerHTML=rr.length?list(rr.map(r=>({...r,jump:'range'+filter}))):'<p class="empty">没有找到对应条目。试试换个词或选择全部章节。</p>'
 }
 function match(r,q){return q.toLowerCase().trim().split(/\s+/).every(w=>r.lookup.includes(w))}
 function search(){

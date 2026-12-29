@@ -369,6 +369,39 @@ function reviewShell(hash,storage=new Map()){
   run(read('assets/reader.js'));
   return {run,location,history,entries,events,storage};
 }
+test('every main-route exercise has its own hidden hint and matching answer',()=>{
+  const {run}=reviewShell('#contents');
+  run('rvInit()');
+  const core=run('Study.core');
+  for(const n of core){
+    run(read('chapters/'+String(n).padStart(2,'0')+'.js'));
+    const c=run('C['+n+']');
+    assert.equal(c.hints.length,12);
+    for(const [k,hint] of c.hints.entries()){
+      const id='q'+n+'-'+k,card=run('rvData.id["'+id+'"]');
+      assert.ok(card.question.includes('hidden id="hint-card-'+n+'-'+k+'">'+run('clean('+JSON.stringify(hint)+')')+'</span>'),id);
+      const source=c.ps[card.sol-1][4].match(new RegExp('<h4>'+(k+1)+'[　 ]+([^]*?)</h4>'));
+      assert.ok(source&&card.solution.startsWith('<h4>'+source[1]+'</h4>'),id);
+      assert.doesNotMatch(card.question,/解答 →|<h4>/,id);
+      assert.doesNotMatch(card.solution,/data-hint=/,id);
+    }
+    for(const page of c.ps.slice(c.q-1,c.q+8)){
+      for(const [,target] of page[4].matchAll(/href="#c(\d+)p/g))assert.ok(core.includes(+target),n+' → '+target);
+    }
+  }
+});
+test('review lists retain the selected route across gaps in chapter numbering',()=>{
+  const {run}=reviewShell('#contents');
+  run('rvInit()');
+  const main=run("rvMatch('q','all',-1)"),extra=run("rvMatch('q','all',-2)");
+  assert.equal(main.length,240);
+  assert.equal(extra.length,96);
+  assert.equal(new Set([...main,...extra].map(v=>v.id)).size,336);
+  for(const [prev,next] of [[7,9],[9,11],[12,15],[15,18],[25,27]]){
+    const i=main.findIndex(v=>v.id==='q'+prev+'-11');
+    assert.equal(main[i+1].id,'q'+next+'-0');
+  }
+});
 test('closing an in-book review consumes just its entry, including after Forward',()=>{
   const {run,location,history,entries}=reviewShell('#recent');
   run("rvOpen('examples');rvOpen('exercises')");

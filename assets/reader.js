@@ -202,6 +202,20 @@ function sideRead(c){
 const modes={intro:'开篇',map:'阅读路线',read:'精读',core:'重点推导',deep:'进阶证明',paper:'原始论文',test:'章末检验',problems:'先独立作答',solutions:'习题详解',summary:'章末复习'};
 function allowed(c,p,m){return m==='all'||(m==='story'?c.story.includes(p):p>=c.q&&p<c.q+3)}
 const prerequisites=c=>Study.needs(c,(n,t)=>tagLink(n,1,t));
+function exerciseHint(c,k,where){
+ const text=c.hints?.[k];
+ if(!text)return '';
+ const id='hint-'+where+'-'+c.n+'-'+k;
+ return '<button type="button" class="hintButton" data-hint="'+id+'" aria-expanded="false" aria-controls="'+id+'">看提示</button>'+
+  '<span class="exerciseHint" hidden id="'+id+'">'+clean(text)+'</span>';
+}
+function addExerciseHints(c){
+ if(!c.hints)return;
+ for(let i=0;i<3;i++){
+  const links=Array.from(by('p'+(c.q+i)).querySelectorAll('.text a')).filter(a=>a.textContent.startsWith('解答'));
+  links.forEach((a,j)=>a.insertAdjacentHTML('beforebegin',exerciseHint(c,4*i+j,'book')));
+ }
+}
 function renderRead(n){
  const c=C[n];active=n;desk.hidden=true;view.hidden=false;by('done').hidden=by('flag').hidden=by('homeTop').hidden=by('mini').hidden=false;document.title=chName(n)+' · 随身复习版';
  sideRead(c);let head='<div class="readerhead">'+tagLink(n,1,'开篇')+tagLink(n,2,'本章路线')+stage(c)+tagLink(n,c.paper,'论文')+tagLink(n,c.q,'习题')+tagLink(n,c.q+3,'解答')+'<a href="index.html#work-'+n+'-0">实战训练</a><span class="space"></span><span class="meta">'+(mode==='story'?'直觉选读':mode==='test'?'独立练习':'完整教材')+'</span></div>';
@@ -231,6 +245,8 @@ function renderRead(n){
   need.remove();
  }
  for(const el of $$('#reader article > .text'))Study.assignIds(el);
+ // Place hints inside existing question paragraphs only after assigning bookmark IDs.
+ addExerciseHints(c);
  enableFigures(view);
  $$('.text').forEach(q=>{q.querySelectorAll('.display math').forEach(el=>{const src=el.querySelector('annotation')?.textContent;if(src){el.title='点击查看公式和 LaTeX';el.parentElement.tabIndex=0;el.parentElement.setAttribute('role','button');el.parentElement.setAttribute('aria-label','查看公式与 LaTeX')}})});
  updateDone();progress();
@@ -391,7 +407,7 @@ function bookmarkQuote(t){
    while(source.previousElementSibling&&!source.matches('p,h2,h3,h4,li'))source=source.previousElementSibling;
  }
  const copy=source.cloneNode(true);
- for(const el of copy.querySelectorAll('button,svg,script'))el.remove();
+ for(const el of copy.querySelectorAll('button,svg,script,.exerciseHint'))el.remove();
  for(const m of copy.querySelectorAll('math')){
    m.querySelector('annotation')?.remove();
    m.replaceWith(m.textContent.trim());
@@ -655,7 +671,7 @@ function reviewCheck(raw){
  return {plans,time:Number.isSafeInteger(r.time)&&r.time>=0&&r.time<=8640000000000000?r.time:0,
    last,kind,scope,seen:ids(r.seen),later:ids(r.later),hist:ids(r.hist).slice(0,180),
    size:[17,18,20,22].includes(r.size)?r.size:18,
-   chapter:Number.isInteger(r.chapter)&&r.chapter>=1&&r.chapter<=28?r.chapter:0,
+   chapter:Number.isInteger(r.chapter)&&r.chapter>=-2&&r.chapter<=28?r.chapter:0,
    show:last.startsWith('q')&&r.show===true,autoHide:!!r.autoHide,
    top:Number.isFinite(r.top)&&r.top>0&&r.top<1e6?r.top:0}
 }
@@ -748,7 +764,7 @@ function hydrate(c){
   for(let j=0;j<6;j++) solutions.push(...split(c.q+3+j));
   for(let j=0;j<12;j++){
    let x=questions[j],y=solutions[j]; if(!x||!y||x.num!==j+1||y.num!==j+1)throw Error('题号不匹配 '+n+'-'+j);
-   Object.assign(rvData.id['q'+n+'-'+j],{question:x.intro+x.html,solution:'<h4>'+y.name+'</h4>'+y.html});
+   Object.assign(rvData.id['q'+n+'-'+j],{question:x.intro+x.html+exerciseHint(c,j,'card'),solution:'<h4>'+y.name+'</h4>'+y.html});
   }
 }
 const revState=()=>rvSession||store.review;
@@ -757,7 +773,7 @@ function rvMatch(kind,scope,chapter){
  // Freeze the traversal order. Moving the current card to the front of hist
  // would otherwise alternate between the two most recently opened cards.
  if(scope==='recent')base=(rvRecent??=[...r.hist]).map(x=>rvData.id[x]).filter(v=>v&&v.type===kind);
- return base.filter(v=>(!chapter||v.n===chapter)&&(scope==='all'||scope==='recent'||(scope==='due'&&Study.due(r,v.id))||(scope==='hold'&&r.later.includes(v.id))||(scope==='new'&&!r.seen.includes(v.id))||(scope==='done'&&r.seen.includes(v.id))||(scope==='limited'&&v.status==='partial')))
+ return base.filter(v=>Study.chapterMatch(v.n,chapter)&&(scope==='all'||scope==='recent'||(scope==='due'&&Study.due(r,v.id))||(scope==='hold'&&r.later.includes(v.id))||(scope==='new'&&!r.seen.includes(v.id))||(scope==='done'&&r.seen.includes(v.id))||(scope==='limited'&&v.status==='partial')))
 }
 function rvPool(){const r=revState();return rvMatch(r.kind,r.scope,r.chapter)}
 function rvCurrent(){let r=revState();return rvData.id[r.last]||rvData[r.kind][0]}
@@ -795,7 +811,7 @@ function rvOpen(to,entry=false,prior=null){
  }
  const r=revState();rvSearch='';rvOnly='';rvListPos=0;
  if(prior&&Object.hasOwn(rvKinds,prior.kind)&&Object.hasOwn(rvModes,prior.scope)&&
-    Number.isInteger(prior.chapter)&&(prior.chapter===0||C[prior.chapter])){
+    Number.isInteger(prior.chapter)&&(prior.chapter>=-2&&prior.chapter<=0||C[prior.chapter])){
    r.kind=prior.kind;r.scope=prior.scope;r.chapter=prior.chapter;
  }
  if(/^chap-\d+$/.test(to)&&C[Number(to.slice(5))]){
@@ -805,7 +821,11 @@ function rvOpen(to,entry=false,prior=null){
   rvDraw()
  }else if(rvData.id[to]){
   const v=rvData.id[to];
-  if(entry&&new URLSearchParams(location.search).get('jump')==='due'&&Study.due(r,v.id)){
+  const jump=entry&&new URLSearchParams(location.search).get('jump');
+  const range=jump&&/^range(-?[0-9]+)$/.exec(jump);
+  if(!prior&&range&&+range[1]>=-2&&Study.chapterMatch(v.n,+range[1])){
+   r.scope='all';r.chapter=+range[1];
+  }else if(jump==='due'&&Study.due(r,v.id)){
    r.scope='due';r.chapter=0;
   }else if(!entry||!rvPool().includes(v)){r.scope='all';r.chapter=0}
   rvPick(v)
@@ -889,7 +909,7 @@ function rvDetail(v){
 }
 function rvFilter(){
  let r=revState();
- return '<div class="rvfilter"><input type="search" autocomplete="off" aria-label="检索复习条目" id="rvFind" placeholder="'+(r.kind==='r'?'搜索论文、作者、定理或关键词':'搜索标题、章节或关键词')+'" value="'+clean(rvSearch)+'"><div class="rvflex"><select id="rvChapter" aria-label="选择章节"><option value="0">全书 · 28 章</option>'+book.map(c=>'<option value="'+c.n+'" '+(r.chapter===c.n?'selected':'')+'>'+pad(c.n)+'　'+clean(c.name)+'</option>').join('')+'</select><select id="rvMode" aria-label="选择复习进度">'+Object.entries(rvModes).filter(([k])=>k!=='limited'||r.kind==='r').filter(([k])=>k!=='due'||['e','q'].includes(r.kind)).map(([k,t])=>'<option value="'+k+'" '+(r.scope===k?'selected':'')+'>'+t+'</option>').join('')+'</select></div></div><div id="rvCount" aria-live="polite"></div><div id="rvList"></div>'
+ return '<div class="rvfilter"><input type="search" autocomplete="off" aria-label="检索复习条目" id="rvFind" placeholder="'+(r.kind==='r'?'搜索论文、作者、定理或关键词':'搜索标题、章节或关键词')+'" value="'+clean(rvSearch)+'"><div class="rvflex"><select id="rvChapter" aria-label="选择章节">'+Study.chapterOptions(r.chapter)+'</select><select id="rvMode" aria-label="选择复习进度">'+Object.entries(rvModes).filter(([k])=>k!=='limited'||r.kind==='r').filter(([k])=>k!=='due'||['e','q'].includes(r.kind)).map(([k,t])=>'<option value="'+k+'" '+(r.scope===k?'selected':'')+'>'+t+'</option>').join('')+'</select></div></div><div id="rvCount" aria-live="polite"></div><div id="rvList"></div>'
 }
 function rvRow(v,r,terms){
  const show=s=>terms.length?Study.highlight(s,terms):clean(s);
@@ -911,7 +931,7 @@ function rvRow(v,r,terms){
 }
 function rvResults(){
  const box=by('rvList'),count=by('rvCount'),terms=Study.terms(rvSearch),r=revState();
- Study.indexedSearch(box,terms,r.chapter,note=>{
+ Study.indexedSearch(box,terms,Math.max(0,r.chapter),note=>{
   if(!rvTab||!box.isConnected)return;
   const pool=rvPool().filter(v=>{
     if(!terms.length)return true;
@@ -980,7 +1000,7 @@ function rvDraw(top=0){
  let main='<div class="rvcanvas">'+rvTabs();
  if(rvTab)main+=rvFilter();
  else{
-  let filter=(r.chapter?'第 '+r.chapter+' 章':r.scope==='all'?'全书':'')+(r.scope!=='all'?' '+rvModes[r.scope]:'');
+  let filter=(r.chapter===-1?'主线':r.chapter===-2?'选读':r.chapter?'第 '+r.chapter+' 章':r.scope==='all'?'全书':'')+(r.scope!=='all'?' '+rvModes[r.scope]:'');
   main+='<div class="rvtools"><button data-rc="index">'+rvIcon('list',17)+filter+' <span class="rvcounter">'+counter+'</span></button><button data-rc="random">'+rvIcon('shuffle',17)+'换一条</button></div>'+rvDetail(v)+'<div class="rvhint">'+hint+'</div>'
  }
  rvScroll.innerHTML=main+'</div>';
@@ -1058,6 +1078,14 @@ function rvMove(action){
  rvPick(next);if(next===v)say('已读完当前范围，可在目录切换章节')
 }
 document.addEventListener('click',e=>{
+ const hint=e.target.closest('button[data-hint]');
+ if(hint){
+  const content=by(hint.dataset.hint);
+  content.hidden=!content.hidden;
+  hint.setAttribute('aria-expanded',String(!content.hidden));
+  hint.textContent=content.hidden?'看提示':'收起提示';
+  return;
+ }
  let el=e.target.closest('[data-recap]');
  if(el){e.preventDefault();e.stopImmediatePropagation();rvOpen(el.dataset.recap);return}
  if(!reviews.contains(e.target)||e.target.closest('figure.art'))return;

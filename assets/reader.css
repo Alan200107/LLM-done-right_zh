@@ -172,6 +172,10 @@ body.onRev #msg{z-index:80;bottom:calc(84px + env(safe-area-inset-bottom))}
 .worked strong{display:block;margin:.36em 0}
 .jumpEnd{flex-wrap:wrap}
 #reader .handoff{display:block;margin-top:.5em;line-height:1.8}
+#reader .hintButton,#review .hintButton{display:inline-block;min-height:44px;padding:6px 14px;margin:4px .85em 4px 0;border:1px solid var(--line);background:var(--bg);color:var(--accent);font:600 15px/1.6 var(--ui);border-radius:8px;cursor:pointer}
+.exerciseHint:not([hidden]){display:block;padding:.65em .9em;margin:.4em 0 .6em;border-inline-start:3px solid var(--accent);background:var(--bg);line-height:1.8;overflow-wrap:anywhere}
+.exerciseHint[hidden]{display:none}
+@media print{#reader .hintButton,#review .hintButton{display:none}}
 .worked button{display:block;margin:.6em 0 0;text-align:left;padding:5px 0}
 @media(max-width:440px){.rvtabs small{display:block;margin:2px auto 0;font-size:11px}#review .rvtabs button{min-height:45px;font-size:14px}.worked{padding:12px 14px}#review .egflow .egcompare,#review .egflow .eglimit{padding:.8em}}
 /* Keep the toolbar outside the text scroller, including keyboard focus and bookmark taps. */

@@ -120,6 +120,10 @@ const catalog=chapters.map(c=>{
     unique(all,'s'+n+'-'+i,n);
   });
   const tests=[];
+  if(c.hints){
+    assert(Array.isArray(c.hints)&&c.hints.length===12&&c.hints.every(x=>typeof x==='string'&&x.trim()),n+' 习题提示');
+    assert.equal(new Set(c.hints).size,12,n+' 习题提示重复');
+  }
   for(let j=0;j<9;j++){
     const b=c.ps[q-1+j][4];
     const questions=j<3,blocks=[...b.matchAll(/<h4>(\d+)[　 ]+([^]*?)<\/h4>/g)];
@@ -128,8 +132,14 @@ const catalog=chapters.map(c=>{
       const k=questions?4*j+i:2*(j-3)+i;
       assert.equal(+m[1],k+1,'题号 '+n+'/'+j);
       const id='q'+n+'-'+k;
-      if(questions){unique(all,id,n);tests.push(text(m[2]));index.cards[id]=''}
-      index.cards[id]+=' '+text(b.slice(m.index+m[0].length,blocks[i+1]?.index));
+      const body=b.slice(m.index+m[0].length,blocks[i+1]?.index);
+      if(questions){
+        unique(all,id,n);tests.push(text(m[2]));index.cards[id]='';
+        const dest=q+3+Math.floor(k/2);
+        assert.deepEqual([...body.matchAll(/<a href="#p(\d+)">解答/g)].map(m=>+m[1]),[dest],id+' 对应解答');
+      }
+      index.cards[id]+=' '+text(body);
+      if(questions&&c.hints)index.cards[id]+=' '+c.hints[k];
     });
   }
   const ref=c.papers.map(p=>{
