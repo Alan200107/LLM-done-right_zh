@@ -39,6 +39,13 @@
 .course .selectors{margin-top:24px;gap:10px}
 .selectors>*{border:1px solid var(--line);border-radius:7px;background:var(--paper);padding:9px 10px;min-width:0;flex:1}
 .selectors select:first-child{flex:.7}
+.course .selectors select{
+  appearance:none;-webkit-appearance:none;height:46px;line-height:1.45;padding-right:28px;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%)!important;
+  background-position:right 16px center,right 11px center!important;
+  background-size:5px 5px!important;background-repeat:no-repeat!important
+}
+@media (forced-colors:active){.course .selectors select{appearance:auto;background-image:none!important}}
 #matchCount{padding:13px 0}
 .problemList{border-top:1px solid var(--line)}
 .problemLink{display:grid;gap:15px;align-items:baseline;grid-template-columns:7em minmax(0,1fr) auto}
@@ -57,6 +64,13 @@
 .written,.promptText{white-space:pre-line}
 .written{display:block}
 .sheet pre{font:14px/1.65 var(--mono);background:var(--tint);padding:16px;border-radius:8px;overflow:auto;tab-size:4}
+.codeView button{display:none}
+.saveHint{float:right;color:var(--green);margin-left:8px}
+#pendingCount:not(:empty){display:block;color:var(--green);margin:0 0 9px}
+.previous{color:var(--muted)}
+.sheet .previous summary{font-size:14px}
+.course textarea{field-sizing:content;max-height:45vh}
+.course .move a,.course .star,.sheet .plain{display:inline-flex;align-items:center;min-height:44px}
 .sheet .scenario{color:var(--ink);padding:13px 18px;border-left:3px solid var(--green);background:var(--tint);margin-bottom:24px}
 .sheet fieldset{border:0;padding:0;min-width:0;margin:0 0 24px}
 .sheet legend{font-weight:620;margin-bottom:6px;padding:0}
@@ -116,7 +130,20 @@
   .course .stageNav{margin:8px 0 22px}
   .sheet h2{font-size:19px}
   .sheet .questionBody{font-size:17px}
-  .sheet pre{font-size:13px;padding:12px}
+  .sheet pre{font-size:13px;padding:12px 8px;margin:0 0 12px}
+  .sheet .codeView{margin:12px 0;background:var(--tint);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .sheet .codeView button{display:block;margin-left:auto;color:var(--green);font-size:13px;padding:10px 12px;min-height:44px}
+  .sheet .codeView button::before{content:'↔ ';font-size:15px}
+  .sheet .linear button::before{content:'↩ '}
+  .sheet .codeView pre{margin:0;border-top:1px solid var(--line);border-radius:0}
+  .codeView:not(.linear) code{display:block;white-space:normal;counter-reset:sourceLine}
+  .codeView:not(.linear) .codeLine{display:block;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.65em;position:relative;padding-left:3ch;counter-increment:sourceLine}
+  .codeView:not(.linear) .codeLine::before{content:counter(sourceLine);position:absolute;left:0;width:2ch;text-align:right;color:var(--muted);font-size:12px;user-select:none}
+  .course .selectors :is(input,select){font-size:16px;min-height:46px}
+  .course .stageNav a{min-height:44px;display:inline-flex;align-items:center}
+  .sheet .sources{gap:0 15px;padding:5px 0}
+  .sheet .sources a{display:inline-flex;align-items:center;min-height:44px}
+  .sheet .draft{font-size:15px}
   .ratings{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sheet fieldset label,#checks label{padding:10px}
   .sheet .answer{padding:1px 11px}
@@ -137,5 +164,5 @@
 @media (max-width:480px){
   .skill{grid-template-columns:1.6fr 1fr;gap:6px}
   .course .stageNav{gap:0}
-  .course .sheet pre{white-space:pre-wrap;overflow-wrap:anywhere}
+  .course .sheet .answer .codeView{margin-inline:-7px}
 }

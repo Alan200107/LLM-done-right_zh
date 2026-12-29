@@ -25,11 +25,20 @@ const Course=(()=>{
   const rec=id=>records.items[id]||{};
   const rank=id=>rec(id).log?.at(-1)?.[1]||0;
   const due=id=>rec(id).at>0&&rec(id).at<=Date.now();
+  // A future plan must not bring last week's hidden answers back into the new attempt.
+  const cycle=t=>Math.max(t.cycle||0,t.at>0&&t.at<=Date.now()?t.at:0);
+  const latest=(t,k)=>(t[k+'At']||0)>=cycle(t)?t[k]:undefined;
+  const hasDraft=t=>t.pending?.some(x=>x>=0)||t.draft||t.more||t.note;
   const checked=id=>!!rank(id)||(map.get(id)?.k===0&&rec(id).answers?.length===3);
   const date=t=>new Date(t).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'});
   const current=()=>map.get(view);
-  const tags=(r)=>[rec(r.id).star?'★':'',due(r.id)?'到期':view==='drills'&&rec(r.id).at?date(rec(r.id).at):'',rank(r.id)?ratings[rank(r.id)]:checked(r.id)?'已诊断':''].filter(Boolean).join(' · ');
-  const fmt=s=>s.split('```').map((x,i)=>i%2?'<pre tabindex="0"><code>'+esc(x.trim())+'</code></pre>':'<span class="written">'+esc(x.trim())+'</span>').join('');
+  const tags=(r)=>[rec(r.id).star?'★':'',due(r.id)?'到期':view==='drills'&&rec(r.id).at?date(rec(r.id).at):'',rec(r.id).pending?'待提交':rank(r.id)?ratings[rank(r.id)]:checked(r.id)?'已诊断':hasDraft(rec(r.id))?'有草稿':''].filter(Boolean).join(' · ');
+  function codeBlock(source){
+    // Keep real newlines for copying. Wrapped continuations share their source line's number.
+    const lines=source.trim().split('\n').map(line=>'<span class="codeLine">'+esc(line)+'</span>').join('\n');
+    return '<div class="codeView"><button type="button" data-act="wrap">按原行显示</button><pre tabindex="0"><code>'+lines+'</code></pre></div>';
+  }
+  const fmt=s=>s.split('```').map((x,i)=>i%2?codeBlock(x):'<span class="written">'+esc(x.trim())+'</span>').join('');
   const steps=a=>'<ol class="steps">'+a.map(t=>'<li>'+fmt(t)+'</li>').join('')+'</ol>';
   const route=(id,label,cls='')=>'<a class="'+cls+'" href="#'+id+'">'+label+'</a>';
   const jump=(n,k,...a)=>route(idFor(n,k),...a);
@@ -45,6 +54,7 @@ const Course=(()=>{
   function save(patch={},visit=false){
     const id=view;
     if(!current())return;
+    const apply=old=>({...old,...(typeof patch==='function'?patch(old||{}):patch),time:Date.now()});
     try{
       if(volatile)throw Error('storage');
       const raw=localStorage.getItem(key);
@@ -52,23 +62,41 @@ const Course=(()=>{
       if(profile?.format!=='math-llm-study-2'||!Array.isArray(profile.fav)||!profile.at)throw Error('profile');
       const next=Study.training(profile.training);
       next.last=id;
-      if(!visit)next.items[id]={...next.items[id],...patch,time:Date.now()};
+      if(!visit)next.items[id]=apply(next.items[id]);
       profile.training=next;
       if(!visit||records.last!==id||raw===null)localStorage.setItem(key,JSON.stringify(profile));
       records=next;
     }catch{
       volatile=true;records.last=id;
-      if(!visit)records.items[id]={...rec(id),...patch,time:Date.now()};
+      if(!visit)records.items[id]=apply(rec(id));
     }
-    status(visit?'':'已保存在本机');
+    const t=rec(id);
+    status(visit?(t.pending?'已恢复未提交的选择':due(id)?'本次已到期，旧作答已折叠。':hasDraft(t)?'已恢复本机记录':''):'已保存在本机');
   }
   function remote(raw){
     if(volatile)return;
     const before=rec(view);
     load(raw);
     if(JSON.stringify(before)===JSON.stringify(rec(view)))return;
-    if(reading.contains(document.activeElement)&&document.activeElement.matches('textarea')){
-      status('另一标签页更新了本题，请核对草稿。');return;
+    const active=document.activeElement;
+    if(reading.contains(active)&&active.matches('textarea[data-field]')){
+      // Don't interrupt an IME composition, selection, or the phone's on-screen keyboard.
+      const item=rec(view),star=reading.querySelector('.star');
+      star.setAttribute('aria-pressed',String(!!item.star));star.textContent=item.star?'★ 已收藏':'☆ 收藏';
+      for(const el of reading.querySelectorAll('textarea[data-field]')){
+        const field=el.dataset.field;
+        if(el!==active&&latest(before,field)!==latest(item,field)){
+          el.value=latest(item,field)||'';
+          el.previousElementSibling.textContent='已同步另一标签页';
+        }
+      }
+      syncChecks();updateGrade();
+      reading.querySelector('.sheet .kicker').textContent=stages[current().k]+(due(view)?'　·　已到期':'');
+      if(latest(before,active.dataset.field)!==latest(item,active.dataset.field)){
+        status('另一标签页修改了此栏。请先复制当前内容，刷新后核对。');
+        active.previousElementSibling.textContent='此栏在另一页有新版本';
+      }
+      return;
     }
     draw(false);
   }
@@ -81,13 +109,21 @@ const Course=(()=>{
   function banner(n){
     return jump(n,0,'<small>算法实战　·　先做 3 道诊断题</small><b>'+esc(lesson(n).title)+'</b>'+arrow,'continue');
   }
+  const drillLink=(scope,label)=>'<a href="#drills" data-scope="'+scope+'">'+label+'</a>';
+  let drillScope;
+  // An explicit shortcut takes priority over filters left from browsing the list.
+  if(document.addEventListener)document.addEventListener('click',e=>{
+    const link=e.target.closest?.('a[data-scope]');
+    if(link&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)drillScope=link.dataset.scope;
+  });
   function mine(){
-    return head('算法训练','drills','我的复习')+'<p>已自评 '+rows.filter(r=>rank(r.id)).length+' 项，收藏 '+rows.filter(r=>rec(r.id).star).length+' 项，今天到期 '+overdue().length+' 项。'+route('today','继续训练 →')+'</p>';
+    return head('算法训练','drills','我的复习')+'<p>已自评 '+rows.filter(r=>rank(r.id)).length+' 项，'+
+      drillLink(2,'训练收藏 '+rows.filter(r=>rec(r.id).star).length+' 项')+'，'+drillLink(0,'已到期 '+overdue().length+' 项')+'。'+route('today','继续训练 →')+'</p>';
   }
   function nextStep(){
     const last=map.get(records.last);
     if(!last)return rows[0];
-    if(!checked(last.id))return last;
+    if(!checked(last.id)||rec(last.id).pending)return last;
     if(last.k===0){
       const k=weak(last.n).find(k=>!rank(idFor(last.n,k)));
       if(k)return map.get(idFor(last.n,k));
@@ -107,7 +143,7 @@ const Course=(()=>{
       (last&&last!==next?route(last.id,'<small>上次打开 · '+num(last.n)+' '+stages[last.k]+'</small>　'+esc(last.t)+' ↗','lastTask'):'')+
       resume()+
       '<nav class="fast">'+[['bank','算法题库','168 道主问题与变式'],['jobs','企业实战','28 项任务 · 3 个项目'],['mock','模拟面试','逐轮追问与反馈'],['drills','我的复习','错题、收藏与计划']].map(([id,t,d])=>route(id,'<b>'+t+' ↗</b><small>'+d+'</small>')).join('')+'</nav>'+
-      (dueNow.length?head('到期复习','drills')+list(dueNow.slice(0,3)):'')+
+      (dueNow.length?'<div class="heading"><h2>到期复习</h2>'+drillLink(0,'查看全部 →')+'</div>'+list(dueNow.slice(0,3)):'')+
       head('按章训练','routes','数学教材与先修关系')+
       '<p class="subline">先独立判断，再用 Codex 实现与验证。训练和原教材分别记录进度。</p>'+
       groups.map(([a,b,t],i)=>'<h3 class="partTitle">'+num(i+1)+'　'+t+'</h3>'+
@@ -151,10 +187,13 @@ const Course=(()=>{
       const prev=JSON.parse(sessionStorage.getItem(storeKey));
       if(Array.isArray(prev)&&prev.length===3){controls.forEach((el,i)=>el.value=prev[i]);loaded=true}
     }catch{}
-    if(view==='drills'&&!loaded&&!overdue().length)$('scope').value='5';
-    function show(){
+    const shortcut=view==='drills'&&drillScope!==undefined;
+    if(shortcut){
+      controls[0].value=drillScope;controls[1].value='0';controls[2].value='';drillScope=undefined;
+    }else if(view==='drills'&&!loaded&&!overdue().length)$('scope').value='5';
+    function show(persist=true){
       const values=controls.map(x=>x.value);
-      try{sessionStorage.setItem(storeKey,JSON.stringify(values))}catch{}
+      if(persist)try{sessionStorage.setItem(storeKey,JSON.stringify(values))}catch{}
       const [s,n]=values.map(Number),terms=values[2].trim().toLowerCase().split(/\s+/);
       const items=rows.filter(r=>{
         if(n&&n!==r.n||!terms.every(t=>r.search.includes(t)))return false;
@@ -162,21 +201,22 @@ const Course=(()=>{
         if(view==='drills'){
           const t=rec(r.id),v=rank(r.id);
           const wrong=r.k===0&&weak(r.n).some(k=>rank(idFor(r.n,k))<3);
-          return [due(r.id),wrong||v>0&&v<3,t.star,t.at,t.draft||t.more||t.note,t.time][s];
+          return [due(r.id),wrong||v>0&&v<3,t.star,t.at,hasDraft(t),t.time][s];
         }
         return (view==='jobs'?r.k===7:r.k===8)&&(!s||portfolios[s-1]?.[2].includes(r.n));
       });
       if(view==='drills')items.sort(s===0||s===3?(a,b)=>rec(a.id).at-rec(b.id).at:byTime);
-      $('matchCount').textContent=items.length+' 项　·　'+items.filter(r=>checked(r.id)).length+' 项已作答';
+      $('matchCount').textContent=items.length+' 项　·　'+items.filter(r=>checked(r.id)).length+' 项已提交或自评';
       $('entries').innerHTML=list(items,view==='drills'?'当前筛选没有记录。做题后可以收藏，或在解析末尾自评并安排复习。':'试试切换章节或清除搜索。');
     }
     controls.forEach(el=>el.oninput=show);
     for(const b of reading.querySelectorAll('[data-pick]'))b.onclick=()=>{controls[0].value=b.dataset.pick;controls[1].value='0';controls[2].value='';show()};
-    show();
+    show(shortcut);
   }
   function draft(label,placeholder,k='draft'){
-    const old=rec(view)[k]||'';
-    return '<label class="draft">'+label+'<textarea maxlength="6000" data-field="'+k+'" placeholder="'+esc(placeholder)+'">'+esc(old)+'</textarea></label>';
+    const t=rec(view),value=latest(t,k),old=value===undefined&&t[k];
+    return '<label class="draft">'+label+'<small class="saveHint"></small><textarea maxlength="6000" data-field="'+k+'" placeholder="'+esc(placeholder)+'">'+esc(value||'')+'</textarea></label>'+
+      (old?reveal('上次作答 · '+label,'<p class="written">'+esc(old)+'</p>','previous'):'');
   }
   function reveal(label,body,cls=''){
     return '<details class="reveal '+cls+'"><summary>'+label+'</summary><div>'+body+'</div></details>';
@@ -190,10 +230,11 @@ const Course=(()=>{
       q.map((v,i)=>'<div class="explanation"><b>'+num(i+1)+'　'+(v[2]===picks[i]?'答对了':'再想一想')+'</b><p>'+esc(v[0])+'</p><p>你选了「'+esc(v[1][picks[i]]||'未作答')+'」　正确选项为「'+esc(v[1][v[2]])+'」</p><p>'+esc(v[3])+'</p>'+jump(n,v[4],'去练习 · '+esc(title(n,v[4]))+' →')+'</div>').join('');
   }
   function quiz(n,c){
+    const pending=rec(view).pending;
     return '<p class="scenario">'+esc(c.brief)+'</p><form id="diagnose">'+c.quiz.map(([t,options],i)=>
       '<fieldset><legend><small>'+num(i+1)+'</small>'+esc(t)+'</legend>'+options.map((x,j)=>
-        '<label><input type="radio" name="q'+i+'" value="'+j+'" required><span>'+esc(x)+'</span></label>').join('')+'</fieldset>').join('')+
-      '<button class="primary">提交诊断并查看解析</button></form><div id="feedbackBox" tabindex="-1">'+
+        '<label><input type="radio" name="q'+i+'" value="'+j+'" '+(pending?.[i]===j?'checked ':'')+'required><span>'+esc(x)+'</span></label>').join('')+'</fieldset>').join('')+
+      '<small id="pendingCount" role="status"></small><button class="primary">提交诊断并查看解析</button></form><div id="feedbackBox" tabindex="-1">'+
       (rec(view).answers?reveal('上次诊断与推荐练习',quizFeedback(n)):'')+'</div>'+
       head('本章训练','chapter-'+n,'原数学教材')+list(rows.filter(r=>r.n===n&&r.k>0));
   }
@@ -214,7 +255,7 @@ const Course=(()=>{
       grading();
   }
   function project(p){
-    const checks=rec(view).checks||[];
+    const checks=latest(rec(view),'checks')||[];
     return '<small class="sim">教学模拟 · 请把实际测量和题设数据分开</small><div class="questionBody">'+fmt(p.brief)+'</div>'+
       box('需要交付什么',steps(p.steps))+
       draft('运行前的预判','哪些结果会支持你的判断？什么情况下一定不能发布？')+
@@ -228,11 +269,12 @@ const Course=(()=>{
       reveal('对照参考报告与决策理由',steps(p.solution),'answer')+grading();
   }
   function interview(c){
-    const fields=['draft','more','note'];
+    const fields=['draft','more','note'],t=rec(view);
+    const round=Math.max(latest(t,'round')||0,fields.findLastIndex(k=>latest(t,k)));
     return '<p class="scenario">先用一分钟口述，再记录要点。后两轮会追问你的假设和证据。</p>'+
-      c.interview.map(([q,a],i)=>'<section class="round" '+(i?'hidden':'')+' id="round'+i+'"><small>第 '+(i+1)+' 轮 / 3</small><h2>'+esc(q)+'</h2>'+
+      c.interview.map(([q,a],i)=>'<section class="round" '+(i>round?'hidden':'')+' id="round'+i+'"><small>第 '+(i+1)+' 轮 / 3</small><h2>'+esc(q)+'</h2>'+
         draft('我的回答','结论、理由、例子和边界条件',fields[i])+reveal('查看回答要点',fmt(a),'answer')+
-        (i<2?control('round'+(i+1),'继续追问 →','primary'):grading())+'</section>').join('');
+        (i<2?(i<round?'':control('round'+(i+1),'继续追问 →','primary')):grading())+'</section>').join('');
   }
   function grading(){
     return '<section class="grade"><h2>这次能独立完成吗？</h2><p>对照解析后自评。选择后，按本机日期安排下一次复习。</p><div class="ratings">'+
@@ -242,6 +284,9 @@ const Course=(()=>{
   function updateGrade(){
     if(!$('grading'))return;
     const {log=[],at}=rec(view);
+    for(const b of reading.querySelectorAll('.ratings [data-act]')){
+      b.setAttribute('aria-pressed',String(!!at&&!due(view)&&b.dataset.act==='rate'+rank(view)));
+    }
     $('grading').innerHTML=(at?'<p>'+(due(view)?'本次已到期':'下次复习 · '+date(at))+'　'+control('cancel','取消计划','plain')+'</p>':'')+
       (log.length?reveal('自评记录 · 最近 '+log.length+' 次',log.slice().reverse().map(([t,g])=>'<p>'+new Date(t).toLocaleString('zh-CN')+'　'+ratings[g]+'</p>').join('')):'');
   }
@@ -270,7 +315,8 @@ const Course=(()=>{
       ['请独立验证下面的问题。先写出前提、手算预期和可证伪条件，再用最小可运行示例、边界输入与反例交叉核对。避免仅用同一实现做期望值。报告复现命令和实际运行结果，未执行的明确标注。',c.tasks[k-1][2],c.tasks[k-1][7]].join('\n\n');
   }
   function report(n){
-    const c=lesson(n),p=c.project,r=rec(idFor(n,7));
+    const c=lesson(n),p=c.project,t=rec(idFor(n,7));
+    const r=Object.fromEntries(['draft','more','note','checks'].map(k=>[k,latest(t,k)]));
     const md=['# 第 '+n+' 章 · '+c.title,'## 模拟任务',p.brief,'## 预判',r.draft||'未填写','## 实验记录',r.more||'未测量','## 逐项验收',
       '以下含题设参考值，勾选仅表示已自行核对。实测数据见实验记录。',
       p.checks.map((x,i)=>'- ['+(r.checks?.[i]?'x':' ')+'] '+x).join('\n'),'## 评审追问',p.review[0],'## 决策与边界',r.note||'未填写'].join('\n\n');
@@ -278,13 +324,27 @@ const Course=(()=>{
     a.href=URL.createObjectURL(new Blob([md],{type:'text/markdown;charset=utf-8'}));
     a.download='LLM-实战报告-'+num(n)+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
   }
+  function countPicks(){
+    const el=$('pendingCount');
+    if(!el)return;
+    const count=rec(view).pending?.filter(x=>x>=0).length||0;
+    el.textContent=count?'已选 '+count+' / 3　·　'+(volatile?'仅在本页暂存':'已保存，待提交'):'';
+  }
+  function syncChecks(){
+    const checks=latest(rec(view),'checks')||[];
+    for(const el of reading.querySelectorAll('[data-check]'))el.checked=!!checks[Number(el.dataset.check)];
+    countChecks();
+  }
   function countChecks(){
     if($('countChecks'))$('countChecks').textContent='已核验 '+reading.querySelectorAll('[data-check]:checked').length+' / 4';
   }
   async function handleClick(e){
     const b=e.target.closest('[data-act]'),r=current();if(!b||!r)return;
     const act=b.dataset.act,t=rec(r.id);
-    if(act==='star'){
+    if(act==='wrap'){
+      const linear=b.parentElement.classList.toggle('linear');
+      b.textContent=linear?'恢复自动换行':'按原行显示';
+    }else if(act==='star'){
       b.setAttribute('aria-pressed',String(!t.star));b.textContent=t.star?'☆ 收藏':'★ 已收藏';save({star:!t.star});
     }else if(act==='download')report(r.n);
     else if(act==='copy'){
@@ -296,18 +356,27 @@ const Course=(()=>{
         b.replaceWith(el);el.focus();el.select();status('请手动复制选中的文字。');
       }
     }else if(act.startsWith('round')){
+      save(t=>({round:Math.max(+act.slice(-1),latest(t,'round')||0),roundAt:Date.now(),cycle:cycle(t)}));
       $(act).hidden=false;$(act).scrollIntoView({block:'start'});$(act).querySelector('textarea').focus({preventScroll:true});b.hidden=true;
     }else if(act==='cancel'){
-      save({at:0});updateGrade();
+      const expired=due(r.id);
+      save({at:0});
+      if(expired)draw(false);
+      else updateGrade();
+      status('已取消复习计划，自评记录已保留。');
     }else if(act.startsWith('rate')){
       const g=+act.slice(-1),now=Date.now(),d=new Date(now);
       d.setDate(d.getDate()+intervals[g]);d.setHours(0,0,0,0);
-      const log=[...t.log||[]];
-      if(b.parentElement.dataset.rated)log.pop();
-      log.push([now,g]);
-      b.parentElement.dataset.rated='yes';
-      for(const btn of b.parentElement.children)btn.setAttribute('aria-pressed',String(btn===b));
-      save({log:log.slice(-30),at:d.getTime()});updateGrade();
+      save(item=>{
+        const log=[...item.log||[]];
+        // Only replace a rating made on this page in the same session and calendar day.
+        const last=log.at(-1)?.[0];
+        if(last&&last===Number(b.parentElement.dataset.rated)&&new Date(last).toDateString()===new Date(now).toDateString())log.pop();
+        log.push([now,g]);
+        return {cycle:cycle(item),log:log.slice(-30),at:d.getTime()};
+      });
+      b.parentElement.dataset.rated=String(now);
+      updateGrade();
       const tab=reading.querySelector('.stageNav .current');tab.textContent='✓ '+stages[r.k];
       reading.querySelector('.sheet .kicker').textContent=stages[r.k];
     }
@@ -315,29 +384,52 @@ const Course=(()=>{
   function mount(){
     if($('scope')){filters();return}
     if(!current())return;
-    const {n,k,id}=current(),shell=reading.querySelector('.course');
-    save({},true);countChecks();updateGrade();
+    const {n,k}=current(),shell=reading.querySelector('.course');
+    save({},true);countChecks();countPicks();updateGrade();
     shell.onclick=handleClick;
     shell.oninput=e=>{
       const el=e.target;
-      if(el.dataset.field)save({[el.dataset.field]:el.value,[el.dataset.field+'At']:Date.now()});
-      if(el.hasAttribute('data-check')){save({checks:Array.from(reading.querySelectorAll('[data-check]'),x=>x.checked)});countChecks()}
+      if(el.dataset.field){
+        save(t=>({[el.dataset.field]:el.value,[el.dataset.field+'At']:Date.now(),cycle:cycle(t)}));
+        const hint=el.parentElement?.querySelector('.saveHint');
+        if(hint)hint.textContent=volatile?'保存失败，请先复制':'已保存在本机';
+      }else if(el.hasAttribute('data-check')){
+        save(t=>{
+          const checks=Array.from({length:4},(_,i)=>!!latest(t,'checks')?.[i]);
+          checks[Number(el.dataset.check)]=el.checked;
+          return {checks,checksAt:Date.now(),cycle:cycle(t)};
+        });
+        syncChecks();
+      }else if(k===0&&el.type==='radio'){
+        save(t=>{
+          const pending=t.pending?[...t.pending]:[0,1,2].map(i=>Number(el.form.elements['q'+i].value||-1));
+          pending[Number(el.name.slice(1))]=Number(el.value);
+          return {pending,pendingAt:Date.now()};
+        });
+        countPicks();
+        if(rec(view).answers)$('feedbackBox').innerHTML=reveal('上次诊断与推荐练习',quizFeedback(n));
+      }
     };
     if(k===0)$('diagnose').onsubmit=e=>{
       e.preventDefault();
       const data=new FormData(e.target);
-      save({answers:[0,1,2].map(i=>Number(data.get('q'+i)))});
+      save({answers:[0,1,2].map(i=>Number(data.get('q'+i))),pending:undefined,pendingAt:undefined});
+      countPicks();
       $('feedbackBox').innerHTML=quizFeedback(n);$('feedbackBox').focus();$('feedbackBox').scrollIntoView({block:'start'});
       reading.querySelector('.stageNav .current').textContent='✓ 入章诊断';
     };
     const nav=reading.querySelector('.stageNav'),active=nav.querySelector('.current');
     nav.scrollLeft=active.offsetLeft-(nav.clientWidth-active.offsetWidth)/2;
-    if(due(id))for(const el of reading.querySelectorAll('textarea[data-field]')){
-      if(!el.value||rec(id)[el.dataset.field+'At']>=rec(id).at)continue;
-      const prev=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('p');
-      summary.textContent='上次作答';body.textContent=el.value;body.className='written';prev.append(summary,body);
-      el.parentElement.after(prev);el.value='';
-    }
+    // Also handles taps in WebKit where the summary may not receive focus.
+    shell.addEventListener?.('click',e=>{
+      const title=e.target.closest('details.reveal > summary');
+      if(!title||typeof requestAnimationFrame!=='function')return;
+      requestAnimationFrame(()=>{
+        if(!title.isConnected||!title.parentElement.open)return;
+        const top=title.getBoundingClientRect().top;
+        if(top>innerHeight*.58||top<document.querySelector('.top').offsetHeight)title.scrollIntoView({block:'start'});
+      });
+    });
   }
   return {sideLinks:links,banner,mine,load,remote,render,mount,index};
 })();

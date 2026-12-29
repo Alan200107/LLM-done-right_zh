@@ -237,11 +237,22 @@ const Study=(()=>{
   function training(raw){
     const items={};
     const date=t=>Number.isSafeInteger(t)&&t>0&&t<8640000000000000?t:0;
+    const pick=a=>Number.isInteger(a)&&a>=0&&a<5?a:-1;
     for(const [id,r] of Object.entries(raw?.items||{})){
-      if(!isWork(id)||!r||typeof r!=='object')continue;
+      if(!isWork(id)||!r||typeof r!=='object'||Array.isArray(r))continue;
       const t=items[id]={time:date(r.time),star:r.star===true,at:date(r.at)};
-      if(Array.isArray(r.answers))t.answers=r.answers.slice(0,3).map(a=>Number.isInteger(a)&&a>=0&&a<5?a:-1);
-      if(Array.isArray(r.checks))t.checks=r.checks.slice(0,4).map(a=>a===true);
+      if(date(r.cycle))t.cycle=r.cycle;
+      if(Array.isArray(r.answers))t.answers=r.answers.slice(0,3).map(pick);
+      // Keep unfinished choices separate from the last graded diagnostic.
+      if(Array.isArray(r.pending)){
+        const choices=[0,1,2].map(i=>pick(r.pending[i]));
+        if(choices.some(a=>a!==-1)){t.pending=choices;t.pendingAt=date(r.pendingAt)}
+      }
+      if(Array.isArray(r.checks)){
+        t.checks=r.checks.slice(0,4).map(a=>a===true);
+        t.checksAt=date(r.checksAt);
+      }
+      if(r.round===1||r.round===2){t.round=r.round;t.roundAt=date(r.roundAt)}
       for(const k of ['draft','more','note'])if(typeof r[k]==='string'){
         t[k]=r[k].slice(0,6000);t[k+'At']=date(r[k+'At']);
       }

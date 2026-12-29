@@ -174,7 +174,9 @@ function symbols(){
 function menu(open){
  drawer.classList.toggle('open',open);$('shade').hidden=!open;document.querySelector('.menu').setAttribute('aria-expanded',String(open));document.body.classList.toggle('menu-open',open)
 }
+let drawnDay;
 function draw(top=true){
+ drawnDay=new Date().toDateString();
  loadState();if(top)menu(false);
  view=location.hash.slice(1)||'today';
  Course.load(state);
@@ -207,20 +209,59 @@ addEventListener('keydown',e=>{
  if(e.key==='Escape')menu(false);
  if(!$('lookup').open&&Study.shortcut(e)){e.preventDefault();$('find').click()}
 });
-addEventListener('hashchange',()=>draw());addEventListener('pageshow',e=>{if(e.persisted){stale=true;refreshRecords()}});
+// Keep the list cursor on this history entry only. A fresh visit via a
+// different link should still open at the top and use the requested filters.
+const listControls=()=>['scope','pickChapter','kw'].map($);
+document.addEventListener('click',e=>{
+ if(e.defaultPrevented||e.button>0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+ const a=e.target.closest?.('a');
+ if(!a)return;
+ if(a.matches('.skip')){
+  e.preventDefault();menu(false);window.scrollTo(0,0);reading.focus({preventScroll:true});return;
+ }
+ if(!a.matches('#entries .problemLink'))return;
+ const cursor={view,hash:a.hash,top:a.getBoundingClientRect().top,
+  index:Array.from(reading.querySelectorAll('#entries .problemLink')).indexOf(a),
+  filters:listControls().map(el=>el.value)};
+ try{history.replaceState({...history.state,workList:cursor},'')}catch{}
+});
+addEventListener('hashchange',()=>{
+ draw();
+ const cursor=history.state?.workList;
+ if(!cursor||cursor.view!==view||!$('entries'))return;
+ const controls=listControls();
+ if(controls.some((el,i)=>el.value!==cursor.filters[i])){
+  controls.forEach((el,i)=>el.value=cursor.filters[i]);
+  controls[0].dispatchEvent(new Event('input'));
+ }
+ const links=Array.from(reading.querySelectorAll('#entries .problemLink'));
+ // Completed reviews can disappear or move when sorted by due date.
+ const target=links.find(a=>a.hash===cursor.hash)||links[Math.min(cursor.index,links.length-1)];
+ if(!target){controls[0].focus();return}
+ target.focus({preventScroll:true});
+ const top=Math.max(document.querySelector('.top').offsetHeight+4,Math.min(cursor.top,window.innerHeight-target.offsetHeight-4));
+ window.scrollTo(0,window.scrollY+target.getBoundingClientRect().top-top);
+});
 let stale=false;
 // A background save can change the resume link or move a bookmark. Keep focus
 // on the same control, including repeated chapter links in separate sections.
 function rememberPanel(panel){
- const open=Array.from(panel.querySelectorAll('details'),el=>el.open);
+ // A saved draft or a new rating can insert a disclosure before a solution.
+ // Never transfer its state by position, or reopen a newly hidden old draft.
+ const work=panel===reading&&Study.isWork(view);
+ const details=()=>panel.querySelectorAll(work?'details.reveal:not(.previous)':'details');
+ const label=summary=>[summary.closest('.round')?.id,summary.textContent].join(':');
+ const id=(el,i)=>work?label(el.querySelector('summary')):i;
+ const open=new Map(Array.from(details(),(el,i)=>[id(el,i),el.open]));
  const active=document.activeElement,scroll=panel.scrollTop;
  const inside=panel.contains(active);
  const peers=()=>Array.from(panel.querySelectorAll('a,summary')).filter(el=>
    el.tagName===active.tagName&&el.className===active.className&&
+   (!work||el.tagName!=='SUMMARY'||label(el)===label(active))&&
    (el.matches('.primary,.continue')||el.hash===active.hash));
  const idx=inside&&!active.id?peers().indexOf(active):-1;
  return ()=>{
-   panel.querySelectorAll('details').forEach((el,i)=>{if(i<open.length)el.open=open[i]});
+   details().forEach((el,i)=>{const k=id(el,i);if(open.has(k))el.open=open.get(k)});
    panel.scrollTop=scroll;
    if(!inside||active.isConnected)return;
    const target=active.id?$(active.id):peers()[idx];
@@ -228,7 +269,18 @@ function rememberPanel(panel){
  };
 }
 function refreshRecords(){
- if(!stale||document.hidden||$('lookup').open)return;
+ const today=new Date().toDateString(),newDay=drawnDay!==today;
+ if((!stale&&!newDay)||document.hidden||$('lookup').open)return;
+ drawnDay=today;
+ if(newDay&&Study.isWork(view)){
+  loadState();
+  const at=state.training?.items?.[view]?.at;
+  if(at>0&&at<=Date.now()){
+   // An overnight review starts with the solution and old work hidden.
+   stale=false;draw(false);return;
+  }
+  if(!stale)return;
+ }
  stale=false;
  const restore=[$('chapterlist'),$('progress'),reading].map(rememberPanel);
  const guess=$('guess')?.value,choice=$('chooseChapter')?.value;
@@ -242,6 +294,8 @@ function refreshRecords(){
  for(const apply of restore)apply();
 }
 addEventListener('storage',e=>{if(e.key===key||e.key===null){stale=true;refreshRecords()}});
+addEventListener('pageshow',e=>{if(e.persisted)stale=true;refreshRecords()});
+addEventListener('focus',refreshRecords);
 document.addEventListener('visibilitychange',refreshRecords);
 $('lookup').addEventListener('close',refreshRecords);
 draw(false);
