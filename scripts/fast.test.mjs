@@ -44,3 +44,26 @@ test('Existing browser scripts and project entry pages still link to fast route'
   assert.match(text('projects/index.html'),/fast.html#lab/);
   for (const key of Object.keys(units)) assert.ok(text('projects/fast.html').includes('id="'+key+'"'));
 });
+
+test('The optional fortnight schedule reuses all existing slots once with unchanged minutes', () => {
+  const html = text('projects/fast.html');
+  const agenda = html.split('<details id="two-weeks">')[1].split('</details>')[0];
+  const core = [...units.warmup,...units.lessons];
+  const minutes = new Map(core.map(([id,m]) => [id,m]));
+  const scheduled = [];
+  for (const [,ids,duration] of agenda.matchAll(/data-units="([^"]+)"><dt>[^<]*· (\d+) 分/g)) {
+    const day = ids.split(' ');
+    scheduled.push(...day);
+    assert.equal(day.reduce((n,id) => n+minutes.get(id),0), +duration);
+    assert.ok(+duration<=90);
+  }
+  assert.deepEqual(scheduled,core.map(([id])=>id));
+  const labs = [...agenda.matchAll(/data-lab="([^"]+)"><dt>[^<]*· (\d+) 分/g)];
+  assert.deepEqual(labs.map(m=>m[1]),['decoder','coding']);
+  for (const [,group,duration] of labs) assert.equal(total(units[group]), +duration);
+  const anchors = [...agenda.matchAll(/href="https:\/\/alan200107\.github\.io\/([^"]+)"/g)].map(m=>m[1]);
+  const wanted = (book,ids)=>ids.map(id=>book+'-done-right_zh/#'+id);
+  assert.deepEqual(anchors.sort(),[...wanted('quantitative-finance',['fast','quick','s4.1','factors2','train']),
+                                   ...wanted('operations-research',['fast','ch05-s12','cC-s7'])].sort());
+  assert.doesNotMatch(agenda,/<input|<textarea/);
+});

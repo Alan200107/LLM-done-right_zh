@@ -7,11 +7,11 @@
   <title>数学研究者快速路线 · LLM 数学原理</title>
   <link rel="icon" href="../assets/icon.svg">
   <link rel="stylesheet" href="lab.css">
-  <link rel="stylesheet" href="fast.css?v=audit1">
+  <link rel="stylesheet" href="fast.css?v=weeks1">
   <link rel="stylesheet" href="../assets/theme.css">
   <script src="../assets/theme.js"></script>
   <script defer src="fast-data.js"></script>
-  <script defer src="fast.js?v=audit1"></script>
+  <script defer src="fast.js?v=weeks1"></script>
 </head>
 <body>
 <header><div class="wrap"><a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">LLM 数学原理</a><a href="../index.html#plan">全书精编</a><button data-theme-switch>切换主题</button></div></header>
@@ -28,6 +28,7 @@
   <p class="tag">选学　/　每次 20–30 分钟</p>
   <h1>数学研究者快速路线</h1>
   <p class="lead">用一张纸推导，用几十行代码检验。最后要能关掉答案，指出模型在哪一步会错，自己写出能抓住它的测试。</p>
+  <div class="actions weekLinks"><a href="#entry">第一天 · 先做 20 分钟 →</a><a href="#two-weeks">两周启动路线与跨书练习 ↓</a></div>
   <div class="paths">
     <a href="#gpt"><small>A · 生成模型基础 / 9 个单元</small><b>3.5 小时 · 微型 GPT　↓</b><small>从输入错位到贪心生成</small></a>
     <a href="#lab"><small>B · 首错研究 / 10 个单元</small><b>4 小时 · 推导审核　↓</b><small>从真值表到分类和重排</small></a>
@@ -48,6 +49,38 @@
   <p class="call"><b>每次都按同一顺序。</b> 先关答案，独立写出结果。再改一项假设，预测哪里会变。最后核对，合上解析，用 60 秒讲清条件、推导和反例。讲不清的单元先不勾选。</p>
   <noscript>请启用 JavaScript 载入各单元，也可直接打开下方的学生版说明。</noscript>
 </section>
+<details id="two-weeks">
+  <summary>数学研究者两周启动路线 · 选用已有练习</summary>
+  <p>以 LLM 推理研究为目标，先做 8 小时共同练习，再选第二个周末的 B。想先练生成模型可改选 A。两项都做时，在上方选“A + B”。表中工作日每次不超过 90 分钟，未排满的日子可留给调试。</p>
+  <h3>第一周 · 写出预测，再让代码出一次错</h3>
+  <dl class="agenda">
+    <div data-units="entry loss python"><dt>周一 · 70 分</dt><dd><a href="#entry">闭卷诊断 20</a> ＋ <a href="#loss">损失 25</a> ＋ <a href="#python">Python 25</a>。只剩 20 分钟就先做诊断。</dd></div>
+    <div data-units="mask mask-test rope cache"><dt>周二 · 90 分</dt><dd><a href="#mask">掩码与泄漏 45</a> ＋ <a href="#rope">位置与缓存 45</a>。只改未来输入，核对前缀。</dd></div>
+    <div data-units="residual norm step batch"><dt>周四 · 90 分</dt><dd><a href="#residual">残差与归一化 45</a> ＋ <a href="#step">步长与微批 45</a>。手算一次更新。</dd></div>
+    <div class="long" data-lab="decoder"><dt>周末 A · 210 分</dt><dd><a href="#gpt">做微型 GPT</a>。先写错位和掩码，再跑 CPU 训练、生成与泄漏测试。只做 B 可留空。</dd></div>
+  </dl>
+  <h3>第二周 · 用同一批样本核对结论</h3>
+  <dl class="agenda">
+    <div data-units="groups leak bt identify"><dt>周一 · 90 分</dt><dd><a href="#groups">分组与泄漏 45</a> ＋ <a href="#bt">偏好比较 45</a>。写出哪两组数据不能直接比较。</dd></div>
+    <div data-units="votes witness select pairs"><dt>周二 · 90 分</dt><dd><a href="#votes">投票与反例 45</a> ＋ <a href="#select">候选上限 25</a> ＋ <a href="#orderExercise">同题配对 20</a>。区分换顺序和模型改进。</dd></div>
+    <div data-units="repair speak"><dt>周五 · 50 分</dt><dd><a href="#repair">排错 30</a> ＋ <a href="#speak">口述 20</a>。保留一条修复前失败、修复后通过的测试。</dd></div>
+    <div class="long" data-lab="coding"><dt>周末 B · 240 分</dt><dd><a href="#lab">做首错定位</a>。交一个真值反例、批处理函数和同池比较。只做 A 可留空。</dd></div>
+  </dl>
+  <p class="meta">共同练习 250 + 230 = 480 分钟。加 A 共 11.5 小时，加 B 共 12 小时，都做共 15.5 小时。已含各自调试，安装、补课和超时另计。复用原勾选，不新增教材任务。</p>
+
+  <h3>Quant 并行选练 · 另加 3.5 小时</h3>
+  <p>兼顾 Quant 求职时，从<a href="https://alan200107.github.io/quantitative-finance-done-right_zh/#fast" target="_blank" rel="noopener">量化快线</a>只取以下三段。第一周周三用 90 分钟做<a href="https://alan200107.github.io/quantitative-finance-done-right_zh/#quick" target="_blank" rel="noopener">四笔机会</a>的纸稿和快照，周五再用 90 分钟核账、造反例、验收。第二周周三用 30 分钟做<a href="https://alan200107.github.io/quantitative-finance-done-right_zh/#s4.1" target="_blank" rel="noopener">同日配对</a>。选 B 加这三段共 15.5 小时。</p>
+
+  <h3>跨书免修 · 先在另一道题上过关</h3>
+  <p>独立交一个小程序或一页证明 → 故意改坏一个条件，确认检查能抓住 → 收起答案解释为什么会错 → 独立通过下一本书的对应题。四步都完成才跳过重复理论，保留各书特有的工程实操。</p>
+  <ul class="transfer">
+    <li><b>配对与时点。</b> 从同题比较换到同资产、同预测日、同标签区间。打乱一列再比较差值方差。四笔机会里只改迟到版本，早期快照应不变，后期名单应变。</li>
+    <li><b>数值条件。</b> 从归一化分母转到<a href="https://alan200107.github.io/quantitative-finance-done-right_zh/#factors2" target="_blank" rel="noopener">HAC 标准误的排错</a>。已有回归实现时取其中 10 分钟，把近共线的两列改成完全相同，区分病态与秩亏。</li>
+    <li><b>CPU 训练。</b> 通过微型 GPT 不免除<a href="https://alan200107.github.io/quantitative-finance-done-right_zh/#train" target="_blank" rel="noopener">逐折训练</a>。逐折只用当时已成熟标签。改动第 656 日后才成熟的标签，核对前两折预测不变。完整任务另计 3 小时。</li>
+    <li><b>OR 只按需选。</b> 从<a href="https://alan200107.github.io/operations-research-done-right_zh/#fast" target="_blank" rel="noopener">运筹诊断</a>定位起点。练独立验解，可做<a href="https://alan200107.github.io/operations-research-done-right_zh/#ch05-s12" target="_blank" rel="noopener">组合优化的末尾 15 分钟</a>，自己写 gap 并核对 8 例。练证据时点，可选<a href="https://alan200107.github.io/operations-research-done-right_zh/#cC-s7" target="_blank" rel="noopener">同日志调度回放</a>，用 1 小时验证只改事后真实长度不会改变首次派工。</li>
+  </ul>
+  <p class="meta">迁移清单中的额外练习按需另计。跨书链接另开页面，三本书分别保存进度，不互相代勾。</p>
+</details>
 <section id="start">
   <p class="tag">00　/　70 分钟</p><h2>先诊断，熟悉的基础免修</h2>
   <p>三项诊断都能独立回答，直接跳过第 0 章。某项卡住，只回看对应的小节，换一个数重算。免修不会自动标记原章已读。</p>

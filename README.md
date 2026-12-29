@@ -10,6 +10,8 @@
 
 [数学研究者快速路线](https://alan200107.github.io/LLM-done-right_zh/projects/fast.html) · [微型 GPT 基础](projects/tiny-gpt/) · [首错研究实操](projects/first-lab/)
 
+[两周启动路线与跨书练习](https://alan200107.github.io/LLM-done-right_zh/projects/fast.html#two-weeks)复用现有单元。[第一天先做 20 分钟](https://alan200107.github.io/LLM-done-right_zh/projects/fast.html#entry)。以 LLM 研究为主时选 12 小时路线，Quant 可并行选练 3.5 小时，OR 按需验证某项技能。
+
 从 20 分钟闭卷诊断开始，熟悉的基础可跳过。用 8 小时练第 5、6、7、9、11、19、23、25 章，再任选一路。A 为 3.5 小时的微型 GPT，手写因果注意力与生成。B 为 4 小时的首错研究，手写真值检查、批处理和分类训练。两项都做预计 15.5 小时。共同练习和每项实操各含 30 分钟调试。安装、补基础、超时返工与完整版项目另计。原 80 小时全书计划保持不变。
 
 快线顶部可以单独导出 v1 JSON，在另一设备合并勾选。不会覆盖未选路线、原书笔记、书签和复习记录。没有自动云同步。

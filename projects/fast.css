@@ -27,3 +27,24 @@ article:has(input:checked) label{color:var(--green);font-weight:600}
   article p{font-size:15px}
   nav a{padding-block:12px}
 }
+.weekLinks{gap:6px 25px}
+.weekLinks a{display:inline-flex;align-items:center;min-height:42px;font-weight:600}
+#two-weeks{scroll-margin-top:22px;border-block:1px solid var(--line);margin-top:18px}
+#two-weeks>summary{font-size:17px;padding:16px 0}
+#two-weeks[open]{padding-bottom:20px}
+#two-weeks p:not(.meta),.agenda,.transfer{font-size:15px}
+#two-weeks h3{line-height:1.55}
+.agenda{margin:10px 0 14px}
+.agenda>div{display:grid;grid-template-columns:125px minmax(0,1fr);border-top:1px solid var(--line);padding:10px 8px}
+.agenda dt{font-weight:600;color:var(--muted)}
+.agenda dd{margin:0}
+.agenda .long{background:var(--tint);border-radius:5px}
+.agenda .long dt{color:var(--green)}
+.transfer{margin:13px 0}
+.transfer li{margin-bottom:9px}
+@media(max-width:540px){
+  .agenda>div{display:block;padding:12px 6px}
+  .agenda dt{margin-bottom:5px;font-size:14px}
+  .weekLinks{gap:4px 14px}
+  #two-weeks>summary{font-size:16px}
+}

@@ -83,7 +83,7 @@
   }
   function jump() {
     const id = location.hash.slice(1);
-    if (['pairExercise','orderExercise'].includes(id) && $(id)) $(id).open = true;
+    if (['pairExercise','orderExercise','two-weeks'].includes(id) && $(id)) $(id).open = true;
     const desired = id === 'gpt' ? 'gpt' : id === 'lab' ? 'proof' : slots.find(s=>s.id===id)?.route;
     if (desired && track.value !== 'both' && track.value !== desired) choose(desired);
     if (id) $(id)?.scrollIntoView();
@@ -142,5 +142,10 @@
   });
   addEventListener('pageshow', event => { if (event.persisted) refresh(); });
   addEventListener('hashchange', jump);
+  // A second click after collapsing the current fragment emits no hashchange.
+  document.addEventListener('click', event => {
+    const a = event.target.closest('a[href^="#"]');
+    if (a && a.hash === location.hash && !event.defaultPrevented && !event.metaKey && !event.ctrlKey) jump();
+  });
   jump();
 })();
