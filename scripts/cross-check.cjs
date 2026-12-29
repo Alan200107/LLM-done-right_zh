@@ -8,7 +8,7 @@ const expected = new Map([
   ['quantitative-finance#s4.1', /同一天能少错多少/],
   ['quantitative-finance#factors2', /同一组残差/],
   ['quantitative-finance#train', /逐折训练与同成本比较/],
-  ['operations-research#fast', /从能证明的那一步开始/],
+  ['operations-research#fast', /首日诊断 20 分钟/],
   ['operations-research#ch05-s12', /动手实验/],
   ['operations-research#cC-s7', /用相同日志回放四种策略/]
 ]);
@@ -32,6 +32,18 @@ async function verify([label,engine,options]) {
     await action(p.locator('#entry label'));
     await action(p.locator('.weekLinks a[href="#two-weeks"]'));
     await p.locator('#two-weeks[open] .agenda').first().waitFor();
+    const tasks=p.locator('#two-weeks [data-units] a');
+    assert.equal(await tasks.count(),21);
+    for(const link of await tasks.all()){
+      const hash=await link.getAttribute('href');
+      await action(link);
+      await p.waitForFunction(h=>{
+        const card=document.querySelector('article'+h);
+        return location.hash===h && card && card.getBoundingClientRect().top>=-2 &&
+          card.getBoundingClientRect().top<innerHeight;
+      },hash);
+      assert.equal(await p.locator('article'+hash+' details[open]').count(),0);
+    }
     for(const id of ['gpt','lab']){
       await action(p.locator('#two-weeks a[href="#'+id+'"]'));
       await p.locator('#'+id+' h2').waitFor();
@@ -72,7 +84,7 @@ async function verify([label,engine,options]) {
     }
     assert.equal(seen.size,expected.size);
     assert(await p.locator('#entry input').isChecked());
-    console.log(label, '两周入口、两个周末、8 个跨书链接和已有勾选全部通过');
+    console.log(label, '两周入口、21 个单元、两个周末、8 个跨书链接和已有勾选全部通过');
   } finally { await b.close(); }
 }
 (async()=>{
