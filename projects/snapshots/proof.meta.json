@@ -1,0 +1,18 @@
+{
+  "task": "proof",
+  "model": "qwen3:8b",
+  "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+  "version": "0.40.25",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 80,
+    "num_ctx": 4096
+  },
+  "think": false,
+  "reverse": false,
+  "rows": 72,
+  "inputs": {
+    "dev.jsonl": "f2ef967d3a764825a7a9004cda6750c0f65aeb5cdf58e7b0d537a1a61c5a02b2"
+  }
+}

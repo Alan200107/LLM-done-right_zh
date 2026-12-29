@@ -1,0 +1,127 @@
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (tag, text) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  };
+  const chains = pilot.logic.cases, queries = pilot.search.cases;
+  const choices = [...document.querySelectorAll('[data-step]')];
+  const verdict = step => step ? '第 ' + step + ' 步' : '全对';
+  let current = 0;
+
+  function showChain(i) {
+    current = (i + chains.length) % chains.length;
+    const row = chains[current];
+    $('position').textContent = '题 ' + (1 + Math.floor(current / 4)) + '/18 · 链 ' + (current % 4 + 1) + '/4';
+    $('formula').replaceChildren(...[row.question, ...row.steps].map((line, k) => {
+      const li = el('li', '');
+      li.append(el('span', k ? '步骤 ' + k : '原式'), el('span', line));
+      return li;
+    }));
+    $('explain').hidden = true;
+    for (const button of choices) button.setAttribute('aria-pressed', 'false');
+  }
+  function mark(step) {
+    const row = chains[current], error = row.first_error;
+    for (const button of choices) button.setAttribute('aria-pressed', String(+button.dataset.step === step));
+    const box = $('explain');
+    box.hidden = false;
+    const heading = (step === error ? '答对了。' : '再看相邻两行。') + (error ? '首错在' + verdict(error) + '。' : '三步都等价。');
+    box.replaceChildren(el('strong', heading));
+    if (error) {
+      $('formula').children[error].classList.add('bad');
+      const witness = Object.entries(row.witness).map(([k,v]) => k + '=' + v).join('，');
+      box.append(el('p', '令 ' + witness + '，从原式到末式的真值依次为 ' + row.values.join(' → ') +
+        '。第 ' + error + ' 步把 ' + row.values[error - 1] + ' 变成了 ' + row.values[error] +
+        '，这个反例足以推翻等价性。' + (row.final_ok ? '穷举所有赋值可见，末式又与原式等价。只看答案就会漏掉错误。' : '穷举结果还表明，末式与原式不等价。')));
+    } else {
+      const count = 2 ** new Set(row.question.match(/[A-Z]/g)).size;
+      box.append(el('p', '共有 ' + count + ' 种赋值。每种赋值下，四行公式的真值都相同，因而每个相邻变换都成立。'));
+    }
+    box.append(el('p', '字符分类器判断为' + verdict(row.predicted[0]) + '，整链有效分 ' + row.scores[0].toFixed(3) +
+      '。Qwen3 判断为' + verdict(row.predicted[1]) + '，整链有效分 ' + row.scores[1].toFixed(2) + '。'));
+  }
+  $('prev').onclick = () => showChain(current - 1);
+  $('next').onclick = () => showChain(current + 1);
+  for (const button of choices) button.onclick = () => mark(+button.dataset.step);
+  showChain(0);
+
+  function simulate() {
+    const cut = +$('cut').value, rule = $('tie').value;
+    $('cutValue').value = cut.toFixed(2);
+    $('decision').replaceChildren();
+    const fmt = n => Number(n.toFixed(2));
+    for (const [j, label] of ['字符分类器', 'Qwen3'].entries()) {
+      let correct = 0, rejected = 0;
+      for (let i = 0; i < chains.length; i += 4) {
+        const group = chains.slice(i, i + 4);
+        const best = Math.max(...group.map(x => x.scores[j]));
+        const tied = group.filter(x => x.scores[j] === best);
+        if (best < cut || (rule === 'reject' && tied.length > 1)) rejected++;
+        else if (rule === 'random') correct += tied.filter(x => !x.first_error).length / tied.length;
+        else correct += Number(!tied[0].first_error);
+      }
+      $('decision').append(el('p', label + '　交对 ' + fmt(correct) + '　交错 ' + fmt(chains.length / 4 - rejected - correct) + '　拒答 ' + rejected));
+    }
+  }
+  $('cut').oninput = $('tie').onchange = simulate;
+  simulate();
+
+  function chapter([n,i,title]) {
+    const a = el('a', n + '.' + i + '　' + title);
+    a.href = '../index.html#unit-' + n + '-read-' + i;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  }
+  function retrieve() {
+    const hits = liveSearch($('question').value, 3);
+    $('hits').replaceChildren(...hits.map(({n,i,title,text,score}) => {
+      const li = el('li', '');
+      li.append(chapter([n,i,title]), el('small', '　' + score.toFixed(2)),
+                el('p', text.length > 108 ? text.slice(0,108) + '…' : text));
+      return li;
+    }));
+    if (!hits.length) $('hits').append(el('li', '没有匹配的词。试试“投票”“交叉熵”或“KV 缓存”。'));
+  }
+  $('lookup').onsubmit = e => { e.preventDefault(); retrieve(); };
+  retrieve();
+  const link = id => chapter(pilot.search.lookup[id]);
+  const methods = {bm25:'BM25', rerank:'线性重排', submission:'Qwen3', reverse:'倒序输入'};
+  function displayQuery(i) {
+    const row = queries[i];
+    $('stem').textContent = row.text;
+    $('evidence').tBodies[0].replaceChildren(...Object.entries(methods).map(([key, name]) => {
+      const tr = el('tr', ''), cell = el('td', '');
+      cell.append(link(row.first[key]));
+      tr.append(el('td', name), cell, el('td', row.ranks[key] ?? '>20'));
+      return tr;
+    }));
+    $('reference').replaceChildren('题目关联的参考节　', link(row.positive));
+    $('change').textContent = (row.first.submission === row.first.reverse ? '调换顺序后首选相同。' : '只颠倒五段材料的展示顺序，模型就改选了另一节。') +
+      (row.ranks.bm25 === null ? '参考节未进前二十，需先改召回。' : row.ranks.bm25 > 5 ? '参考节未进前五，Qwen3 没看到它。' : '打开首选与参考节，核对哪些句子能直接支撑解法。');
+  }
+  for (const [i, q] of queries.entries()) $('case').add(new Option('题 ' + (i+1) + ' · 第 ' + q.chapter + ' 章', String(i)));
+  $('case').value = '10';
+  $('case').onchange = () => displayQuery(+$('case').value);
+  displayQuery(10);
+  for (const button of document.querySelectorAll('.copy')) {
+    const original = button.textContent;
+    button.onclick = async () => {
+      const source = button.previousElementSibling;
+      try {
+        await navigator.clipboard.writeText(source.textContent);
+        button.textContent = '已复制';
+      } catch {
+        const range = document.createRange(), selection = getSelection();
+        range.selectNodeContents(source);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = '已选中，请手动复制';
+      }
+      setTimeout(() => {button.textContent = original;}, 3000);
+    };
+  }
+})();

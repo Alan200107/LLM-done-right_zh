@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f9faf7">
+  <title>算法项目实验室 · LLM 数学原理</title>
+  <meta name="description" content="审计逻辑推导，检索中文证据。逐题查看模型输出，复算开发集结果，设计独立对照实验。">
+  <link rel="icon" href="../assets/icon.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <script src="../assets/theme.js"></script>
+  <script defer src="pilot.js"></script>
+  <script defer src="docs.js"></script>
+  <script defer src="live.js"></script>
+  <script defer src="lab.js"></script>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="../index.html#jobs"><img src="../assets/icon.svg" alt="" width="28" height="28">LLM 数学原理</a>
+  <a href="https://github.com/Alan200107/LLM-done-right_zh/tree/main/projects">GitHub ↗</a>
+  <button data-theme-switch>切换主题</button>
+</div></header>
+<div class="wrap grid">
+<nav aria-label="项目导航">
+  <a href="#intro"><i>00</i>怎么选</a>
+  <a href="#proof"><i>01</i>首错定位</a>
+  <a href="#search"><i>02</i>证据检索</a>
+  <a href="#deliver"><i>03</i>复现与交付</a>
+</nav>
+<main>
+<section id="intro">
+  <p class="tag">企业实战　/　独立项目</p>
+  <h1>算法项目实验室</h1>
+  <p class="lead">模型写出了四份解答，哪一份能交给学生？学生追问依据时，哪一段教材足以支持这一步？</p>
+  <div class="paths">
+    <a href="#proof"><small>01　推理评测 · 后训练数据</small><b>找出推导中最早的错误　↓</b><small>建议先做　约 25–35 小时</small></a>
+    <a href="#search"><small>02　搜索排序 · 检索增强生成</small><b>为解题找到可核对的证据　↓</b><small>第二个项目　约 18–25 小时</small></a>
+  </div>
+  <p class="meta">时间为完成个人最小实验的估计，另计于精编教材的 80 小时之外。以下是开发集试跑。模型结果来自本地 Qwen3 8B，网页回放无需模型或账号。</p>
+  <noscript>交互与本地检索需启用 JavaScript。页面下方提供代码、结果和离线复现步骤。</noscript>
+</section>
+<section id="proof">
+  <p class="tag">项目 01　/　主项目</p>
+  <h2>答案对了，过程就能交付吗？</h2>
+  <p>假设你为数学助教设计审核器。系统每题收到四条解答，只能展示一条，必要时可以拒答。先把问题缩小到命题逻辑的等价变换，每一步都能用真值表独立复核。</p>
+  <div class="actions"><a href="../index.html#unit-19">19 偏好比较</a><a href="../index.html#unit-23">23 投票与验证器</a><a href="../index.html#unit-25">25 配对评估</a><a href="https://github.com/Alan200107/LLM-done-right_zh/tree/main/projects/proof-check">代码与数据协议 ↗</a></div>
+  <div class="demo">
+    <div class="toggle"><b id="position"></b><button id="prev">上一条</button><button id="next">下一条</button></div>
+    <h3>从哪一步开始，不再与上一步等价？</h3>
+    <p class="meta">~ 表示非，&amp; 表示且，| 表示或。先算非，再算且，最后算或。</p>
+    <ol id="formula" aria-live="polite"></ol>
+    <div class="choices" role="group" aria-label="选择首个错误">
+      <button data-step="1">第 1 步</button><button data-step="2">第 2 步</button><button data-step="3">第 3 步</button><button data-step="0">全对</button>
+    </div>
+    <div id="explain" aria-live="polite" hidden></div>
+  </div>
+  <h3>查错更准，怎么少选对了一题？</h3>
+  <p>合成开发集共 18 题，每题 4 条三步推导。72 条中只有 21 条全对，另有 30 条虽然末式正确，中间却有错误。先让模型独立诊断每条链，再根据整条链的有效性分数选出一条。</p>
+  <table aria-label="开发集首错与选优成绩">
+    <thead><tr><th>方法</th><th>首错或全对<br>判对数</th><th>交对</th><th>交错</th><th>拒答</th></tr></thead>
+    <tbody>
+    <tr><td>取第一条</td><td>—</td><td>4</td><td>14</td><td>0</td></tr>
+    <tr><td>末式投票</td><td>—</td><td>5</td><td>13</td><td>0</td></tr>
+    <tr><td>字符分类器</td><td>33 / 72</td><td>9</td><td>9</td><td>0</td></tr>
+    <tr><td>Qwen3 8B</td><td>46 / 72</td><td>8</td><td>10</td><td>0</td></tr>
+    <tr><td>真值表检查</td><td>定义标签</td><td>15</td><td>0</td><td>3</td></tr>
+    </tbody>
+  </table>
+  <p class="meta">末式按字符串投票。并列均取靠前的一条。真值表给出这批候选能达到的上限，三题没有任何正确候选。字符分类器仅用训练集的 144 条链学习符号变化。</p>
+  <div class="demo">
+    <h3>只改并列处理和拒答阈值</h3>
+    <div class="toggle"><label for="tie">最高分并列时</label><select id="tie"><option value="first">选最前一条</option><option value="random">等概率抽取，显示期望</option><option value="reject">整题拒答</option></select></div>
+    <label for="cut">最低有效分　<output id="cutValue" for="cut">0.00</output></label>
+    <input id="cut" type="range" min="0" max="1" step="0.01" value="0">
+    <div id="decision" aria-live="polite"></div>
+    <p class="meta">若两条并列且仅一条有效，均匀抽取贡献 0.5 道期望正确数。分数取自快照，分类器保留六位小数。两个模型的分数未经统一校准。</p>
+  </div>
+  <p class="call">Qwen3 有 15 题最高分并列，其中 10 题好坏混在一起。若只改为并列均匀抽取，交对数的期望从 8 变成 9⅓，分类器仍为 9。仅凭这批题，不能判定谁更会选答案。</p>
+  <details><summary>接下来由你完成的实验</summary>
+    <ol>
+      <li>先手查 12 条链，按“过程错但结论对”“末式也错”“全对”各取 4 条。写出反例或穷举依据，对照检查器。</li>
+      <li>把人造错误换成模型真实解答。先用 20 道开发题，让固定生成器每题独立采样 4 条化为否定范式的推导。提前规定格式失败、重复和未达目标的计分方式。</li>
+      <li>冻结候选后，比较投票、直接评分和逐步检查。只用开发集选阈值，再用新模板的 100 道保留题报告交对率、交错率、拒答率及配对差值。按模板分组，别把同一道题的四份答案当成四个独立样本。</li>
+    </ol>
+    <p>在这个小逻辑域里，直接用精确检查器最可靠。训练价值在于生成可核实的监督信号，测出模型的判断失误。若研究自然语言迁移，可另看 <a href="https://arxiv.org/abs/2412.06559">ProcessBench</a> 的人工首错标注任务，分开报告结果。</p>
+  </details>
+  <details><summary>把第一项编码任务交给 Codex</summary>
+    <pre class="codePrompt">请读 projects/proof-check 的协议。另建扩展目录，先写测试，再实现否定范式的结构检查和批量评分。将“相邻等价”“末式达到目标”“无法解析”分列。用一条先错后对、一个重复原式、一个未完成改写和一组全坏候选测试。保留失败分母，不读取 test、金标签文件或网页预测。只跑训练和开发样例，交付命令、差异和仍需我决定的假设。</pre>
+    <button class="copy">复制任务</button>
+  </details>
+</section>
+<section id="search">
+  <p class="tag">项目 02　/　搜索与排序</p>
+  <h2>搜到相似的话，够解这道题吗？</h2>
+  <p>做一个中文技术文档检索器。先让它把读者带回能核对公式与假设的小节。最关键的判断是，缺少那一段，读者还缺哪一步才能解题？</p>
+  <div class="actions"><a href="../index.html#unit-3">03 分词</a><a href="../index.html#unit-19">19 配对损失</a><a href="../index.html#unit-24">24 检索增强生成</a><a href="../index.html#unit-25">25 统计评估</a><a href="https://github.com/Alan200107/LLM-done-right_zh/tree/main/projects/math-search">代码与数据协议 ↗</a></div>
+  <div class="demo">
+    <h3><label for="question">试搜 168 节精编正文</label></h3>
+    <form id="lookup"><input type="search" id="question" required maxlength="1500" value="为什么多个答案投票有时不如一个？"><button>检索</button></form>
+    <p class="meta">浏览器本地运行 BM25，查询不上传。分数只反映词项匹配强弱，不代表证据充分。</p>
+    <ol id="hits" aria-live="polite"></ol>
+  </div>
+  <h3>同一批材料，顺序能影响判断吗？</h3>
+  <p>取 168 道教材练习的题干，按章拆分，题目对应的正文小节暂作参考答案。用 120 道训练题构造 600 对正负例，训练线性重排器。另请 Qwen3 从打乱的 BM25 前五名中选一段置顶，然后倒序展示，重新选择。</p>
+  <div class="demo">
+    <div class="toggle"><b>开发集回放</b><label for="case">选择题目</label><select id="case"></select></div>
+    <p id="stem"></p>
+    <table id="evidence" aria-label="各方案首选及参考小节排名"><thead><tr><th>方案</th><th>排第一的小节</th><th>参考节<br>排名</th></tr></thead><tbody></tbody></table>
+    <p id="reference"></p><p id="change" class="meta" aria-live="polite"></p>
+  </div>
+  <table aria-label="开发集检索结果">
+    <thead><tr><th>方法</th><th>排第一</th><th>进前五</th><th>MRR@10</th></tr></thead>
+    <tbody>
+      <tr><td>BM25</td><td>10 / 24</td><td>17 / 24</td><td>0.534</td></tr>
+      <tr><td>线性重排</td><td>10 / 24</td><td>17 / 24</td><td>0.543</td></tr>
+      <tr><td>Qwen3</td><td>13 / 24</td><td>17 / 24</td><td>0.602</td></tr>
+      <tr><td>Qwen3 倒序</td><td>12 / 24</td><td>17 / 24</td><td>0.579</td></tr>
+    </tbody>
+  </table>
+  <p class="meta">MRR@10 对每题取参考小节排名的倒数，未进前十记零，再求平均。线性重排可调整前二十名，Qwen3 只移动前五名中的一段，两者可调整范围和计算成本不同。</p>
+  <p class="call">倒序后 7 题换了首选。还有 3 题的参考节从未进入前二十，给重排器再多时间也选不到。参考节只是来源标签，其他段落也可能充分解答，必须人工核查。</p>
+  <details><summary>接下来由你完成的实验</summary>
+    <ol>
+      <li>独立写 60 个读者问题，涵盖口语改写、容易混淆的相邻概念、带公式的问题和书中缺少证据的问题。20 条调试，40 条封存，后者预留 8 条无答案。</li>
+      <li>把各方法前五名合并、去重、随机展示，隐藏来源和名次。按无关、部分支持、独立足够分三级标注。另做全文复核，避免把所有方法都漏掉的段落当成不存在。</li>
+      <li>保持特征、训练量和候选池一致，对比随机负例、难负例和清洗后的难负例。报告可回答题的排序质量、无答案时的误推荐率及单题延迟。参考 <a href="https://arxiv.org/abs/2010.08191">RocketQA</a> 对难负例去噪的讨论。</li>
+    </ol>
+  </details>
+  <details><summary>把第一项编码任务交给 Codex</summary>
+    <pre class="codePrompt">请读 projects/math-search，新增独立的盲标导出工具。先只用开发章，合并各模型前五名，按文档去重，以固定种子打乱。标注文件只含匿名 ID、题干、段落、0/1/2 空白标签和理由字段。对应表另存。写测试检查无章节号、无分数、无原始顺序、无遗漏和可逆映射。不得替我填标签，不改快照。列出两个最需要人工判断的歧义案例。</pre>
+    <button class="copy">复制任务</button>
+  </details>
+</section>
+<section id="deliver">
+  <p class="tag">复现与交付</p>
+  <h2>从一次试跑到自己的作品</h2>
+  <p>在仓库根目录用 Python 3.10 以上版本运行下方命令。它重新训练两个轻量基线，核对输入并读取保存的模型预测，离线复算页面结果。不会调用付费服务，也不会在保留集上评分。</p>
+  <pre>python3 -B projects/replay.py</pre>
+  <button class="copy">复制命令</button>
+  <p><strong>交给 Codex</strong>　实现、单元测试、批量运行、画图和重现错误。</p>
+  <p><strong>自己负责</strong>　定义成功、独立标注、锁定基线与评价方式。挑一例具体解释模型为什么错、哪项实验能验证你的猜想，以及收益是否值得成本。</p>
+  <p>交付一份可复现报告，至少有一个独立对照、一张保留集结果表、三个失败案例和一个暂缓上线的理由。开发集数字只供练习，写入简历时标明你亲自完成的工作与实际样本量。</p>
+  <div class="actions"><a href="https://github.com/Alan200107/LLM-done-right_zh/tree/main/projects">完整实验计划与运行命令 ↗</a><a href="https://github.com/Alan200107/LLM-done-right_zh/blob/main/projects/REPORT.md">实验报告与中英文简历模板 ↗</a></div>
+</section>
+</main>
+</div>
+<footer><div class="wrap"><a href="../index.html#jobs">← 返回企业实战</a><a href="#intro">回到项目选择 ↑</a></div></footer>
+</body>
+</html>

@@ -41,6 +41,7 @@ const Course=(()=>{
   const fmt=s=>s.split('```').map((x,i)=>i%2?codeBlock(x):'<span class="written">'+esc(x.trim())+'</span>').join('');
   const steps=a=>'<ol class="steps">'+a.map(t=>'<li>'+fmt(t)+'</li>').join('')+'</ol>';
   const route=(id,label,cls='')=>'<a class="'+cls+'" href="#'+id+'">'+label+'</a>';
+  const projectLab=()=>'<a class="planJump" href="'+(typeof root==='string'?root:'')+'projects/index.html">算法项目实验室　·　推理首错定位与中文证据检索　→</a>';
   const jump=(n,k,...a)=>route(idFor(n,k),...a);
   const box=(title,body,cls='')=>'<section class="box '+cls+'"><h2>'+title+'</h2>'+body+'</section>';
   const control=(action,t,cls='outline')=>'<button type="button" class="'+cls+'" data-act="'+action+'">'+t+'</button>';
@@ -158,6 +159,7 @@ const Course=(()=>{
       (last&&last!==next?route(last.id,'<small>上次打开 · '+num(last.n)+' '+stages[last.k]+'</small>　'+esc(last.t)+' ↗','lastTask'):'')+
       resume()+
       '<nav class="fast">'+[['bank','算法题库','168 组主问题与变式'],['jobs','企业实战','28 项任务 · 3 个项目'],['mock','模拟面试','逐轮追问与反馈'],['drills','我的复习','错题、收藏与计划']].map(([id,t,d])=>route(id,'<b>'+t+' ↗</b><small>'+d+'</small>')).join('')+'</nav>'+
+      projectLab()+
       (dueNow.length?'<div class="heading"><h2>到期复习</h2>'+drillLink(0,'查看全部 →')+'</div>'+list(dueNow.slice(0,3)):'')+
       head('原版训练 · '+Study.core.length+' 章主线','routes','教材与先修关系')+
       '<p class="subline">这里保留原版主线和选读分组。按全部 28 章连续学习，请用'+route('plan','全书精编')+'。</p>'+
@@ -185,6 +187,7 @@ const Course=(()=>{
     const bank=view==='bank',review=view==='drills';
     const pools=bank?['全部题型',...stages.slice(1,7)]:review?['到期','需要再练','收藏','已计划','有草稿','全部记录']:['全部项目',...portfolios.map(p=>p[0])];
     return heading('算法岗位训练　/　'+route('today','今日学习'),tabs[view],notes[view])+
+      (view==='jobs'?projectLab():'')+
       (view==='jobs'?'<div class="portfolio">'+portfolios.map(([t,d,ns],i)=>'<button data-pick="'+(i+1)+'"><small>项目 '+num(i+1)+' · 主线 '+ns.filter(n=>!Study.optional(n)).length+' 章'+(ns.some(Study.optional)?' / 选读 '+ns.filter(Study.optional).length+' 章':'')+'</small><b>'+t+'</b><span>'+d+'</span></button>').join('')+'</div>':'')+
       (review?'<div class="workLinks">'+route('bookmarks','原教材收藏与到期复习 ↗')+readTo('backup','导入与导出')+'</div>'+
         reveal('分项自评 · 哪类题还需要练？','<p>只统计最近一次自评。进度条显示各类训练中能独立完成或举一反三的章数，未自评单列。</p><div id="skills">'+skills()+'</div>'):

@@ -1,0 +1,20 @@
+{
+  "task": "search",
+  "model": "qwen3:8b",
+  "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+  "version": "0.40.25",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_predict": 80,
+    "num_ctx": 4096
+  },
+  "think": false,
+  "reverse": true,
+  "rows": 24,
+  "inputs": {
+    "queries.jsonl": "c38349f4f4e633841ad5a843a564466d16710fc1ffbc2aac96f5cc69d9738379",
+    "corpus.jsonl": "1a4cf0f105c3d4d937a23755a3487d5e16c72162444cc17083005f69602695c8",
+    "bm25.jsonl": "3c0296c45051b61dd34d31e3b2f824ff1f26a3ce9a4dcdd2d89928c380c5c1df"
+  }
+}
