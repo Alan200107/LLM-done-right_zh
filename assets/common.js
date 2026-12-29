@@ -261,16 +261,18 @@ const Study=(()=>{
   const unique=(a,b)=>[...new Set([...a,...b])];
   // Stage 0 is the diagnostic, 1–6 are individual exercises, 7–8 project/interview.
   const isWork=id=>typeof id==='string'&&/^work-([1-9]|1\d|2[0-8])-[0-8]$/.test(id);
-  const basicRoute=id=>/^chapter-0(?:-(?:[1-9]|1[0-2]))?$/.test(id);
-  const planRoute=id=>basicRoute(id)||id==='plan'||/^unit-([1-9]|1\d|2[0-8])(-(diagnose|read|proof|papers|math|applied|others|project|quiz|exit))?$/.test(id);
+  const validBasic=id=>/^[1-9]\d*$/.test(id)&&Number(id)<=foundations.length;
+  const basicRoute=id=>id==='chapter-0'||(typeof id==='string'&&id.startsWith('chapter-0-')&&validBasic(id.slice(10)));
+  const planRoute=id=>basicRoute(id)||id==='plan'||/^unit-([1-9]|1\d|2[0-8])(-(diagnose|read(?:-[1-6])?|proof|papers|math|applied|others|project|quiz|exit))?$/.test(id);
   const trainRoute=id=>isWork(id)||planRoute(id)||['today','bank','jobs','mock','drills'].includes(id);
   // Store each checkbox and draft independently. A later uncheck also survives import.
   function planLog(raw){
     const data={};
     for(const [id,item] of Object.entries(raw||{})){
       const match=/^([1-9]|1\d|2[0-8])-(diagnose|read|proof|papers|math|applied|others|project|quiz|exit|minutes|report|note)$/.exec(id)
-        ||/^(0-(?:[1-9]|1[0-2]))-(read|note)$/.exec(id);
-      if(!match||!Number.isSafeInteger(item?.t)||item.t<=0||item.t>=8640000000000000)continue;
+        ||/^(0-\d+)-(read|note)$/.exec(id);
+      if(!match||(id.startsWith('0-')&&!validBasic(match[1].slice(2))))continue;
+      if(!Number.isSafeInteger(item?.t)||item.t<=0||item.t>=8640000000000000)continue;
       const field=match[2],v=item.v;
       if(field==='minutes'){
         if(v!==null&&!(Number.isInteger(v)&&v>=0&&v<=1440))continue;

@@ -13,7 +13,8 @@ const Plan=(()=>{
   const timeFor=(n,k)=>steps.find(s=>s[0]===k)[1]+(k==='proof'&&deep.has(n)?10:0);
   const units=compactBook.map(d=>({...d,minutes:steps.reduce((m,[k])=>m+timeFor(d.n,k),0)}));
   const index=units.flatMap(d=>[
-    ...d.sections.map((text,i)=>({n:d.n,type:'精编',title:catalog[d.n-1].labs[i][1],dest:'unit-'+d.n+'-read',meta:text})),
+    {n:d.n,type:'先修推导',title:d.bridgeTitle,dest:'unit-'+d.n+'-read',meta:d.bridge},
+    ...d.sections.map((text,i)=>({n:d.n,type:'精编',title:catalog[d.n-1].labs[i][1],dest:'unit-'+d.n+'-read-'+(i+1),meta:text})),
     {n:d.n,type:'核心推导',title:d.proofTitle,dest:'unit-'+d.n+'-proof',meta:d.proof.join(' ')},
     {n:d.n,type:'精编实战',title:d.goal,dest:'unit-'+d.n+'-project',meta:d.project}
   ]);
@@ -144,9 +145,12 @@ const Plan=(()=>{
   function content(d,k){
     const {n}=d,c=C[n],lesson=problems[n-1];
     switch(k){
-      case 'read':return '<p class="planLead">'+esc(d.primer)+'</p>'+d.sections.map((x,i)=>
-        '<h4>'+esc(c.labs[i][0])+'　'+esc(c.labs[i][1])+'</h4><p>'+esc(x)+'</p>'+
-        entry('case',i,'例解 · '+c.eg[i][1])).join('')+
+      case 'read':return '<p class="planLead">'+esc(d.primer)+'</p>'+
+        '<div class="mathBridge"><b>'+esc(d.bridgeTitle)+'</b><p>'+esc(d.bridge)+'</p></div>'+
+        d.sections.map((x,i)=>
+        '<div class="unitLesson" id="step-read-'+(i+1)+'" tabindex="-1"><h4>'+esc(c.labs[i][0])+'　'+esc(c.labs[i][1])+'</h4><p>'+esc(x)+'</p>'+
+        source(n,'read-'+(i+1),'c'+n+'p'+c.starts[i],'原书第 '+c.starts[i]+'–'+((c.starts[i+1]||c.paper)-1)+' 页 · 完整讲解 ↗','fullLesson')+
+        entry('case',i,'例解 · '+c.eg[i][1])+'</div>').join('')+
         c.eg.slice(6).map((e,i)=>entry('case',i+6,'延伸例解 · '+e[1])).join('');
       case 'diagnose':return work(d,0);
       case 'proof':return '<p><b>'+esc(d.proofTitle)+'</b></p><p class="planTip">先读条件并尝试推导，再逐步核对。</p>'+
@@ -193,9 +197,15 @@ const Plan=(()=>{
   const hasRead=b=>!!get('0-'+b.id,'read');
   const basicsCount=()=>foundations.filter(hasRead).length+' / '+foundations.length+' 节已读';
   const prep=()=>basicLink(0,'第 0 章 · 数学基础　｜　'+basicsCount()+'，按需查阅，不计入全书用时 →','planJump');
-  const prereqs=n=>details('本章用到的数学基础','<div class="planPages">'+
-    foundations.filter(b=>b.links.includes(n)).map(b=>basicLink(b.id,'0.'+b.id+'　'+esc(b.title)+(hasRead(b)?'　✓':''))).join('')+
-    basicLink(0,'查看第 0 章全部小节 →')+'</div>','planGuide');
+  function prereqs(n){
+    const ids=units[n-1].basics;
+    const items=xs=>'<div class="planPages">'+xs.map(b=>basicLink(b.id,'0.'+b.id+'　'+esc(b.title)+(hasRead(b)?'　✓':''))).join('')+'</div>';
+    const other=foundations.filter(b=>b.links.includes(n)&&!ids.includes(b.id));
+    return details('本章用到的数学基础','<p>优先查这几节，已掌握可以直接继续。</p>'+
+      items(ids.map(i=>foundations[i-1]))+
+      (other.length?details('其他相关基础（'+other.length+' 节）',items(other)):'')+
+      basicLink(0,'查看第 0 章全部小节 →','fullLesson'),'planGuide');
+  }
   const activeUnit=()=>Study.basicRoute(view)?{n:'0-'+view.split('-')[2]}:units[Number(view.split('-')[1])-1];
   const saveStatus=()=>'<span id="planStatus" role="status">'+(volatile?'保存失败，请先复制笔记。':'进度与笔记保存在本机')+'</span>';
   function basicMenu(){
@@ -207,7 +217,7 @@ const Plan=(()=>{
       '<section class="planNow"><div><small>'+basicsCount()+'</small><h2>'+(b?'0.'+b.id+'　'+esc(b.title):'数学基础已读完')+'</h2></div>'+
       (b?basicLink(b.id,recent?'接着读 →':'开始阅读 →','primary'):link('plan','全书精编 →','primary'))+'</section>'+
       '<div class="baseShortcuts">'+link('plan','返回全书精编')+unitLink(1,'直接读第 1 章 →')+'</div>'+
-      ['数学语言与概率','随机变量与线性代数','微积分、优化与统计'].map((name,j)=>
+      ['数学语言与概率','随机变量与线性代数','微积分、优化与统计','概率极限、误差界与信息量','对称性、矩阵分析与高斯模型'].map((name,j)=>
         '<section class="planPart"><h2>'+name+'</h2>'+foundations.slice(4*j,4*j+4).map(x=>
           basicLink(x.id,'<span>0.'+x.id+'</span><div><b>'+esc(x.title)+'</b><small>'+esc(x.ask.replaceAll('$',''))+'</small></div><small>'+(hasRead(x)?'✓ 已读':get('0-'+x.id,'note')?'有草稿':'阅读 →')+'</small>','unitPlanRow'+(x===b?' upcoming':''))).join('')+'</section>').join('')+
       '<p class="planTip">'+readTo('backup','备份进度与笔记 →')+'</p></div>';
@@ -337,7 +347,7 @@ const Plan=(()=>{
     page.onclick=e=>{
       const a=e.target.closest('a');
       if(a?.closest('.stepMenu')&&a.hash===location.hash){focus();return}
-      const step=a?.closest('.planStep');
+      const step=a?.closest('.unitLesson,.planStep');
       if(!step||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
       // Back returns to the exercise that was opened, even after a previous direct link.
       try{history.replaceState(history.state,'','#unit-'+d.n+'-'+step.id.slice(5))}catch{}
@@ -345,7 +355,7 @@ const Plan=(()=>{
   }
   function focus(){
     if(Study.basicRoute(view))return;
-    const k=view.split('-')[2];
+    const k=view.split('-').slice(2).join('-');
     if(!k)return;
     const el=$('step-'+k);
     el.focus({preventScroll:true});el.scrollIntoView({block:'start'});

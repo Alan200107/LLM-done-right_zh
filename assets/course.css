@@ -274,6 +274,11 @@
 .stepBody h4{font-size:18px;line-height:1.55;margin:27px 0 9px}
 .planLead,.planProof{background:var(--tint);border-radius:9px;padding:16px 20px}
 .planProof{padding-left:40px}
+.mathBridge{margin:18px 0 24px;border-left:3px solid var(--green);padding:2px 0 2px 16px;overflow-wrap:anywhere}
+.mathBridge b{color:var(--green);display:block;margin-bottom:6px}
+.fullLesson{display:inline-block;padding-block:10px;min-height:44px;font-size:14px}
+.unitLesson{scroll-margin-top:calc(var(--top) + 14px)}
+.planProof,.stepBody p{overflow-wrap:anywhere}
 .stepBody ol li+li{margin-top:8px}
 .stepBody ol li::marker{color:var(--green);font-weight:650}
 .planItem{border-bottom:1px solid var(--line)}

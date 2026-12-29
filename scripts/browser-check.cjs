@@ -296,7 +296,7 @@ async function test([label,engine,options],desktopBackup){
     await click('.basics .planAnswer:last-of-type summary');
     assert.equal(await page.locator('.basics .planAnswer[open]').count(),2);
     await click('#baseRead');
-    assert.match(await get('#baseCount').innerText(),/1 \/ 12/);
+    assert.match(await get('#baseCount').innerText(),/1 \/ 20/);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await go('plan');
     assert.match(await get('.planNow').innerText(),/0 \/ 28/);
@@ -325,6 +325,11 @@ async function test([label,engine,options],desktopBackup){
     assert.equal(await get('#plan-note').inputValue(),'先写清可见集合。');
     assert.equal(await page.locator('.planAnswer[open]').count(),0);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await click('#step-read-3 .fullLesson');
+    await page.waitForFunction(()=>active===5&&page===11&&!navLock);
+    await click('#backToMap');
+    await page.waitForFunction(()=>document.activeElement?.id==='step-read-3');
+    assert.equal(await get('#plan-note').inputValue(),'先写清可见集合。');
     await click('#step-math a.planTask');
     await get('.questionBody').waitFor();
     await page.goBack();
@@ -337,10 +342,10 @@ async function test([label,engine,options],desktopBackup){
     assert.equal(await page.locator('.planProof li:visible').count(),4);
     await click('#step-proof details:last-of-type summary');
     await click('#step-proof .planPages a');
-    await page.locator('#p3 .planRead').waitFor();
-    await click('#p3 .planRead a');
-    await page.waitForFunction(()=>active===5&&page===4&&!navLock);
-    await click('#p8 .planRead a:last-child');
+    await page.locator('#p11 .planRead').waitFor();
+    await click('#p11 .planRead a');
+    await page.waitForFunction(()=>active===5&&page===12&&!navLock);
+    await click('#p13 .planRead a:last-child');
     await get('#step-proof').waitFor();
     assert.equal(new URL(page.url()).hash,'#unit-5-proof');
     assert.equal(await get('#plan-report').inputValue(),'未来项不能进入分母。');
@@ -359,7 +364,7 @@ async function test([label,engine,options],desktopBackup){
     await second.locator('.basics .baseMath math').first().waitFor();
     assert(await second.locator('#baseRead').isChecked());
     assert.equal(await second.locator('#plan-note').inputValue(),'分母要包括误报。');
-    assert.match(await second.locator('#baseCount').innerText(),/2 \/ 12/);
+    assert.match(await second.locator('#baseCount').innerText(),/2 \/ 20/);
     await second.goto(new URL('learn/index.zh.html#unit-5',base).href);
     assert.equal(await second.locator('#plan-minutes').inputValue(),'138');
     assert.equal(await second.locator('#plan-report').inputValue(),'未来项不能进入分母。');

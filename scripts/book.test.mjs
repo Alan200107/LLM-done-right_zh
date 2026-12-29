@@ -97,7 +97,7 @@ test('chapter zero has standalone math lessons, links and notes outside the plan
   const {run,study}=context();
   for(const file of ['problems','plan','basics'])run(read('assets/'+file+'.js'));
   run("const C=[null,...catalog],heading=()=>'',readTo=()=>'';Plan.load({})");
-  assert.equal((run("Plan.render('chapter-0')").match(/class="unitPlanRow/g)||[]).length,12);
+  assert.equal((run("Plan.render('chapter-0')").match(/class="unitPlanRow/g)||[]).length,20);
   const related=new Set();
   for(const x of run('foundations')){
     const route='chapter-0-'+x.id;
@@ -114,14 +114,17 @@ test('chapter zero has standalone math lessons, links and notes outside the plan
   }
   assert.equal(related.size,28);
   assert.ok(study.results(['贝叶斯','条件概率']).some(r=>r.dest==='chapter-0-4'));
-  for(const id of ['chapter-0-13','chapter-0-0','chapter-00','chapter-0-1-read'])assert.equal(study.trainRoute(id),false);
+  for(const id of ['chapter-0-21','chapter-0-0','chapter-00','chapter-0-01','chapter-0-1-read'])assert.equal(study.trainRoute(id),false);
   run("Plan.load({plan:{'5-diagnose':{v:true,t:1},'5-minutes':{v:138,t:2},'0-4-read':{v:true,t:3},'0-4-note':{v:'<x>',t:4},'0-4-minutes':{v:100,t:5}}})");
   const plan=run("Plan.render('plan')");
   assert.match(plan,/0 \/ 28 章已完成/);
-  assert.match(plan,/1 \/ 12 节已读/);
+  assert.match(plan,/1 \/ 20 节已读/);
   assert.match(plan,/预计余量 8 小时 22 分/);
   assert.match(plan,/href="#unit-5-read"/);
   assert.match(run("Plan.render('chapter-0-4')"),/&lt;x&gt;/);
+  run("Plan.load({plan:{'0-20-read':{v:true,t:20},'0-20-note':{v:'方差未变',t:21}}})");
+  assert.match(run("Plan.render('chapter-0-20')"),/方差未变/);
+  assert.match(run("Plan.render('plan')"),/href="#unit-1"/);
   assert.equal(study.planLog({'0-4-minutes':{v:10,t:6}})['0-4-minutes'],undefined);
 });
 test('compact text covers 28 chapters and 168 sections in 72 hours plus 8 hours of reserve',()=>{
@@ -142,6 +145,13 @@ test('compact text covers 28 chapters and 168 sections in 72 hours plus 8 hours 
     assert.doesNotMatch(html,/NaN 分钟|undefined|<details[^>]* open/);
     assert.equal((html.match(/class="planTask"/g)||[]).length,7);
     const c=run('catalog['+(d.n-1)+']');
+    assert.ok(html.includes('class="mathBridge"'));
+    assert.ok(html.includes(run('Study.esc')(d.bridge)));
+    for(const [j,p] of c.starts.entries()){
+      assert.ok(html.includes('#c'+d.n+'p'+p+'"'));
+      assert.ok(html.includes('id="step-read-'+(j+1)+'"'));
+      assert.ok(run("Study.trainRoute('"+route+"-read-"+(j+1)+"')"));
+    }
     assert.deepEqual(c.planPages,d.pages);
     for(const p of d.pages)assert.ok(html.includes('#c'+d.n+'p'+p+'"'));
     for(const k of [0,d.math,d.applied])assert.ok(html.includes('href="#work-'+d.n+'-'+k+'"'));
@@ -150,7 +160,7 @@ test('compact text covers 28 chapters and 168 sections in 72 hours plus 8 hours 
     minutes+=t;
   }
   assert.deepEqual([minutes,cases,papers],[4320,198,95]);
-  for(const invalid of ['unit-0','unit-29','unit-4-foo'])assert.equal(run("Study.trainRoute('"+invalid+"')"),false);
+  for(const invalid of ['unit-0','unit-29','unit-4-foo','unit-4-read-7','unit-4-proof-1'])assert.equal(run("Study.trainRoute('"+invalid+"')"),false);
   assert.equal((run("Plan.render('plan')").match(/class="unitPlanRow/g)||[]).length,28);
   run("Plan.load({plan:{'8-diagnose':{v:true,t:42},'8-minutes':{v:180,t:44}}})");
   assert.match(run("Plan.render('plan')"),/href="#unit-8-read"/);

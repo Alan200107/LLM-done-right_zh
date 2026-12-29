@@ -186,7 +186,7 @@ assert.equal(template.split('<!--PAPERS-->').length,2);
 // Keep chapter zero outside the numbered volumes and their persistent IDs.
 const foundations=JSON.parse(read('foundations.json'));
 const formulas=new Set(),covered=new Set();
-assert.equal(foundations.length,12);
+assert.equal(foundations.length,20);
 for(const [i,b] of foundations.entries()){
   const where='基础 0.'+(i+1);
   assert.equal(b.id,i+1,where);
@@ -260,13 +260,15 @@ for(const [i,d] of compactBook.entries()){
   assert.equal(d.n,i+1,label);
   assert.equal(d.sections.length,catalog[i].labs.length,label+' 精讲');
   assert.equal(d.proof.length,4,label+' 推导');
+  assert([2,3].includes(d.basics.length)&&new Set(d.basics).size===d.basics.length&&
+    d.basics.every(id=>Number.isInteger(id)&&foundations[id-1]?.links.includes(d.n)),label+' 基础导读');
   for(const s of [...d.sections,...d.proof])assert(typeof s==='string'&&s.trim(),label);
-  for(const k of ['goal','primer','proofTitle','project','check','exit','answer']){
+  for(const k of ['goal','primer','bridgeTitle','bridge','proofTitle','project','check','exit','answer']){
     assert(typeof d[k]==='string'&&d[k].trim(),label+' 缺少 '+k);
   }
   assert([1,2,3,4].includes(d.math)&&[5,6].includes(d.applied),label+' 训练题');
   assert([3,4].includes(d.pages.length)&&d.pages.every((p,j)=>valid(d.n,p)&&
-    p>(d.pages[j-1]||0)&&p<catalog[d.n-1].q),label+' 精读页');
+    p>(d.pages[j-1]||0)&&p<catalog[d.n-1].paper),label+' 精读页');
 }
 out.set('assets/problems.js','const problems='+json(lessons)+';\nconst compactBook='+json(compactBook)+';\n');
 const index=versioned(read('index.html'));
