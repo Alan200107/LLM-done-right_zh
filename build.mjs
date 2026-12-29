@@ -54,6 +54,8 @@ const stats={pages:0,sections:0,cases:0,tests:0,references:0,partial:0,math:0};
 const template=read('templates/read.html'),baseIds=new Set();
 for(const m of template.matchAll(/\sid="([^"]+)"/g))unique(baseIds,m[1],'模板');
 const shards=groups.map(()=>({}));
+const compactBook=JSON.parse(read('compact-book.json'));
+assert.equal(compactBook.length,28);
 const catalog=chapters.map(c=>{
   const {n,name,need,question,starts,labs,q,paper,topic,bridge,focus,story}=c;
   const pages=c.ps.map(p=>p[0]),ids=new Set(baseIds);
@@ -120,10 +122,8 @@ const catalog=chapters.map(c=>{
     unique(all,'s'+n+'-'+i,n);
   });
   const tests=[];
-  if(c.hints){
-    assert(Array.isArray(c.hints)&&c.hints.length===12&&c.hints.every(x=>typeof x==='string'&&x.trim()),n+' 习题提示');
-    assert.equal(new Set(c.hints).size,12,n+' 习题提示重复');
-  }
+  assert(Array.isArray(c.hints)&&c.hints.length===12&&c.hints.every(x=>typeof x==='string'&&x.trim()),n+' 习题提示');
+  assert.equal(new Set(c.hints).size,12,n+' 习题提示重复');
   for(let j=0;j<9;j++){
     const b=c.ps[q-1+j][4];
     const questions=j<3,blocks=[...b.matchAll(/<h4>(\d+)[　 ]+([^]*?)<\/h4>/g)];
@@ -165,7 +165,8 @@ const catalog=chapters.map(c=>{
     page(p);
     practice=[t,p,[desc,example,rule,...calc(initial).map(x=>x[0]),prompt].join(' ')];
   }
-  return {n,name,question,need,...needOf(c),starts,labs,q,paper,topic,bridge,story,focus,pages,eg,tests,ref,widget,widgets,practice};
+  const unit=compactBook[n-1];
+  return {n,name,question,need,...needOf(c),starts,labs,q,paper,topic,bridge,story,focus,pages,eg,tests,ref,widget,widgets,practice,planPages:unit.pages};
 });
 for(const id of targets)assert(all.has(id),'缺少目标 '+id);
 function slip(p){
@@ -216,7 +217,20 @@ const lessons=chapters.map(({n})=>{
   for(const [t,a] of c.interview)words(t,a);
   return c;
 });
-out.set('assets/problems.js','const problems='+json(lessons)+';\n');
+for(const [i,d] of compactBook.entries()){
+  const label='全书精编第 '+(i+1)+' 章';
+  assert.equal(d.n,i+1,label);
+  assert.equal(d.sections.length,catalog[i].labs.length,label+' 精讲');
+  assert.equal(d.proof.length,4,label+' 推导');
+  for(const s of [...d.sections,...d.proof])assert(typeof s==='string'&&s.trim(),label);
+  for(const k of ['goal','primer','proofTitle','project','check','exit','answer']){
+    assert(typeof d[k]==='string'&&d[k].trim(),label+' 缺少 '+k);
+  }
+  assert([1,2,3,4].includes(d.math)&&[5,6].includes(d.applied),label+' 训练题');
+  assert([3,4].includes(d.pages.length)&&d.pages.every((p,j)=>valid(d.n,p)&&
+    p>(d.pages[j-1]||0)&&p<catalog[d.n-1].q),label+' 精读页');
+}
+out.set('assets/problems.js','const problems='+json(lessons)+';\nconst compactBook='+json(compactBook)+';\n');
 const index=versioned(read('index.html'));
 out.set('index.html',index);
 out.set('read.html',versioned(template).replace('<!--PAPERS-->',()=>lite));

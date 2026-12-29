@@ -93,9 +93,45 @@ test('every chapter guide links to its own derivations and all 26 checkpoints ha
     assert.equal(guide.includes('合上书后试一试'),n>=23);
   }
 });
+test('compact text covers 28 chapters and 168 sections in 72 hours plus 8 hours of reserve',()=>{
+  const {run}=context();
+  for(const file of ['problems','plan'])run(read('assets/'+file+'.js'));
+  run("const C=[null,...catalog],heading=()=>'',readTo=(dest,label)=>'<a href=\"#'+dest+'\">'+label+'</a>';Plan.load({})");
+  const units=run('compactBook');
+  assert.deepEqual(Array.from(units,d=>d.n),Array.from({length:28},(_,i)=>i+1));
+  let minutes=0,cases=0,papers=0;
+  for(const [i,d] of units.entries()){
+    const route='unit-'+(i+1),html=run("Plan.render('"+route+"')");
+    assert.ok(run("Study.planRoute('"+route+"-read')"));
+    assert.equal((html.match(/type="checkbox"/g)||[]).length,10);
+    assert.equal((html.match(/<h4>/g)||[]).length,6);
+    assert.equal((html.match(/data-kind="quiz"/g)||[]).length,12);
+    cases+=(html.match(/data-kind="case"/g)||[]).length;
+    papers+=(html.match(/data-kind="paper"/g)||[]).length;
+    assert.doesNotMatch(html,/NaN 分钟|undefined|<details[^>]* open/);
+    assert.equal((html.match(/class="planTask"/g)||[]).length,7);
+    const c=run('catalog['+(d.n-1)+']');
+    assert.deepEqual(c.planPages,d.pages);
+    for(const p of d.pages)assert.ok(html.includes('#c'+d.n+'p'+p+'"'));
+    for(const k of [0,d.math,d.applied])assert.ok(html.includes('href="#work-'+d.n+'-'+k+'"'));
+    const t=[...html.matchAll(/class="stepBar"><span>(\d+) 分钟/g)].reduce((v,m)=>v+Number(m[1]),0);
+    assert.ok(t===150||t===160);
+    minutes+=t;
+  }
+  assert.deepEqual([minutes,cases,papers],[4320,198,95]);
+  for(const invalid of ['unit-0','unit-29','unit-4-foo'])assert.equal(run("Study.trainRoute('"+invalid+"')"),false);
+  assert.equal((run("Plan.render('plan')").match(/class="unitPlanRow/g)||[]).length,28);
+  run("Plan.load({plan:{'8-diagnose':{v:true,t:42},'8-minutes':{v:180,t:44}}})");
+  assert.match(run("Plan.render('plan')"),/href="#unit-8-read"/);
+  assert.match(run("Plan.render('plan')"),/预计余量 7 小时 30 分/);
+  const ticks=[...run("Plan.render('unit-8')").matchAll(/id="tick-([a-z]+)"/g)];
+  const plan=Object.fromEntries(ticks.map(([,k])=>['8-'+k,{v:true,t:60}]));
+  run('Plan.load('+JSON.stringify({plan})+')');
+  assert.match(run("Plan.render('plan')"),/href="#unit-9"[^>]*>开始学习/);
+});
 test('automatic recommendations skip electives, honor scheduled reviews and allow completion',()=>{
   const {run}=context();
-  run(read('assets/problems.js'));run(read('assets/course.js'));
+  run(read('assets/problems.js'));run(read('assets/plan.js'));run(read('assets/course.js'));
   run("const C=[null,...catalog],num=String,head=s=>s,readTo=()=>'',heading=()=>'',resume=()=>'',view='today';let items={};"+
       "const finishChapter=n=>{for(let k=0;k<=8;k++)items['work-'+n+'-'+k]={time:40,...(k?{log:[[40,3]]}:{answers:[0,0,0]})}};"+
       "const home=last=>{Course.load({training:{items,last}});return Course.render(view).split('focusPanel')[1].split('</section>')[0]}");
@@ -369,11 +405,11 @@ function reviewShell(hash,storage=new Map()){
   run(read('assets/reader.js'));
   return {run,location,history,entries,events,storage};
 }
-test('every main-route exercise has its own hidden hint and matching answer',()=>{
+test('all 336 exercises have their own hidden hint and matching answer',()=>{
   const {run}=reviewShell('#contents');
   run('rvInit()');
   const core=run('Study.core');
-  for(const n of core){
+  for(let n=1;n<=28;n++){
     run(read('chapters/'+String(n).padStart(2,'0')+'.js'));
     const c=run('C['+n+']');
     assert.equal(c.hints.length,12);
@@ -385,7 +421,7 @@ test('every main-route exercise has its own hidden hint and matching answer',()=
       assert.doesNotMatch(card.question,/解答 →|<h4>/,id);
       assert.doesNotMatch(card.solution,/data-hint=/,id);
     }
-    for(const page of c.ps.slice(c.q-1,c.q+8)){
+    if(core.includes(n))for(const page of c.ps.slice(c.q-1,c.q+8)){
       for(const [,target] of page[4].matchAll(/href="#c(\d+)p/g))assert.ok(core.includes(+target),n+' → '+target);
     }
   }
@@ -629,7 +665,7 @@ test('the guide resumes section cards in review and ignores malformed history en
   const profile={review:{last:'s2-1',hist:['s2-1','q4-0','bogus'],later:['s2-1','s2-1'],seen:['q4-99'],plans:{'q4-0':null}},
     lastView:'review',fav:[{n:2,p:22,pid:'p-a',quote:'<摘录>'}],log:{bad:true}};
   Object.assign(ctx,{location:{pathname:'/learn/index.zh.html',hash:'#mine'},localStorage:{getItem:()=>JSON.stringify(profile)},addEventListener(){}});
-  for(const file of ['problems','course','guide'])run(read('assets/'+file+'.js'));
+  for(const file of ['problems','plan','course','guide'])run(read('assets/'+file+'.js'));
   assert.match(ids.content.innerHTML,/\.\.\/read\.html\?from=mine&amp;entry=learn#review-s2-1/);
   assert.match(ids.content.innerHTML,/#c2p22~p-a/);
   assert.match(ids.content.innerHTML,/&lt;摘录&gt;/);
@@ -655,7 +691,7 @@ test('practice backups retain answers, plans and pre-existing reading positions 
 });
 test('all 252 practice routes render with source links, closed solutions and chapter-specific handoffs',()=>{
   const {run}=context();
-  run(read('assets/problems.js'));run(read('assets/course.js'));
+  run(read('assets/problems.js'));run(read('assets/plan.js'));run(read('assets/course.js'));
   run("const C=[null,...catalog],num=i=>String(i).padStart(2,'0'),head=s=>s,readTo=(dest,label)=>'<a href=\"#'+dest+'\">'+label+'</a>';let view;");
   assert.equal(run('new Set(Course.index.map(r=>r.dest)).size'),252);
   assert.equal(run("Study.results(['提前泄露'],Course.index).some(r=>r.dest==='work-5-7')"),true);
@@ -704,7 +740,7 @@ test('project handoffs withhold grading material and exported reports separate r
     num:n=>String(n).padStart(2,'0')
   });
   ctx.document.createElement=()=>({click(){}});
-  run(read('assets/problems.js'));run(read('assets/course.js'));
+  run(read('assets/problems.js'));run(read('assets/plan.js'));run(read('assets/course.js'));
   run('let view');
   const click=act=>shell.onclick({target:{closest:()=>({dataset:{act}})}});
   for(let n=1;n<=28;n++){
@@ -734,7 +770,7 @@ test('cancelling before, on or after the due date keeps the correct report and r
     draw:()=>{},num:String
   });
   ctx.document.createElement=()=>({click(){}});
-  run(read('assets/problems.js'));run(read('assets/course.js'));
+  run(read('assets/problems.js'));run(read('assets/plan.js'));run(read('assets/course.js'));
   run("let view='work-5-7';Date.now=()=>200");
   const click=act=>shell.onclick({target:{closest:()=>({dataset:{act}})}});
   for(const at of [201,200,199]){

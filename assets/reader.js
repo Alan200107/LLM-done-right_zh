@@ -55,6 +55,7 @@ function verify(obj){
  if(Number.isInteger(obj.last)&&s.at[obj.last])s.last=obj.last;
  s.lastView=obj.lastView;s.review=reviewCheck(obj.review);s.log=obj.log.map(trimLoc).filter(Boolean).slice(0,120);
  if(obj.training)s.training=Study.training(obj.training);
+ if(obj.plan)s.plan=Study.planLog(obj.plan);
  s.fav=Study.bookmarks(obj.fav.map(trimLoc).filter(Boolean).slice(0,1500));return s;
 }
 const decode=raw=>raw===null?blank():verify(JSON.parse(raw));
@@ -227,6 +228,17 @@ function renderRead(n){
     return '<article class="'+m+'" id="p'+p+'" data-p="'+p+'" '+(allowed(c,p,mode)?'':'hidden')+'><header><a href="#p'+(j<0?2:c.starts[j])+'">'+clean(label)+'</a><b>'+(special?'★ 首轮必推':modes[m]||'精读')+'</b></header><div class="text">'+b+'</div><footer>'+tagLink(n,2,'第 '+n+' 章　/　本章路线')+'<span>'+pad(p)+' / '+c.ps.length+'</span></footer></article>'
  }).join('')+
  '<div class="between jumpEnd">'+back+(C[n-1]?resumeLink(n-1,back?'← 选读第 '+(n-1)+' 章':'← 上一章'):'')+'<button class="primary" data-home="contents">全书目录</button>'+markButton(n)+onward+(C[n+1]?resumeLink(n+1,Study.optional(n+1)?'选读第 '+(n+1)+' 章 →':'下一章 →'):'')+'</div>';
+ const origin=new URLSearchParams(location.search).get('from');
+ if(c.planPages&&origin==='unit-'+n+'-proof'){
+  c.planPages.forEach((p,i,ps)=>{
+   const nav=document.createElement('nav');
+   nav.className='planRead';
+   nav.innerHTML='<span>原书推导　'+(i+1)+' / '+ps.length+'</span>'+
+    (i?tagLink(n,ps[i-1],'← 第 '+ps[i-1]+' 页'):'')+
+    (i+1<ps.length?tagLink(n,ps[i+1],'第 '+ps[i+1]+' 页 →'):'<a href="'+clean(by('backToMap').href)+'">返回本章精编 →</a>');
+   by('p'+p).querySelector('footer').before(nav);
+  });
+ }
  filtered=$$('#reader article:not([hidden])');$$('#railnav a[data-page]').forEach(a=>a.classList.toggle('ghost',!allowed(c,+a.dataset.page,mode)));
  if(n===1)labOne();if(n===2)labTwo();if(n>=3)showLab(c);
  if(n<=2)for(const box of $$('#reader div.widget'))box.insertAdjacentHTML('beforeend',labDownload(n));
@@ -447,7 +459,7 @@ function resizeFont(d){
 function backup(){
  if(active)flush();
  const count=Object.keys(store.finish).length;
- modal('阅读记录与备份','<h3>已读 '+count+' 章　·　'+store.fav.length+' 个书签</h3><p>随身复习已读 '+revState().seen.length+' 条，待复习 '+revState().later.length+' 条。备份也包含实战自评、收藏和作答草稿，请勿公开。</p><p>阅读位置和历史存在当前浏览器的本地存储里。换浏览器、移动文件或清理浏览数据前，建议导出备份。导入后可在另一台设备续读。</p><div class="actions"><button id="export">导出阅读记录</button><button id="import">导入备份</button></div><p>“已读”由你手动勾选。“已浏览”记录停留过的阅读页。每章分别保存最后一次的位置和阅读模式。</p><div class="actions"><button data-home="recent">查看历史</button><button data-home="marked">查看书签</button><button data-home="complete">已读章节</button></div><p id="fileNote" role="status"></p>');
+ modal('阅读记录与备份','<h3>已读 '+count+' 章　·　'+store.fav.length+' 个书签</h3><p>随身复习已读 '+revState().seen.length+' 条，待复习 '+revState().later.length+' 条。备份也包含精编版的进度、用时和笔记，以及实战自评、收藏和作答草稿，请勿公开。</p><p>阅读位置和历史存在当前浏览器的本地存储里。换浏览器、移动文件或清理浏览数据前，建议导出备份。导入后可在另一台设备续读。</p><div class="actions"><button id="export">导出阅读记录</button><button id="import">导入备份</button></div><p>“已读”由你手动勾选。“已浏览”记录停留过的阅读页。每章分别保存最后一次的位置和阅读模式。</p><div class="actions"><button data-home="recent">查看历史</button><button data-home="marked">查看书签</button><button data-home="complete">已读章节</button></div><p id="fileNote" role="status"></p>');
  by('export').onclick=()=>{
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(store,null,2)],{type:'application/json'}));a.download='LLM数学原理-阅读记录-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);by('fileNote').textContent='已请求下载备份。请妥善保管这个文件。'
  };by('import').onclick=()=>by('loadFile').click()
@@ -456,7 +468,7 @@ by('loadFile').onchange=async e=>{
  let f=e.target.files[0];if(!f)return;e.target.value='';
  try{
    if(f.size>20000000)throw Error();let v=verify(JSON.parse(await f.text()));
-   modal('确认导入','<p>备份中有 '+Object.keys(v.finish).length+' 个已读章节、'+v.fav.length+' 个书签和 '+v.log.length+' 条阅读历史，另有 '+v.review.seen.length+' 条复习已读记录和 '+Object.keys(v.training?.items||{}).length+' 条实战记录，同一练习取最近修改的一份。建议合并，保留两边的已读、书签和待复习。同章续读与同页同类书签取较新位置，复习计划取较新的设置。阅读历史保留最近 120 条。选择替换将覆盖本机记录。</p><div class="actions"><button class="primary" id="merge">合并记录</button><button id="approve">替换本机记录</button><button id="cancel">保留当前记录</button></div>');
+   modal('确认导入','<p>备份中有 '+Object.keys(v.finish).length+' 个已读章节、'+v.fav.length+' 个书签和 '+v.log.length+' 条阅读历史，另有 '+v.review.seen.length+' 条复习已读记录和 '+Object.keys(v.training?.items||{}).length+' 条实战记录，同一练习取最近修改的一份，精编版的每个勾选、用时和笔记分别保留较新记录。建议合并，保留两边的已读、书签和待复习。同章续读与同页同类书签取较新位置，复习计划取较新的设置。阅读历史保留最近 120 条。选择替换将覆盖本机记录。</p><div class="actions"><button class="primary" id="merge">合并记录</button><button id="approve">替换本机记录</button><button id="cancel">保留当前记录</button></div>');
    by('cancel').onclick=backup;
    function restore(next){
      const raw=JSON.stringify(next);

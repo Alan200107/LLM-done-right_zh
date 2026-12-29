@@ -2,7 +2,7 @@
 // The same IDs are used in the URL, recommendation queue, answers and backup.
 const Course=(()=>{
   const esc=Study.esc;
-  const tabs={today:'今日学习',bank:'算法题库',jobs:'企业实战',mock:'模拟面试',drills:'我的复习'};
+  const tabs={today:'今日学习',plan:'全书精编',bank:'算法题库',jobs:'企业实战',mock:'模拟面试',drills:'我的复习'};
   const stages=['入章诊断','概念辨析','手算预测','数学推导','比较与反例','代码审查','实验排错','企业实战','模拟面试'];
   const ratings=['未自评','还不会','看提示会','独立完成','能举一反三'];
   const intervals=[0,1,3,7,30];
@@ -45,7 +45,7 @@ const Course=(()=>{
   const box=(title,body,cls='')=>'<section class="box '+cls+'"><h2>'+title+'</h2>'+body+'</section>';
   const control=(action,t,cls='outline')=>'<button type="button" class="'+cls+'" data-act="'+action+'">'+t+'</button>';
   const links=()=>Object.entries(tabs).map(([k,t])=>route(k,t,'all')).join('');
-  function load(raw){if(!volatile)records=Study.training(raw.training)}
+  function load(raw){Plan.load(raw);if(!volatile)records=Study.training(raw.training)}
   function status(s){
     const el=$('training-status');
     if(el)el.textContent=volatile?'未能写入本机。请先复制草稿，离开页面会丢失本轮改动。':s;
@@ -154,13 +154,13 @@ const Course=(()=>{
     const dueNow=overdue(),next=dueNow[0]||nextStep(),last=map.get(records.last);
     return '<div class="dash"><div>'+heading('大语言模型的数学原理　/　算法岗位训练','今日学习','')+'</div>'+
       '<div class="tally">'+[['已练习',rows.filter(r=>rank(r.id)).length],['已自评项目',rows.filter(r=>r.k===7&&rank(r.id)).length],['今日到期',dueNow.length]].map(([l,v])=>'<div><b>'+v+'</b><small>'+l+'</small></div>').join('')+'</div></div>'+
-      recommendation(next)+
+      Plan.home(recommendation(next))+
       (last&&last!==next?route(last.id,'<small>上次打开 · '+num(last.n)+' '+stages[last.k]+'</small>　'+esc(last.t)+' ↗','lastTask'):'')+
       resume()+
       '<nav class="fast">'+[['bank','算法题库','168 组主问题与变式'],['jobs','企业实战','28 项任务 · 3 个项目'],['mock','模拟面试','逐轮追问与反馈'],['drills','我的复习','错题、收藏与计划']].map(([id,t,d])=>route(id,'<b>'+t+' ↗</b><small>'+d+'</small>')).join('')+'</nav>'+
       (dueNow.length?'<div class="heading"><h2>到期复习</h2>'+drillLink(0,'查看全部 →')+'</div>'+list(dueNow.slice(0,3)):'')+
-      head('算法岗主线 · '+Study.core.length+' 章','routes','教材与先修关系')+
-      '<p class="subline">点题名做诊断，点「实战」做项目。另有 8 章选读，见主线末尾。</p>'+
+      head('原版训练 · '+Study.core.length+' 章主线','routes','教材与先修关系')+
+      '<p class="subline">这里保留原版主线和选读分组。按全部 28 章连续学习，请用'+route('plan','全书精编')+'。</p>'+
       Study.main.map(chapterGroup).join('')+
       '<details class="compact electives"><summary>选读 · 模型原理与系统优化（'+(catalog.length-Study.core.length)+' 章）</summary>'+Study.extra.map(chapterGroup).join('')+'</details>'+
       head('阅读与备份')+readTo('backup','导出或合并阅读、练习与复习记录 →');
@@ -352,16 +352,16 @@ const Course=(()=>{
     const next=k<8?jump(n,k+1,stages[k+1]+' →','primary'):m?jump(m,0,(Study.optional(m)?'选读':'主线')+'第 '+m+' 章诊断 →','primary'):route('today','回到今日学习','primary');
     return '<div class="breadcrumb">'+route(back,tabs[back])+' / '+route('chapter-'+n,'第 '+num(n)+' 章　'+esc(b.name))+
       '<button data-act="star" class="star" aria-pressed="'+!!r.star+'">'+(r.star?'★ 已收藏':'☆ 收藏')+'</button></div>'+
-      '<nav class="stageNav" aria-label="本章训练步骤">'+stages.map((t,i)=>jump(n,i,(checked(idFor(n,i))?'✓ ':i>0&&i<7?'ABCDEF'[i-1]+' ':'')+t,i===k?'current':'')).join('')+'</nav>'+
+      Plan.back(n,k)+'<nav class="stageNav" aria-label="本章训练步骤">'+stages.map((t,i)=>jump(n,i,(checked(idFor(n,i))?'✓ ':i>0&&i<7?'ABCDEF'[i-1]+' ':'')+t,i===k?'current':'')).join('')+'</nav>'+
       '<div class="sheet"><div class="kicker">'+stages[k]+(due(id)?'　·　已到期':'')+'</div><h1>'+esc(label)+'</h1>'+
       '<small id="training-status" role="status"></small>'+
       (k===0?quiz(n,c):k===7?project(c.project):k===8?interview(c):exercise(n,k,c))+
-      '<div class="move">'+(k>0?jump(n,k-1,'← '+stages[k-1]):route('today','返回今日学习'))+next+'</div>'+
+      Plan.back(n,k)+'<div class="move">'+(k>0?jump(n,k-1,'← '+stages[k-1]):route('today','返回今日学习'))+next+'</div>'+
       '<div class="workLinks">'+route('chapter-'+n,'本章目录')+readTo('c'+n+'p1','完整推导')+readTo('c'+n+'p'+b.q,'课后习题')+route('drills','复习与收藏')+'</div>'+
       reveal('读原论文 · 找到依据',b.ref.map(([pid,ask,,,p,loc])=>'<div class="source">'+readTo('review-'+pid,esc(ask)+' ↗')+'<small>'+esc(loc)+'</small></div>').join(''))+'</div>';
   }
   function render(v){
-    return '<div class="course">'+(Study.isWork(v)?work(map.get(v)):v==='today'?overview():directory())+'</div>';
+    return '<div class="course">'+(Study.planRoute(v)?Plan.render(v):Study.isWork(v)?work(map.get(v)):v==='today'?overview():directory())+'</div>';
   }
   function promptFor({n,k}){
     const c=lesson(n);
@@ -438,6 +438,7 @@ const Course=(()=>{
     }
   }
   function mount(){
+    if(Study.planRoute(view)){Plan.mount();return}
     if($('scope')){filters();return}
     if(!current())return;
     const {n,k}=current(),shell=reading.querySelector('.course');

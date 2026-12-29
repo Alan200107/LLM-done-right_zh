@@ -13,7 +13,7 @@ const paths=[
 ];
 const key='llm-done-right.zh.2', reading=$('content'), drawer=$('side'), rows=[], byID=new Map();
 let state={},review={},view='routes',filter=0,term='';
-const readTo=(dest,title,cls='',jump='')=>'<a class="'+cls+'" href="'+root+'read.html?from='+encodeURIComponent(view)+(root?'&amp;entry=learn':'')+(jump?'&amp;jump='+jump:'')+'#'+dest+'">'+title+'</a>';
+const readTo=(dest,title,cls='',jump='',from=view)=>'<a class="'+cls+'" href="'+root+'read.html?from='+encodeURIComponent(from)+(root?'&amp;entry=learn':'')+(jump?'&amp;jump='+jump:'')+'#'+dest+'">'+title+'</a>';
 const arrow='<span class="arrow" aria-hidden="true">→</span>';
 const link=(r,label,cls)=>readTo(r.dest,label||escapeHTML(r.text),cls,r.jump);
 for(const c of catalog){
@@ -46,7 +46,7 @@ function side(){
  '<a class="all" href="#index">全部章节</a><a class="all" href="#symbols">符号与记号</a>'+readTo('star','首轮重点','all')+readTo('topics','研究专题','all')+readTo('review-paperlist','论文索引','all');
  const count=catalog.filter(c=>done(c.n)).length;
  $('progress').innerHTML='<span>全书已读 <b>'+count+' / '+catalog.length+'</b></span>'+progress(count,catalog.length)+readTo('backup','阅读记录与备份 ↗');
- for(const a of document.querySelectorAll('.top a,.sidetabs a,#chapterlist a'))a.classList.toggle('active',a.getAttribute('href')==='#'+view);
+ for(const a of document.querySelectorAll('.top a,.sidetabs a,#chapterlist a'))a.classList.toggle('active',a.getAttribute('href')==='#'+(Study.planRoute(view)?'plan':view));
 }
 function pageRef(p,i,kind){
  const c=C[p?.n];if(!Number.isInteger(p?.n)||!c||!Number.isInteger(p.p)||!c.pages[p.p-1])return;
@@ -79,7 +79,7 @@ function experiment(){
  return '<section class="experiment"><div><span class="kicker">动手算一遍　/　对数损失</span><h2>十次补全，八次是“水”</h2><p>每次都预测“水”或“茶”。调一调报给“水”的概率，看看准确率相同时，哪一次损失更小。</p>'+readTo('review-e2-1','查看完整计算与反例 →','accent')+'</div><div class="lab"><label for="guess">报给“水”的概率 <strong id="pred"></strong></label><input id="guess" type="range" min="51" max="99" value="90"><div class="metrics"><span>准确率 <b>80%</b></span><span>平均损失 <b id="loss"></b> nat</span></div><output id="feedback" for="guess"></output></div></section>'
 }
 function home(){
- return heading('大语言模型的数学原理','学习路线','算法岗主线已读 '+Study.core.filter(done).length+' / '+Study.core.length+' 章。按原章号跳读，选读章节可随时补。')+resume()+
+ return heading('大语言模型的数学原理','学习路线','算法岗主线已读 '+Study.core.filter(done).length+' / '+Study.core.length+' 章。按原章号跳读，选读章节可随时补。')+resume()+Plan.banner()+
  '<div class="choices"><a href="#chapter-1"><b>从第一章读起'+arrow+'</b><span>概率与生成</span></a><a href="#questions"><b>看例解'+arrow+'</b><span>198 组例解与反例</span></a><a href="#index"><b>完整目录'+arrow+'</b><span>7 篇，28 章</span></a></div>'+
  '<div class="routes">'+Study.main.map(tile).join('')+'</div>'+
  '<details class="compact electives"><summary>选读 · 模型原理与系统优化（'+(catalog.length-Study.core.length)+' 章）</summary><div class="routes">'+Study.extra.map(tile).join('')+'</div></details>'+
@@ -98,7 +98,7 @@ function chapterLine(c,long=false){
 function chapter(n){
  const c=C[n],i=chGroup(n),saved=state.at?.[n]?.p,m=Study.following(n);
  return heading('<a href="#route-'+(i+1)+'">'+groups[i][2]+'</a>　/　'+pathLabel(n)+' · 第 '+num(n)+' 章',escapeHTML(c.name),escapeHTML(c.question))+
- Course.banner(n)+Study.needs(c,(m,t)=>'<a href="#chapter-'+m+'" title="'+escapeHTML(C[m].name)+'">'+t+'</a>')+
+ Plan.chapter(n)+Course.banner(n)+Study.needs(c,(m,t)=>'<a href="#chapter-'+m+'" title="'+escapeHTML(C[m].name)+'">'+t+'</a>')+
  '<div class="actions big">'+resumeChapter(n,saved?'续读第 '+saved+' 页　→':'开始精读　→')+readTo('lab'+n,'动手验算')+readTo('c'+n+'p'+c.paper,'论文导读')+readTo('c'+n+'p'+c.q,'课后习题')+'</div>'+
  '<div class="goal">'+escapeHTML(c.focus)+'</div>'+head('本章小节')+c.labs.map(([id,name,tag],j)=>'<section class="lesson"><div>'+readTo('c'+n+'p'+c.starts[j],'<small>'+id+'</small>　'+escapeHTML(name))+'<em>'+tag+'</em></div>'+readTo('review-e'+n+'-'+(j+1),'例解　'+escapeHTML(c.eg[j][1])+' →')+'</section>').join('')+
  head('专题与实验')+list(c.eg.slice(6).map(x=>byID.get(x[0])))+readTo('topic'+n,'读专题证明　·　'+escapeHTML(c.topic[1])+' →','accent')+
@@ -121,7 +121,7 @@ function personal(){
 }
 function selection(){
  const test=view==='quiz',name=test?'自测':'例解';
- return heading('全书　/　'+(test?'336 道习题':'198 组例解'),test?'自测题':'从一个问题开始',test?'主线 240 题可单独展开提示。先自己试算，再打开详解核对。':'每组从一个具体情境开始，算清关键步骤，再比较其他方法，最后改变条件检验结论。')+
+ return heading('全书　/　'+(test?'336 道习题':'198 组例解'),test?'自测题':'从一个问题开始',test?'全部 336 题都可单独展开提示。先自己试算，再打开详解核对。':'每组从一个具体情境开始，算清关键步骤，再比较其他方法，最后改变条件检验结论。')+
  '<div class="filters"><select aria-label="按章节筛选" id="chapterfilter">'+Study.chapterOptions()+'</select><input id="filter" type="search" aria-label="搜索当前列表" placeholder="'+(test?'搜索自测题':'搜索概念或问题')+'"></div><div id="matches" aria-live="polite"></div><div id="selection"></div>';
 }
 function updateSelection(){
@@ -131,7 +131,7 @@ function updateSelection(){
 }
 function match(r,q){return q.toLowerCase().trim().split(/\s+/).every(w=>r.lookup.includes(w))}
 function search(){
- Study.search($('query'),$('hits'),$('results'),(dest,label)=>Study.isWork(dest)?'<a href="#'+dest+'" class="found">'+label+'</a>':readTo(dest,label,'found'),Course.index);
+ Study.search($('query'),$('hits'),$('results'),(dest,label)=>Study.isWork(dest)||Study.planRoute(dest)?'<a href="#'+dest+'" class="found">'+label+'</a>':readTo(dest,label,'found'),Course.index.concat(Plan.index));
 }
 function dependencyMap(){
  const current=C[+state.last]?.n||7;
@@ -174,7 +174,7 @@ function symbols(){
 function menu(open){
  drawer.classList.toggle('open',open);$('shade').hidden=!open;document.querySelector('.menu').setAttribute('aria-expanded',String(open));document.body.classList.toggle('menu-open',open)
 }
-let drawnDay;
+let drawnDay,drawn=false;
 function draw(top=true){
  drawnDay=new Date().toDateString();
  loadState();if(top)menu(false);
@@ -199,6 +199,8 @@ function draw(top=true){
   $('guess').oninput=refresh;refresh();
  }
  if(top){window.scrollTo(0,0);reading.focus({preventScroll:true})}
+ if(Study.planRoute(view)&&(top||!drawn))Plan.focus();
+ drawn=true;
 }
 $('find').onclick=()=>{menu(false);$('lookup').showModal();$('query').focus();search()};
 $('query').oninput=search;$('close').onclick=()=>$('lookup').close();
@@ -284,7 +286,8 @@ function refreshRecords(){
  stale=false;
  const restore=[$('chapterlist'),$('progress'),reading].map(rememberPanel);
  const guess=$('guess')?.value,choice=$('chooseChapter')?.value;
- if(Study.isWork(view)){loadState();Course.remote(state);side()}
+ if(view.startsWith('unit-')){loadState();Plan.refresh(state);side()}
+ else if(Study.isWork(view)){loadState();Course.remote(state);side()}
  else if($('entries')){
    // Keep the filter controls mounted, including any in-progress IME composition.
    const old=state;

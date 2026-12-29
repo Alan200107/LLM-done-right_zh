@@ -35,6 +35,17 @@ function reader(disk=new Map()){
   return {run,notify:()=>events.storage({key}),json:s=>JSON.parse(run('JSON.stringify('+s+')'))};
 }
 
+test('plan backups retain independent edits and later removals without changing training',()=>{
+  const {run,json}=reader();
+  run("const a=verify({...blank(),plan:{'1-read':{v:true,t:2},'1-report':{v:'复算',t:3},'1-note':{v:'已复盘',t:5}}})");
+  run("const b=verify({...blank(),plan:{'1-read':{v:false,t:4},'1-minutes':{v:237,t:5},'1-note':{v:'旧',t:1},'20-report':{v:'未通过',t:3},'29-note':{v:'越界',t:1},'1-math':{v:1,t:2},'2-minutes':{v:-3,t:5}}})");
+  const expected={'1-read':{v:false,t:4},'1-report':{v:'复算',t:3},'1-note':{v:'已复盘',t:5},'1-minutes':{v:237,t:5},'20-report':{v:'未通过',t:3}};
+  for(const order of ['a,b','b,a']){
+    assert.deepEqual(json('verify(Study.merged('+order+')).plan'),expected);
+    assert.deepEqual(json('Study.rebase(a,{...a,font:20},Study.merged('+order+')).plan'),expected);
+  }
+});
+
 test('practice input keeps valid partial choices, rejects invalid timestamps and preserves old answers',()=>{
   const {json}=reader();
   const t=json(`Study.training({items:{

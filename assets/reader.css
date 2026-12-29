@@ -193,3 +193,7 @@ main{padding-top:var(--top)}
 #review .overdue{color:var(--orange);font-weight:700}
 #review .rvrow .excerpt{color:var(--rvsub);font-size:14px;line-height:1.65}
 #rvScroll:focus{outline:none}
+
+.planRead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;background:var(--a2);padding:6px 14px;margin:1.5em 0;font:600 14px/1.65 var(--ui);color:var(--accent);border-radius:7px}
+.planRead a{padding:11px 0}
+@media print{.planRead{display:none}}

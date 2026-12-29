@@ -1,0 +1,298 @@
+'use strict';
+// Chapter files register on demand exactly as in the full reader. Keep the
+// 28 chapter scripts off the initial load path and retain offline support.
+const book=[];
+const Plan=(()=>{
+  const esc=Study.esc;
+  const steps=[
+    ['diagnose',6,'入章诊断'],['read',32,'六节精讲与例解'],['proof',12,'核心推导'],['papers',10,'论文结论与边界'],
+    ['math',15,'独立手推'],['applied',15,'代码与排错'],['others',10,'其余四题快练'],['project',30,'企业实战'],
+    ['quiz',12,'课后题速查'],['exit',8,'闭卷复盘与面试']
+  ];
+  const deep=new Set([2,4,5,7,9,10,15,18,20,21,22,25]);
+  const timeFor=(n,k)=>steps.find(s=>s[0]===k)[1]+(k==='proof'&&deep.has(n)?10:0);
+  const units=compactBook.map(d=>({...d,minutes:steps.reduce((m,[k])=>m+timeFor(d.n,k),0)}));
+  const index=units.flatMap(d=>[
+    ...d.sections.map((text,i)=>({n:d.n,type:'精编',title:catalog[d.n-1].labs[i][1],dest:'unit-'+d.n+'-read',meta:text})),
+    {n:d.n,type:'核心推导',title:d.proofTitle,dest:'unit-'+d.n+'-proof',meta:d.proof.join(' ')},
+    {n:d.n,type:'精编实战',title:d.goal,dest:'unit-'+d.n+'-project',meta:d.project}
+  ]);
+  let log={},records={},volatile=false;
+  function load(raw){
+    if(!volatile)log=Study.planLog(raw.plan);
+    records=Study.training(raw.training).items;
+  }
+  const get=(i,k)=>log[i+'-'+k]?.v;
+  const done=i=>steps.filter(([k])=>get(i,k)).length;
+  const complete=i=>done(i)===steps.length;
+  function next(){
+    const last=Object.entries(log).sort((a,b)=>b[1].t-a[1].t)[0];
+    const start=last?Number(last[0].split('-')[0])-1:0;
+    return [...units.slice(start),...units.slice(0,start)].find(d=>!complete(d.n));
+  }
+  const link=(s,t,c='')=>'<a class="'+c+'" href="#'+s+'">'+t+'</a>';
+  const unitLink=(i,t,c='')=>link('unit-'+i,t,c);
+  const duration=m=>m>=60?Math.floor(m/60)+' 小时'+(m%60?' '+(m%60)+' 分':''):m+' 分钟';
+  const completed=ds=>ds.filter(d=>complete(d.n)).length;
+  function spent(){
+    const logged=units.map(d=>get(d.n,'minutes')).filter(v=>v!=null);
+    const sum=logged.reduce((a,b)=>a+b,0);
+    const estimate=units.reduce((m,d)=>m+(get(d.n,'minutes')??d.minutes),0);
+    return logged.length?'已填 '+logged.length+' 章，共 '+duration(sum)+' · '+(estimate>4800?'预计超出 '+duration(estimate-4800):'预计余量 '+duration(4800-estimate)):'全书预算 80 小时';
+  }
+  function resumeUnit(d){
+    const step=steps.find(([k])=>!get(d.n,k));
+    return 'unit-'+d.n+(done(d.n)&&step?'-'+step[0]:'');
+  }
+  function banner(){
+    const d=next();
+    return '<div class="planBanner">'+link('plan','<strong>全书精编</strong>　80 小时以内 · 已完成 '+completed(units)+' / 28 章')+
+      (d?link(resumeUnit(d),'继续第 '+d.n+' 章 →'):link('plan','查看进度 →'))+'</div>';
+  }
+  function home(fallback){
+    const d=next();
+    if(!d)return '<section class="focusPanel"><h2>28 章精编已完成</h2>'+link('plan','查看全书进度 →')+'　<a href="#drills" data-scope="1">回看错题 →</a></section>';
+    if(!Object.keys(log).length&&Object.keys(records).length)return banner()+fallback;
+    const [k,,title]=steps.find(([k])=>!get(d.n,k));
+    return '<section class="focusPanel"><div class="eyebrow">全书精编　/　第 '+d.n+' 章　·　'+duration(d.minutes)+'</div>'+
+      '<h2>'+esc(d.goal)+'</h2><p>下一项 · '+title+'（'+timeFor(d.n,k)+' 分钟）。28 章全部覆盖，按自己的节奏学习。</p>'+
+      '<div class="workLinks">'+link(resumeUnit(d),done(d.n)?'继续学习 →':'开始本章 →','primary')+
+      link('plan','精编全书 · '+completed(units)+' / 28 章')+link('work-'+d.n+'-0','原版训练')+'</div></section>';
+  }
+  function chapter(n){
+    const d=units[n-1];
+    return unitLink(n,'全书精编 · '+duration(d.minutes)+'　'+esc(d.goal)+' →','planJump');
+  }
+  function back(n,k){
+    const d=units[n-1];
+    const step=k===0?'diagnose':k===d.math?'math':k===d.applied?'applied':k===7?'project':k===8?'exit':'others';
+    return link('unit-'+n+'-'+step,'← 第 '+n+' 章精编　·　'+timeFor(n,step)+' 分钟'+(k===7?'精简任务':step==='math'||step==='applied'?'，重点做主问题':''),'planJump');
+  }
+  const intro=()=>'<details class="planGuide"><summary>时间如何估算，学到什么程度算完成？</summary>'+
+    '<p>按具备微积分、线性代数和概率基础估算。16 章各 150 分钟，另 12 章给核心证明多留 10 分钟，共 4,320 分钟。余下 480 分钟用于难题、复习和休息，可自行分配。</p>'+
+    '<p>每章要能解释六节的关键条件，独立重写一条推导，完成手推和排错各一题，交一份模拟业务判断。例解看计算与反例，论文看结论与范围，其他题先说思路再核对。算不完就记下卡住的那一步，用余量补。</p>'+
+    '<p>总时长按精编正文和本页练习计。原版逐页精读、每道题都写完整证明、通读论文和完整工程复现需要额外时间。各章勾选和笔记独立于原书的已读标记及自评。填过实际用时的章节按记录计算，其余按建议用时估算。</p></details>';
+  function overview(){
+    const d=next();
+    return '<div class="planOverview">'+heading('大语言模型的数学原理　/　28 章 · 168 节','全书精编',
+      '按原书顺序连续学完七篇，含原来的 8 章选读。精编内容约 72 小时，另外预留 8 小时。')+
+      '<section class="planNow"><div><small>'+completed(units)+' / 28 章已完成　·　'+spent()+'</small><h2>'+
+      (d?'第 '+d.n+' 章　'+esc(d.goal):'已完成全书精编')+'</h2></div>'+
+      (d?link(resumeUnit(d),done(d.n)?'接着学 →':'开始学习 →','primary'):'<a href="#drills" data-scope="1">回看错题 →</a>')+'</section>'+
+      intro()+groups.map(([lo,hi,name],i)=>{
+        const ds=units.slice(lo-1,hi);
+        return '<section class="planPart"><div class="eyebrow">第 '+(i+1)+' 篇　·　'+completed(ds)+' / '+ds.length+' 章　·　'+duration(ds.reduce((v,d)=>v+d.minutes,0))+'</div><h2>'+esc(name)+'</h2>'+
+          ds.map(({n,goal,minutes})=>unitLink(n,'<span>第 '+n+' 章</span><div><b>'+esc(C[n].name)+'</b><small>'+esc(goal)+'</small></div>'+
+          '<small>'+(complete(n)?'✓ 完成 · ':done(n)?done(n)+' / '+steps.length+' 项 · ':'')+minutes+' 分钟　→</small>','unitPlanRow'+(n===d?.n?' upcoming':''))).join('')+'</section>';
+      }).join('')+'<p class="planTip">用时按手动填写统计。'+readTo('backup','备份进度与笔记 →')+'</p></div>';
+  }
+  const details=(label,body,cls='planAnswer')=>'<details class="'+cls+'"><summary>'+esc(label)+'</summary>'+body+'</details>';
+  const disclose=(label,content)=>details(label,'<p>'+esc(content)+'</p>');
+  const format=s=>s.split('```').map((t,i)=>i%2?'<pre><code>'+esc(t.trim())+'</code></pre>':esc(t.trim())).join('');
+  const source=(n,k,dest,label,cls='')=>readTo(dest,label,cls,'','unit-'+n+'-'+k);
+  function work(d,k){
+    const id='work-'+d.n+'-'+k,r=records[id]||{},label=k?problems[d.n-1].tasks[k-1][0]:'开始本章诊断';
+    const status=k?(r.log?.length?'已自评':r.draft?'有草稿':''):r.pending?'待提交':r.answers?.length===3?'已提交':'';
+    return link(id,esc(label)+(status?'　·　'+status:'')+' ↗','planTask')+
+      '<p class="planTip">'+(k?'先独立做主问题，最后 5 分钟看解析，口述变式会改变哪一步。':'限时答 3 道题，用错项确定精读重点。')+'</p>';
+  }
+  const draft=(id,field,label,placeholder)=>'<label class="planDraft">'+label+'<textarea rows="3" maxlength="3000" data-log="'+field+'" id="plan-'+field+'" placeholder="'+placeholder+'">'+esc(get(id,field)||'')+'</textarea></label>';
+  // Keep original math markup in questions. Rewrite reader-only page links for the guide.
+  const books=new Map();
+  function exercise(raw,n,i){
+    const q=raw.q+Math.floor(i/4),a=raw.q+3+Math.floor(i/2);
+    const part=(p,j)=>{
+      const bits=raw.ps[p-1][4].split(/<h4>\d+[　 ][^]*?<\/h4>/g);
+      return (bits[0].replace(/<h2>.*?<\/h2>/,'')+bits[j+1])
+        .replace(/<a href="#p\d+">(?:解答[^<]*|返回[^<]*)<\/a>/g,'')
+        .replace(/<a href="#(?:c(\d+))?p(\d+)">([^]*?)<\/a>/g,(_,c,p,t)=>source(n,'quiz','c'+(c||n)+'p'+p,t));
+    };
+    return '<div class="shortQuestion">'+part(q,i%4)+'</div>'+
+      (raw.hints?disclose('看提示',raw.hints[i]):'')+
+      details('核对解法','<div class="shortQuestion">'+part(a,i%2)+'</div>')+
+      source(n,'quiz','review-q'+n+'-'+i,'用复习卡再练 ↗','planTask');
+  }
+  function expand(raw,n,kind,i){
+    if(kind==='quiz')return exercise(raw,n,i);
+    if(kind==='case'){
+      const x=raw.cases[i];
+      return '<ol>'+x.steps.map(([,k,t])=>'<li><b>'+esc(k)+'</b>　'+esc(t)+'</li>').join('')+'</ol>'+
+        '<p>换种方法　'+esc(x.alt)+'</p><p>适用边界　'+esc(x.lim)+'</p>'+source(n,'read','review-'+x.id,'在复习卡中打开 ↗','planTask');
+    }
+    const p=raw.papers[i];
+    return '<p>'+esc(p.answer)+'</p><p>'+esc(p.scope)+'</p><small>'+esc(p.author)+'　·　'+esc(p.loc)+(p.status==='partial'?'　·　部分核对':'')+'</small><br>'+
+      source(n,'papers','review-'+p.id,'论文定位卡 ↗','planTask')+'　<a href="'+esc(p.url)+'" target="_blank" rel="noopener">原文 ↗</a>';
+  }
+  async function reveal(el,n){
+    if(!el.open||el.dataset.ready)return;
+    const out=el.lastElementChild;
+    out.textContent='载入中…';
+    try{
+      const file='chapters/'+String(n).padStart(2,'0')+'.js';
+      if(!books.has(n)){
+        await Study.script(file,()=>book.some(c=>c.n===n));
+        books.set(n,book.find(c=>c.n===n));
+      }
+      if(!el.isConnected||el.dataset.ready)return;
+      out.innerHTML=expand(books.get(n),n,el.dataset.kind,+el.dataset.i);
+      el.dataset.ready='true';
+    }catch{
+      out.textContent='载入失败。收起后重新展开即可重试。';
+    }
+  }
+  const entry=(kind,i,t)=>'<details class="planItem" data-kind="'+kind+'" data-i="'+i+'"><summary>'+esc(t)+'</summary><div></div></details>';
+  function content(d,k){
+    const {n}=d,c=C[n],lesson=problems[n-1];
+    switch(k){
+      case 'read':return '<p class="planLead">'+esc(d.primer)+'</p>'+d.sections.map((x,i)=>
+        '<h4>'+esc(c.labs[i][0])+'　'+esc(c.labs[i][1])+'</h4><p>'+esc(x)+'</p>'+
+        entry('case',i,'例解 · '+c.eg[i][1])).join('')+
+        c.eg.slice(6).map((e,i)=>entry('case',i+6,'延伸例解 · '+e[1])).join('');
+      case 'diagnose':return work(d,0);
+      case 'proof':return '<p><b>'+esc(d.proofTitle)+'</b></p><p class="planTip">先读条件并尝试推导，再逐步核对。</p>'+
+        '<ol class="planProof"><li>'+esc(d.proof[0])+'</li></ol>'+
+        details('展开余下三步','<ol class="planProof" start="2">'+d.proof.slice(1).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol>')+
+        details('原书推导与互动验算','<div class="planPages">'+d.pages.map(p=>source(n,k,'c'+n+'p'+p,'<b>第 '+p+' 页</b> '+esc(c.pages[p-1]))).join('')+source(n,k,'lab'+n,'动手验算 ↗')+'</div>');
+      case 'papers':return '<p class="planTip">逐条看论文结论，指出一项适用条件。原文可按需追溯。</p>'+
+        c.ref.map(([,ask,,author],i)=>entry('paper',i,author+' · '+ask)).join('');
+      case 'math':case 'applied':return work(d,d[k]);
+      case 'others':return '<p class="planTip">先说会从哪一步入手，再对照误区和变式。需要写草稿时打开原题。</p>'+
+        lesson.tasks.map((t,i)=>[d.math,d.applied].includes(i+1)?'':details(t[0],
+          '<div class="planPrompt">'+format(t[2])+'</div>'+disclose('提示',t[3])+
+          details('核对思路和变式','<ol>'+t[5].map(s=>'<li>'+format(s)+'</li>').join('')+'</ol><p>'+format(t[6])+'</p><p>'+format(t[7])+'</p><p>'+format(t[8])+'</p>')+
+          link('work-'+n+'-'+(i+1),'练习原题 ↗','planTask'),'planItem')).join('');
+      case 'project':return '<p>'+esc(d.project)+'</p><p class="planTip">5 分钟预判，15 分钟手算或请 Codex 写最小验证，10 分钟核对结论和风险。所有案例采用模拟数据。</p><button type="button" id="copyPlan">复制精简任务给 Codex</button> <small role="status" id="copyNote"></small>'+
+        draft(n,'report','我的验收记录','预期值、复算结果、未验证项、我的决定')+
+        disclose('核对计算与验收依据',d.check)+details('评审追问 · '+lesson.project.review[0],disclose('提示',lesson.project.review[1])+disclose('核对思路',lesson.project.review[2]))+
+        link('work-'+n+'-7','完整企业实战与报告导出 ↗','fullProject');
+      case 'quiz':return '<p class="planTip">每题约一分钟，读题后口述第一步和所需条件。遇到陌生题型，展开解法并标记复习。全套书面证明另计时间。</p>'+
+        c.tests.map((title,i)=>entry('quiz',i,(i+1)+'　'+title)).join('');
+      case 'exit':return '<p>'+esc(d.exit)+'</p>'+draft(n,'note','我的解法与待复查的一步','先独立作答，再核对下方答案')+disclose('核对闭卷题',d.answer)+
+        '<p class="planTip">再用每题约一分钟，口述下面三个面试问题。</p>'+
+        lesson.interview.map(([t,a])=>disclose(t,a)).join('')+link('work-'+n+'-8','进入模拟面试 ↗','fullProject');
+    }
+  }
+  const summary=d=>done(d.n)+' / '+steps.length+' 项已练　·　'+spent();
+  function chapterPage(d){
+    const {n,minutes}=d;
+    return '<div class="planChapter"><div class="breadcrumb">'+link('plan','← 全书精编')+' / 第 '+n+' 章 / '+duration(minutes)+'</div>'+
+      '<h1>'+esc(C[n].name)+'</h1><p>'+esc(d.goal)+'　·　'+link('chapter-'+n,'原书目录')+'</p>'+
+      '<div class="planMeter"><span id="unitCount">'+summary(d)+'</span><progress id="unitProgress" max="'+steps.length+'" value="'+done(n)+'" aria-label="本章完成项"></progress></div>'+
+      '<nav class="stepMenu" aria-label="跳到本章任务">'+steps.map(([k,,t],i)=>link('unit-'+n+'-'+k,'<span>'+t+'</span><b>'+['诊断','精讲','推导','论文','手推','排错','快练','实战','速查','面试'][i]+'</b>')).join('')+'</nav>'+
+      '<p class="planTip">按分钟数控制节奏，练过后勾选。没弄懂的记入复盘，优先用全书的 8 小时余量补。</p>'+
+      steps.map(([k,,title])=>'<section class="planStep" id="step-'+k+'" tabindex="-1"><div class="stepBar">'+
+        '<span>'+timeFor(n,k)+' 分钟</span><h3>'+title+'</h3><label><input type="checkbox" id="tick-'+k+'" data-log="'+k+'" '+(get(n,k)?'checked':'')+'> 已练</label></div>'+
+        '<div class="stepBody">'+content(d,k)+'</div></section>').join('')+
+      '<div class="planActual"><label>本章实际用时 <input type="number" id="plan-minutes" min="0" max="1440" step="1" inputmode="numeric" placeholder="选填" data-log="minutes" value="'+(get(n,'minutes')??'')+'"> 分钟</label><span id="unitBudget"></span></div>'+
+      '<p class="planTip" id="unitSummary">'+summary(d)+'</p><div class="move">'+(n>1?unitLink(n-1,'← 第 '+(n-1)+' 章'):link('plan','全书总览'))+
+      (n<28?unitLink(n+1,'第 '+(n+1)+' 章 →','primary'):link('plan','查看全书进度 →','primary'))+'</div>'+
+      '<div class="unitBar"><button type="button" id="topOfUnit">本章目录 ↑</button><span id="planStatus" role="status">'+(volatile?'保存失败，请先复制笔记。':'进度与笔记保存在本机')+'</span></div></div>';
+  }
+  function write(id,v,el,replace=false){
+    const apply=data=>{
+      data[id]={v,t:Math.max(Date.now(),(data[id]?.t||0)+1)};
+      log=data;
+    };
+    try{
+      if(volatile)throw Error('storage');
+      const raw=localStorage.getItem(key);
+      const profile=raw===null?{format:'math-llm-study-2',last:0,at:{},finish:{},seen:{},fav:[],log:[],review:{}}:JSON.parse(raw);
+      if(profile?.format!=='math-llm-study-2'||!Array.isArray(profile.fav)||!profile.at)throw Error('profile');
+      profile.plan=Study.planLog(profile.plan);
+      if(!replace&&el.type!=='checkbox'&&profile.plan[id]?.v!==log[id]?.v&&profile.plan[id]?.v!==v){
+        log=profile.plan;conflict(el);return;
+      }
+      apply(profile.plan);
+      localStorage.setItem(key,JSON.stringify(profile));
+      $('planStatus').textContent='已保存到本机';
+    }catch{
+      volatile=true;apply(log);
+      $('planStatus').textContent='本次修改未能保存，离开前请复制笔记。';
+    }
+  }
+  function conflict(el){
+    if(el.dataset.conflict)return;
+    el.dataset.conflict='true';
+    const box=document.createElement('div');
+    box.className='planConflict';box.setAttribute('role','alert');
+    box.innerHTML='另一页改过这一栏。本页内容尚未保存，切换前请选择。 <button type="button">载入另一页</button> <button type="button">保留本页</button>';
+    el.closest('label').after(box);
+    const d=units[Number(view.split('-')[1])-1],id=d.n+'-'+el.dataset.log;
+    box.onclick=e=>{
+      if(e.target.tagName!=='BUTTON')return;
+      if(e.target===box.firstElementChild)el.value=log[id]?.v??'';
+      else{
+        if(!el.reportValidity())return;
+        write(id,valueOf(el),el,true);
+      }
+      delete el.dataset.conflict;box.remove();update(d);
+    };
+  }
+  const valueOf=el=>el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?null:+el.value):el.value;
+  function update(d){
+    $('unitProgress').value=done(d.n);
+    $('unitCount').textContent=$('unitSummary').textContent=summary(d);
+    const m=get(d.n,'minutes');
+    $('unitBudget').textContent=m==null?'本章建议 '+d.minutes+' 分钟':m>d.minutes?'比计划多用 '+(m-d.minutes)+' 分钟':m===d.minutes?'用时符合计划':'比计划少用 '+(d.minutes-m)+' 分钟';
+  }
+  function refresh(profile){
+    const before=log;load(profile);
+    const d=units[Number(view.split('-')[1])-1];
+    for(const el of reading.querySelectorAll('[data-log]')){
+      const k=el.dataset.log;
+      if(el.type==='checkbox')el.checked=!!get(d.n,k);
+      else if(el.dataset.conflict)continue;
+      else if(el!==document.activeElement)el.value=get(d.n,k)??'';
+      else if(before[d.n+'-'+k]?.v!==get(d.n,k)&&valueOf(el)!==get(d.n,k))conflict(el);
+    }
+    for(const [k,index] of [['diagnose',0],['math',d.math],['applied',d.applied]]){
+      $('step-'+k).querySelector('.stepBody').innerHTML=work(d,index);
+    }
+    update(d);
+  }
+  function mount(){
+    if(view==='plan')return;
+    const d=units[Number(view.split('-')[1])-1];
+    update(d);
+    $('topOfUnit').onclick=()=>{
+      const nav=reading.querySelector('.stepMenu');
+      nav.scrollIntoView({block:'start'});nav.firstElementChild.focus({preventScroll:true});
+    };
+    $('copyPlan').onclick=async()=>{
+      const target=$('copyNote'),prompt=['第 '+d.n+' 章　'+d.goal,d.project,
+        '只完成上述模拟任务。用可在 CPU 运行的最小 Python 示例复算，给出运行命令、一个边界测试和判定依据。将计算、实际运行结果与待验证项分开。'].join('\n\n');
+      try{await navigator.clipboard.writeText(prompt);target.textContent='已复制题面，不含参考答案'}
+      catch{
+        const box=document.createElement('textarea');
+        box.readOnly=true;box.value=prompt;box.setAttribute('aria-label','手动复制精简任务');
+        target.textContent='请手动复制';target.append(box);box.focus();box.select();
+      }
+    };
+    const page=reading.querySelector('.planChapter');
+    for(const el of page.querySelectorAll('[data-kind]'))el.ontoggle=()=>reveal(el,d.n);
+    page.onclick=e=>{
+      const a=e.target.closest('a');
+      if(a?.closest('.stepMenu')&&a.hash===location.hash){focus();return}
+      const step=a?.closest('.planStep');
+      if(!step||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
+      // Back returns to the exercise that was opened, even after a previous direct link.
+      try{history.replaceState(history.state,'','#unit-'+d.n+'-'+step.id.slice(5))}catch{}
+    };
+    page.oninput=e=>{
+      const el=e.target,k=el.dataset.log;
+      if(!k||el.dataset.conflict)return;
+      if(k==='minutes'&&!el.validity.valid){
+        $('unitBudget').textContent='请输入 0 到 1440 之间的整数';return;
+      }
+      write(d.n+'-'+k,valueOf(el),el);update(d);
+    };
+  }
+  function focus(){
+    const k=view.split('-')[2];
+    if(!k)return;
+    const el=$('step-'+k);
+    el.focus({preventScroll:true});el.scrollIntoView({block:'start'});
+  }
+  const render=route=>route==='plan'?overview():chapterPage(units[+route.split('-')[1]-1]);
+  return {load,refresh,banner,home,chapter,back,render,mount,focus,index};
+})();

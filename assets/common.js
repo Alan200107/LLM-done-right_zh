@@ -258,7 +258,24 @@ const Study=(()=>{
   const unique=(a,b)=>[...new Set([...a,...b])];
   // Stage 0 is the diagnostic, 1–6 are individual exercises, 7–8 project/interview.
   const isWork=id=>typeof id==='string'&&/^work-([1-9]|1\d|2[0-8])-[0-8]$/.test(id);
-  const trainRoute=id=>isWork(id)||['today','bank','jobs','mock','drills'].includes(id);
+  const planRoute=id=>id==='plan'||/^unit-([1-9]|1\d|2[0-8])(-(diagnose|read|proof|papers|math|applied|others|project|quiz|exit))?$/.test(id);
+  const trainRoute=id=>isWork(id)||planRoute(id)||['today','bank','jobs','mock','drills'].includes(id);
+  // Store each checkbox and draft independently. A later uncheck also survives import.
+  function planLog(raw){
+    const data={};
+    for(const [id,item] of Object.entries(raw||{})){
+      const match=/^([1-9]|1\d|2[0-8])-(diagnose|read|proof|papers|math|applied|others|project|quiz|exit|minutes|report|note)$/.exec(id);
+      if(!match||!Number.isSafeInteger(item?.t)||item.t<=0||item.t>=8640000000000000)continue;
+      const field=match[2],v=item.v;
+      if(field==='minutes'){
+        if(v!==null&&!(Number.isInteger(v)&&v>=0&&v<=1440))continue;
+      }else if(field==='report'||field==='note'){
+        if(typeof v!=='string')continue;
+      }else if(typeof v!=='boolean')continue;
+      data[id]={t:item.t,v:typeof v==='string'?v.slice(0,3000):v};
+    }
+    return data;
+  }
   function training(raw){
     const items={};
     const date=t=>Number.isSafeInteger(t)&&t>0&&t<8640000000000000?t:0;
@@ -351,6 +368,12 @@ const Study=(()=>{
     }
     s.lastView=(r.time||0)>(s.at[s.last]?.time||0)||(!s.last&&r.last)?'review':'book';
     s.review=r;
+    if(a.plan||b.plan){
+      s.plan=planLog(a.plan);
+      for(const [id,item] of Object.entries(planLog(b.plan))){
+        if(!s.plan[id]||item.t>s.plan[id].t)s.plan[id]=item;
+      }
+    }
     if(a.training||b.training){
       const t=s.training=training(a.training),other=training(b.training);
       const latest=({items,last})=>items[last]?.time||0;
@@ -391,6 +414,6 @@ const Study=(()=>{
     if(kind==='q'&&!e.repeat&&e.key.toLowerCase()==='a')return 'solution';
     return '';
   }
-  return {main,extra,core,optional,chapterMatch,chapterOptions,following,isWork,trainRoute,training,esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
+  return {main,extra,core,optional,chapterMatch,chapterOptions,following,isWork,planRoute,planLog,trainRoute,training,esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
     blockId,assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,bookmarks,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
 })();

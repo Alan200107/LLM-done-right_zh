@@ -194,3 +194,107 @@
   .sheet .codeView pre .codeLine{display:inline;padding:0}
   .sheet .codeView pre .codeLine::before{content:none}
 }
+
+/* The condensed course keeps the same palette as the chapter and training pages. */
+.planBanner,.planNow,.unitPlanRow,.planMeter,.planActual,.stepBar{display:flex;gap:14px;align-items:center}
+.planBanner,.planNow,.planMeter{justify-content:space-between}
+.planBanner,.planJump{border-block:1px solid var(--line);margin:15px 0;font-size:15px}
+.planBanner{flex-wrap:wrap;gap:0 14px;padding:4px 0}
+.planBanner a,.planJump,.planTask,.fullProject{display:inline-block;padding:10px 0;line-height:1.65}
+.planJump{display:block;font-size:14px}
+.planBanner strong,.planBanner a:last-child,.planTask{font-weight:650}
+.planNow{background:var(--tint);border-radius:10px;color:var(--green)}
+.planNow{margin:24px 0 12px;padding:22px 24px;flex-wrap:wrap}
+.planNow h2,.planPart h2{margin-top:5px}
+.planPart{margin-top:36px}
+.planPart h2{margin-bottom:12px}
+.unitPlanRow{padding:15px 12px;border-top:1px solid var(--line)}
+.unitPlanRow>span,.stepBar>span{font:600 14px var(--mono);min-width:5.2em}
+.unitPlanRow>div{flex:1}
+.unitPlanRow b,.unitPlanRow small{display:block}
+.unitPlanRow b{color:var(--ink);font-weight:600}
+.unitPlanRow.upcoming,.unitPlanRow:hover,.planPages a:hover{background:var(--tint)}
+.unitPlanRow:hover b,.unitPlanRow.upcoming b{color:var(--green)}
+.planChapter{max-width:860px;margin:auto}
+.planChapter h1{font-size:clamp(26px,2.7vw,36px)}
+.planMeter{margin:16px 0 8px;flex-wrap:wrap;gap:4px 14px}
+.planMeter progress{height:10px;width:165px;accent-color:var(--green)}
+.planMeter span,.planTip,.planDraft,.fullProject,.planGuide,.planActual,.unitBar{font-size:14px}
+.planGuide summary,.planAnswer summary{font-weight:600;padding:10px 0;min-height:44px;line-height:1.7;color:var(--green)}
+.planGuide p{margin:4px 0 10px;max-width:50em}
+.planStep{border-bottom:1px solid var(--line);padding:17px 2px 21px;scroll-margin-top:calc(var(--top) + 14px);outline:0}
+.planStep:focus-visible{outline:2px solid var(--green);outline-offset:5px}
+.stepBar{justify-content:space-between;min-height:42px}
+.stepBar>span{color:var(--green);min-width:5.65em}
+.stepBar h3{flex:1;font-size:18px}
+.stepBar label{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:7px;padding:10px 3px}
+.stepBar input{width:18px;height:18px;margin:0}
+.stepBar:has(:checked) :is(label,h3){color:var(--green)}
+.stepBody{margin-left:94px;line-height:1.9}
+.stepBody p:not(.planTip){color:var(--ink)}
+.planTask{padding-right:8px;border-bottom:1px dotted currentColor;margin-bottom:8px}
+.planPages{display:grid;gap:5px;margin:12px 0}
+.planPages a{border:1px solid var(--line);border-radius:7px;padding:8px 14px;line-height:1.7}
+.planPages b{font-size:14px;margin-right:6px}
+.planAnswer{margin:6px 0 0}
+.planAnswer p{padding:12px 15px;border-left:3px solid var(--green);background:var(--tint)}
+#copyPlan{color:var(--green);border:1px solid var(--green);border-radius:7px;margin:14px 0;padding:9px 13px;font-size:15px}
+.planDraft{display:block;font-weight:600}
+.planConflict{width:100%;padding:10px;background:var(--tint);color:var(--warm)}
+.planConflict button{text-decoration:underline;min-height:44px;color:var(--green);padding-inline:6px}
+.planChapter textarea{line-height:1.72}
+.planActual{flex-wrap:wrap;margin:15px 0 7px}
+.planActual input{width:6em;padding:9px;margin-inline:6px;border-radius:6px;border:1px solid var(--line);background:var(--paper);font-size:16px}
+.unitBar{display:flex;gap:12px;align-items:center;justify-content:space-between;position:sticky;bottom:0;background:var(--paper);color:var(--muted);padding:8px 2px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);text-align:right}
+@media(max-width:740px){
+  .planNow{padding:14px;gap:8px}
+  .planNow h2,.planPart h2{font-size:21px}
+  .unitPlanRow{padding:13px 3px;gap:9px;display:grid;grid-template-columns:1fr auto}
+  .unitPlanRow>div{grid-column:1/-1;grid-row:2}
+  .unitPlanRow>span{font-size:13px}
+  .unitPlanRow small{font-size:12px}
+  .stepBar{display:grid;grid-template-columns:1fr auto;gap:2px 4px;margin-bottom:9px}
+  .stepBar>span{font-size:13px}
+  .stepBar h3{grid-row:2;font-size:17px}
+  .stepBar label{grid-column:2;grid-row:1/3}
+  .stepBody{margin:0}
+  .planMeter progress{width:100%}
+}
+@media print{
+  .planGuide,.planAnswer:not([open]),#copyPlan,.unitBar,.stepMenu{display:none}
+  .planPart,.planStep{break-inside:avoid}
+  .stepBody{margin-left:0}
+  .planChapter textarea{max-height:none}
+}
+
+.stepMenu{display:grid;grid-template-columns:repeat(5,1fr);gap:2px 8px;scroll-margin-top:calc(var(--top) + 12px);padding-block:9px;border-block:1px solid var(--line);margin:18px 0 10px}
+.stepMenu a{font-size:14px;padding:7px 0;font-weight:610;text-align:center;background:var(--tint);border-radius:5px}
+.stepMenu b{display:none}
+.unitBar button{color:var(--green);white-space:nowrap;min-height:36px;font-weight:610}
+.stepBody h4{font-size:18px;line-height:1.55;margin:27px 0 9px}
+.planLead,.planProof{background:var(--tint);border-radius:9px;padding:16px 20px}
+.planProof{padding-left:40px}
+.stepBody ol li+li{margin-top:8px}
+.stepBody ol li::marker{color:var(--green);font-weight:650}
+.planItem{border-bottom:1px solid var(--line)}
+.planItem>summary{color:var(--green);font-size:15px;line-height:1.7;padding:12px 0;font-weight:600;min-height:44px}
+.planItem[open]>summary{color:var(--warm)}
+.planItem>div{padding-bottom:10px}
+.planItem p+p,.planPrompt{margin-top:10px}
+.planPrompt,.planItem li,.shortQuestion pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.planItem pre{font:14px/1.65 var(--mono);background:var(--tint);padding:12px;overflow-x:auto;border-radius:7px}
+.planItem ol{padding-left:1.6em}
+.shortQuestion{max-width:100%;overflow:auto}
+.shortQuestion :is(table,pre,.display){display:block;overflow-x:auto;max-width:100%;padding-block:6px}
+.shortQuestion :is(p,li){margin-block:9px}
+.shortQuestion th,.shortQuestion td{padding:5px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.shortQuestion math{font-size:1.07em}
+@media(max-width:740px){
+ .stepMenu{gap:4px}
+ .stepMenu b{display:inline}
+ .stepMenu span{display:none}
+ .unitBar{font-size:13px}
+ .stepMenu a{padding:9px 0}
+ .planProof{padding:10px 10px 10px 32px}
+ .planLead{padding:13px}
+}
