@@ -7,10 +7,37 @@ const base = process.argv[2] === '--offline' ? new URL('../',pathToFileURL(__fil
 const offline = base.protocol === 'file:';
 const url = path => new URL(path,base).href;
 const cases = [
-  ['Chrome',chromium,{viewport:{width:1366,height:860}}],
+  ['Chrome',chromium,{viewport:{width:1280,height:720}}],
   ['Android',chromium,devices['Pixel 7']],
   ['iPhone',webkit,devices['iPhone 13']]
 ];
+
+// A node can exist and have a size yet be outside the screen or covered.
+const hit=el=>el.evaluate(e=>{
+  const r=e.getBoundingClientRect();
+  return e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+});
+async function touchChecks(ctx,page,button){
+  const session=await ctx.newCDPSession(page);
+  const send=(type,points)=>session.send('Input.dispatchTouchEvent',{
+    type,touchPoints:points.map(([x,y],id)=>({x,y,id:id+1}))
+  });
+  const {x,y,width,height}=await button.boundingBox();
+  const cx=x+width/2,cy=y+height/2;
+  // The right finger moves less to keep the pinch anchor near the arrow.
+  const points=f=>[[cx-50*f,cy],[cx+7*f,cy]];
+  await send('touchStart',points(1));
+  for(let i=1;i<=8;i++)await send('touchMove',points(1+1.4*i/8));
+  await send('touchEnd',[]);
+  assert.equal(await page.locator('#scale').innerText(),'240%');
+  assert(await hit(button),'lost arrow after pinch');
+  await button.tap();
+  assert.equal(await button.getAttribute('aria-expanded'),'false');
+  assert(await hit(button),'lost arrow after collapse');
+  await button.tap();
+  assert.equal(await button.getAttribute('aria-expanded'),'true');
+  await session.detach();
+}
 
 async function check([name,engine,options]) {
   const browser = await engine.launch(engine===chromium && process.env.CHROME_PATH ?
@@ -67,6 +94,9 @@ async function check([name,engine,options]) {
     await expanded('part-2',true);
     await click(at('ch-5').locator('.label'));
     await expanded('ch-5',true);
+    for(const key of ['.label','a','.toggle']){
+      assert(await hit(at('sec-5-1').locator(key)),name+' missing first section '+key);
+    }
     await click(toggle('sec-5-1'));
     await expanded('sec-5-1',true);
     await at('e5-1').waitFor();
@@ -98,7 +128,26 @@ async function check([name,engine,options]) {
       },[previous,sign]);
     };
     await zoom('#zoomIn',1);
+    await zoom('#zoomIn',1);
+    assert(await hit(toggle('sec-5-1')),name+' lost selected section');
     await zoom('#zoomOut',-1);
+    await zoom('#zoomOut',-1);
+    if(options.hasTouch&&engine===chromium)await touchChecks(ctx,page,toggle('sec-5-1'));
+    await click(page.locator('#scale'));
+    const {width,height}=page.viewportSize();
+    for(const direction of [1,-1]){
+      const start=direction>0 ? .3 : .7;
+      for(let i=0;i<6;i++){
+        await page.mouse.move(width*start,height*start);
+        await page.mouse.down();
+        await page.mouse.move(width*(1-start),height*(1-start),{steps:4});
+        await page.mouse.up();
+      }
+      assert(await page.locator('.node .label').evaluateAll(labels=>labels.some(el=>{
+        const r=el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      })),name+' empty screen after dragging');
+    }
     await click(page.locator('#fit'));
     assert.deepEqual(await progress(),original);
     assert.equal(ctx.pages().length,1);
@@ -112,9 +161,10 @@ async function check([name,engine,options]) {
     await page.locator('#preview').waitFor({state:'hidden'});
     await page.goto(url('mindmap.html#q5-1'));
     await page.locator('#excerpt p').first().waitFor();
+    for(const id of ['open','dismiss','scale','fit'])assert(await hit(page.locator('#'+id)),name+' obscured '+id);
     assert.match(await page.locator('#excerpt').innerText(),/未来信息/);
     assert.doesNotMatch(await page.locator('#excerpt').innerText(),/解答|协方差/);
-    assert.equal(await page.locator('#open').evaluate(a=>a.href),url('read.html#review-q5-1'));
+    assert.equal(await page.locator('#open').evaluate(a=>a.href),url('read.html?jump=map#review-q5-1'));
     await click(page.locator('#dismiss'));
     await click(page.locator('#palette'));
     assert.equal(await page.locator('html').getAttribute('data-palette'),'day');
@@ -125,7 +175,7 @@ async function check([name,engine,options]) {
     await page.goto(url('mindmap.html#sec-5-1'));
     await expanded('sec-5-1',true);
     const link = at('e5-1').locator('a[href]');
-    assert.equal(await link.evaluate(a=>a.href),url('read.html#review-e5-1'));
+    assert.equal(await link.evaluate(a=>a.href),url('read.html?jump=map#review-e5-1'));
     const popup = page.waitForEvent('popup');
     await click(link);
     const reader = await popup;
@@ -133,6 +183,36 @@ async function check([name,engine,options]) {
     assert.equal(new URL(reader.url()).hash,'#review-e5-1');
     await reader.close();
     await expanded('sec-5-1',true);
+    if(!options.hasTouch){
+      // With all of chapter 9 expanded at once, long edges used to pass
+      // behind the shorter chapter 11 and 12 labels.
+      await page.goto(url('mindmap.html#ch-9'));
+      await expanded('ch-9',true);
+      const conflicts=await page.evaluate(()=>{
+        const ch=mindTree.children.flatMap(p=>p.children||[]).find(v=>v.id==='ch-9');
+        for(const v of ch.children)document.querySelector('[data-id="'+v.id+'"] .toggle').click();
+        const rects=[...document.querySelectorAll('.node')].map(n=>({
+          x:n.offsetLeft,y:n.offsetTop,w:n.offsetWidth,h:n.offsetHeight,id:n.dataset.id
+        }));
+        const issues=[];
+        for(const [i,a] of rects.entries()){
+          for(const b of rects.slice(i+1)){
+            if(a.x+a.w>b.x&&b.x+b.w>a.x&&a.y+a.h>b.y&&b.y+b.h>a.y)issues.push(a.id+' / '+b.id);
+          }
+        }
+        for(const line of document.querySelectorAll('#wires path')){
+          const len=line.getTotalLength(),start=line.getPointAtLength(0),end=line.getPointAtLength(len);
+          const others=rects.filter(r=>r.x<end.x&&!(r.x<=start.x&&r.x+r.w>=start.x&&r.y<=start.y&&r.y+r.h>=start.y));
+          for(let i=0;i<len;i+=3){
+            const {x,y}=line.getPointAtLength(i);
+            const rect=others.find(r=>x>r.x&&x<r.x+r.w&&y>r.y&&y<r.y+r.h);
+            if(rect){issues.push('line / '+rect.id);break}
+          }
+        }
+        return issues;
+      });
+      assert.deepEqual(conflicts,[]);
+    }
     assert.deepEqual(errors,[]);
     console.log(name,'通过导图入口、分支开合、直达链接、搜索、缩放、例解跳转及进度隔离');
   } finally { await browser.close(); }

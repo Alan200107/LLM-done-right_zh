@@ -4,7 +4,7 @@
 const mindTree=(()=>{
   const guide=id=>'index.html#'+id;
   const read=id=>'read.html#'+id;
-  const card=id=>read('review-'+id);
+  const card=id=>'read.html?jump=map#review-'+id;
   const fast=id=>'projects/fast.html#'+id;
   const project=id=>'projects/index.html#'+id;
   const sequence=(start,end,make)=>Array.from({length:end-start},(_,i)=>make(i+start));

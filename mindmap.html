@@ -7,13 +7,13 @@
   <title>全书思维导图 · 大语言模型的数学原理</title>
   <meta name="description" content="从全书逐层展开到篇、章、小节、例解、习题与项目。可搜索、缩放、离线阅读。">
   <link rel="icon" href="assets/icon.svg">
-  <link rel="stylesheet" href="assets/mindmap.css?v=a78d68834440">
+  <link rel="stylesheet" href="assets/mindmap.css?v=375642a2cb32">
   <script defer src="assets/catalog.js?v=e01257124ee7"></script>
   <script defer src="assets/common.js?v=1faeddc04062"></script>
   <script defer src="assets/problems.js?v=212e6ef52aa9"></script>
   <script defer src="projects/fast-data.js?v=4d90f10fa9bb"></script>
-  <script defer src="assets/map-data.js?v=9a99e1cda702"></script>
-  <script defer src="assets/mindmap.js?v=97f7fc740b51"></script>
+  <script defer src="assets/map-data.js?v=16f7b0e89f73"></script>
+  <script defer src="assets/mindmap.js?v=9e55fc8e25ac"></script>
 </head>
 <body>
   <header>
@@ -43,7 +43,7 @@
         <svg id="wires" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
         <div id="nodes"></div>
       </div>
-      <div id="loading" role="status">正在整理教材目录…</div>
+      <div id="loading" role="status">正在整理教材目录…<p>如果一直没有显示，请刷新页面，或<a href="index.html#routes">打开教材目录</a>。</p></div>
       <noscript>需要允许本地 JavaScript 才能展开导图。<a href="read.html">返回教材</a></noscript>
     </div>
     <nav id="crumbs" aria-label="当前位置"></nav>
@@ -56,10 +56,11 @@
     </div>
     <div id="tip"><span>拖动画布</span><span>点箭头展开或收起</span><span>↗ 打开教材</span></div>
     <aside id="preview" aria-label="节点详情" hidden>
-      <div class="drawerTop"><span id="category"></span><button id="dismiss" class="tool" aria-label="关闭详情"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-      <h2 id="detailTitle"></h2>
-      <div id="excerpt"></div>
-      <a id="open" target="_blank" rel="noopener">打开教材 ↗</a>
+      <div class="drawerTop"><span id="category"></span><a id="open" target="_blank" rel="noopener">打开教材 ↗</a><button id="dismiss" class="tool" aria-label="关闭详情"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+      <div id="detailBody" tabindex="0" role="region" aria-labelledby="detailTitle">
+        <h2 id="detailTitle"></h2>
+        <div id="excerpt"></div>
+      </div>
     </aside>
     <div class="sr" aria-live="polite" id="status"></div>
   </main>

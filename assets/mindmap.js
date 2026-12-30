@@ -108,7 +108,8 @@ const book=[];
         down[i]=child.down[i]+offset;
       });
     }
-    const mid=(kids.at(-1)?.offset||0)/2;
+    // Keep the first child within reach of its parent even in a short window.
+    const mid=Math.min((kids.at(-1)?.offset||0)/2,Math.max(52,(stage.clientHeight-164)*.65));
     for(const c of kids)c.offset-=mid;
     v.up=[-v.h/2,...up.map(y=>y-mid)];
     v.down=[v.h/2,...down.map(y=>y-mid)];
@@ -121,6 +122,7 @@ const book=[];
     }
     for(const v of visible){
       v.w=v.el.offsetWidth;v.h=v.el.offsetHeight;
+      v.labelWidth=v.el.querySelector('.label').offsetWidth;
       columns[v.depth]=Math.max(columns[v.depth]||0,v.w);
     }
     if(mobile){
@@ -145,10 +147,12 @@ const book=[];
       const p=v.parent;
       if(!p)continue;
       const edge=document.createElementNS(svg,'path'),y=v.y+v.h/2;
-      const x0=mobile?p.x+8:p.x+p.w-19,y0=p.y+(mobile?p.h:p.h/2),mid=(x0+v.x)/2;
+      const x0=mobile?p.x+8:p.x+p.w-19,y0=p.y+(mobile?p.h:p.h/2);
+      // Short titles end early. Bend only in the gap after the widest sibling.
+      const bend=p.x+columns[p.depth],mid=(bend+v.x)/2;
       edge.setAttribute('d',mobile?
         'M'+x0+' '+y0+'V'+(y-10)+'Q'+x0+' '+y+' '+v.x+' '+y:
-        'M'+x0+' '+y0+'C'+mid+' '+y0+' '+mid+' '+y+' '+v.x+' '+y);
+        'M'+x0+' '+y0+'H'+bend+'C'+mid+' '+y0+' '+mid+' '+y+' '+v.x+' '+y);
       edge.setAttribute('stroke',['#aca4ff','#91b8e4','#74c7ae','#deb77a','#d6a2d8'][p.depth]||'#91b8e4');
       edges.push(edge);
     }
@@ -165,67 +169,110 @@ const book=[];
     by('status').textContent=name(active)+'，当前显示 '+visible.length+' 项';
   }
 
-  // Positions are in unscaled canvas coordinates. Keep the controls clear
-  // and move only as far as necessary to show the newly opened branch.
+  // Measure the actual controls, including the preview and phone safe areas.
+  function bounds(){
+    const mobile=narrow(),margin=mobile?11:24;
+    const box=stage.getBoundingClientRect();
+    const y=crumbs.childElementCount?crumbs.getBoundingClientRect().bottom-box.top+9:14;
+    const bottom=by('zoomIn').parentElement.getBoundingClientRect().top-box.top-10;
+    const side=preview.hidden?null:preview.getBoundingClientRect();
+    const right=side&&!mobile?side.left-12:box.width-margin;
+    const end=side&&mobile?side.top-box.top-10:bottom;
+    return {x:margin,y,right,bottom:Math.max(y+32,end),width:right-margin,height:Math.max(32,end-y)};
+  }
+  // Sparse trees have empty corners. Keep a real control in reach instead
+  // of merely keeping the outer bounding box on screen.
+  function keepReachable(area){
+    // Allow some travel at the ends, without dragging a whole column away.
+    const slack=narrow()?56:Math.min(160,area.height/3);
+    left=clamp(left,Math.min(area.x,area.right-w*zoom)-slack,
+      Math.max(area.x,area.right-w*zoom)+slack);
+    top=clamp(top,Math.min(area.y,area.bottom-h*zoom)-slack,
+      Math.max(area.y,area.bottom-h*zoom)+slack);
+    let best=Infinity,dx=0,dy=0;
+    for(const v of visible){
+      const cx=left+(v.x+v.labelWidth/2)*zoom,cy=top+(v.y+v.h/2)*zoom;
+      const mx=Math.min(v.labelWidth*zoom/2,area.width/3);
+      const my=Math.min(v.h*zoom/2,area.height/3);
+      const over=Math.max(0,(v.w*zoom-area.width)/2);
+      const sx=clamp(cx,area.x+mx-over,area.right-mx+over)-cx;
+      const sy=clamp(cy,area.y+my,area.bottom-my)-cy;
+      if(!sx&&!sy)return;
+      if(sx*sx+sy*sy<best){best=sx*sx+sy*sy;dx=sx;dy=sy}
+    }
+    left+=dx;top+=dy;
+  }
   function paint(){
-    const W=stage.clientWidth,H=stage.clientHeight;
-    left=clamp(left,Math.min(W*.5,92)-w*zoom,W-Math.min(W*.5,92));
-    top=clamp(top,65-h*zoom,H-76);
+    const area=bounds();
+    keepReachable(area);
+    // Don't leave links visible behind the toolbar, breadcrumb or preview.
+    const cut=preview.hidden||narrow()?0:stage.clientWidth-area.right-6;
+    stage.style.clipPath='inset('+Math.max(0,area.y-7)+'px '+cut+'px '+
+      Math.max(0,stage.clientHeight-area.bottom-6)+'px 0)';
     world.style.transform='translate('+left+'px,'+top+'px) scale('+zoom+')';
     by('scale').textContent=(zoom<.01?'<1':Math.round(100*zoom))+'%';
     by('zoomIn').disabled=zoom>=2.5;
+    by('zoomOut').disabled=zoom<=.18;
   }
-  const upper=()=>active===root?14:55;
-  const lower=()=>Math.max(76,stage.getBoundingClientRect().bottom-by('zoomIn').getBoundingClientRect().top+12);
   function fit(initial=false){
-    const W=stage.clientWidth,H=stage.clientHeight;
-    const room=Math.max(72,H-upper()-lower());
-    zoom=Math.min(initial?1:1.2,(W-(narrow()?24:58))/w,room/h);
+    const a=bounds();
+    zoom=Math.min(initial?1:1.2,a.width/w,a.height/h);
     if(initial)zoom=Math.max(narrow()?1:.8,zoom);
-    left=Math.max(12,(W-w*zoom)/2);
-    top=upper()+Math.max(0,(room-h*zoom)/2);
-    if(initial&&!narrow()&&room<h*zoom)top=upper()+room/2-(root.y+root.h/2)*zoom;
+    left=a.x+Math.max(0,(a.width-w*zoom)/2);
+    top=a.y+Math.max(0,(a.height-h*zoom)/2);
+    if(initial&&!narrow()&&a.height<h*zoom)top=a.y+a.height/2-(root.y+root.h/2)*zoom;
     paint();
   }
-  function scaleTo(value,x=stage.clientWidth/2,y=stage.clientHeight/2){
+  function scaleTo(value,x,y){
     const next=clamp(value,Math.min(zoom,.18),2.5);
     left=x+(left-x)*next/zoom;
     top=y+(top-y)*next/zoom;
     zoom=next;
     paint();
   }
-  function reveal(v,children=true,center=false){
-    const mobile=narrow(),margin=mobile?11:28;
-    const W=stage.clientWidth-(preview.hidden||mobile?0:preview.offsetWidth+34);
-    const H=stage.clientHeight-(preview.hidden||!mobile?lower():preview.offsetHeight+24);
+  function zoomButton(factor){
+    const a=bounds(),x=left+(active.x+active.w/2)*zoom,y=top+(active.y+active.h/2)*zoom;
+    // Don't jump back to an offscreen selection after a deliberate pan.
+    const here=y>=a.y&&y<=a.bottom&&left+active.x*zoom<a.right&&left+(active.x+active.w)*zoom>a.x;
+    scaleTo(zoom*factor,here?x:a.x+a.width/2,here?y:a.y+a.height/2);
+    if(here)reveal(active,false);
+  }
+  function reveal(v,children=true,center=false,source=''){
+    const mobile=narrow(),area=bounds();
     const focus=children?[v,...branches(v)]:[v];
-    // On a permalink show context on the left instead of centering one isolated
-    // node. Don't force extra columns into the viewport by shrinking the text.
+    // A permalink can include ancestors when there is room.
     let first=v;
     if(!mobile&&center){
       const far=Math.max(...focus.map(c=>c.x+c.w));
-      while(first.parent&&(far-first.parent.x)*zoom<=W-2*margin){
+      while(first.parent&&(far-first.parent.x)*zoom<=area.width){
         first=first.parent;
         const group=[...focus,first,...branches(first)];
         const span=Math.max(...group.map(c=>c.y+c.h))-Math.min(...group.map(c=>c.y));
-        if(span*zoom<=H-upper())focus.push(...group.slice(focus.length));
+        if(span*zoom<=area.height)focus.push(...group.slice(focus.length));
         else if(first===v.parent)focus.push(first);
       }
     }
     const lo=Math.min(...focus.map(c=>c.y)),hi=Math.max(...focus.map(c=>c.y+c.h));
     const end=Math.max(...focus.map(c=>c.x+c.w));
-    function shift(pos,a,b,min,max,target,far){
-      const start=min-a*zoom,finish=max-b*zoom;
-      if(finish<start){
-        if((far-target)*zoom<=max-min)return min-target*zoom;
-        return (max+min-(target+far)*zoom)/2;
-      }
-      return center?(start+finish)/2:clamp(pos,start,finish);
+    // If the entire group is taller than the viewport, start with the first
+    // child, stopping short of moving the parent below the controls.
+    function shift(pos,a,b,min,max,start,finish){
+      const low=min-a*zoom,high=max-b*zoom;
+      if(low<=high)return center?(low+high)/2:clamp(pos,low,high);
+      if((finish-start)*zoom>max-min)return (min+max-(start+finish)*zoom)/2;
+      return clamp(low,min-start*zoom,max-finish*zoom);
     }
-    left=shift(left,first.x,end,margin,W-margin,v.x,v.x+v.w);
-    if(mobile&&zoom<=1)left=(W-w*zoom)/2;
-    top=shift(top,lo,hi,upper(),H,v.y,v.y+v.h);
-    if(mobile&&children&&hi>v.y+v.h&&zoom*(hi-lo)>H-upper())top=upper()-v.y*zoom;
+    if(v.w*zoom>area.width){
+      // An oversized title cannot be centered without losing the arrow.
+      // Keep whichever control was actually used within reach.
+      const control=v.el.querySelector(source||(v.children.length?'.toggle':'a'));
+      const cx=v.x+(control.classList.contains('label')?v.labelWidth/2:
+        control.classList.contains('toggle')?v.w-control.offsetWidth/2:v.labelWidth+control.offsetWidth/2);
+      const pad=Math.min(22*zoom,area.width/3);
+      left=clamp(left,area.x+pad-cx*zoom,area.right-pad-cx*zoom);
+    }else left=shift(left,first.x,end,area.x,area.right,v.x,v.x+v.w);
+    if(mobile&&zoom<=1)left=(stage.clientWidth-w*zoom)/2;
+    top=shift(top,lo,hi,area.y,area.bottom,v.y,v.y+v.h);
     paint();
   }
   const setHash=v=>{
@@ -249,7 +296,7 @@ const book=[];
     active=v;
     render();
     left=oldX-v.x*zoom;top=oldY-v.y*zoom;
-    reveal(v);
+    reveal(v,true,false,source);
     setHash(v);
     if(focused)refocus(v,source);
   }
@@ -281,7 +328,7 @@ const book=[];
     const page=v.id.match(/^page-(\d+)-(\d+)$/);
     const answer=v.parent.id.startsWith('answers-');
     if(answer)excerpt.textContent='这里包含分步解答，建议先完成对应习题。';
-    preview.hidden=false;preview.scrollTop=0;
+    preview.hidden=false;by('detailBody').scrollTop=0;excerpt.scrollLeft=0;
     reveal(v,false);
     if((!page&&!question)||answer)return;
     const n=+(page||question)[1];
@@ -322,14 +369,17 @@ const book=[];
     if(!b)return;
     const v=all.get(b.closest('.node').dataset.id);
     if(v.children.length)toggle(v,b.classList.contains('toggle')?'.toggle':'.label');
-    else if(active===v&&!preview.hidden)preview.hidden=true;
+    else if(active===v&&!preview.hidden)closeDetail();
     else detail(v);
   });
-  by('dismiss').onclick=()=>{preview.hidden=true;refocus(active)};
+  function closeDetail(){
+    if(!preview.hidden){preview.hidden=true;paint()}
+  }
+  by('dismiss').onclick=()=>{closeDetail();refocus(active)};
   by('fold').onclick=()=>navigate(root);
-  by('zoomIn').onclick=()=>scaleTo(zoom*1.2);
-  by('zoomOut').onclick=()=>scaleTo(zoom/1.2);
-  by('scale').onclick=()=>{scaleTo(1);reveal(active,false)};
+  by('zoomIn').onclick=()=>zoomButton(1.2);
+  by('zoomOut').onclick=()=>zoomButton(1/1.2);
+  by('scale').onclick=()=>{zoom=1;reveal(active,true,true)};
   by('fit').onclick=()=>{preview.hidden=true;fit()};
 
   function hideSearch(){
@@ -385,7 +435,7 @@ const book=[];
   });
   nodes.addEventListener('focusin',e=>{
     const v=all.get(e.target.closest('.node').dataset.id);
-    if(e.target.matches(':focus-visible'))reveal(v,false);
+    if(e.target.matches(':focus-visible'))reveal(v,false,false,e.target.matches('a')?'a':'.'+e.target.className);
   });
   nodes.addEventListener('keydown',e=>{
     if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
@@ -454,7 +504,7 @@ const book=[];
   window.addEventListener('pointercancel',release);
   stage.addEventListener('click',e=>{
     if(dragged&&e.detail){e.preventDefault();e.stopPropagation();return}
-    if(!e.target.closest('.node'))preview.hidden=true;
+    if(!e.target.closest('.node'))closeDetail();
   },true);
   stage.addEventListener('wheel',e=>{
     e.preventDefault();

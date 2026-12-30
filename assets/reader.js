@@ -838,6 +838,9 @@ function rvOpen(to,entry=false,prior=null){
   const v=rvData.id[to];
   const jump=entry&&new URLSearchParams(location.search).get('jump');
   const range=jump&&/^range(-?[0-9]+)$/.exec(jump);
+  // A fresh map jump targets the heading, even for the last open card.
+  // Reload and Back carry a prior history entry and still resume reading.
+  if(!prior&&jump==='map'){r.show=false;r.top=rvSavedTop=0}
   if(!prior&&range&&+range[1]>=-2&&Study.chapterMatch(v.n,+range[1])){
    r.scope='all';r.chapter=+range[1];
   }else if(jump==='due'&&Study.due(r,v.id)){

@@ -127,7 +127,8 @@
 - 运行 `python3 scripts/check.py` 可独立复算全部 28 章互动实验的初始值，追加章号可单独验算，例如 `python3 scripts/check.py 22`。只使用 Python 标准库。
 - 可选的浏览器回归测试使用 Playwright。先启动上面的本地服务，安装 Playwright 及 Chromium、WebKit 后运行 `node scripts/browser-check.cjs http://127.0.0.1:8000/`。也可以把地址替换为已发布的站点根网址。测试使用独立浏览器上下文，模拟桌面、Android 和 iPhone，验证做题、跨日复习、报告以及电脑备份在手机上的恢复。环境变量 `CHROME_PATH` 可以指定 Chrome 可执行文件。
 - 已有上述浏览器测试环境时，在解压根目录执行 `node scripts/fast-check.cjs --offline`，会在禁用网络的新上下文中用本地文件检查两条快线、公式、书签与两份备份的恢复。
-- 运行 `node scripts/mindmap-check.cjs --offline` 检查导图的展开与收起、搜索、缩放、题干预览、跳转和进度隔离。也可将 `--offline` 换成站点根网址。
+- 运行 `node scripts/mindmap-check.cjs --offline` 检查导图的展开与收起、搜索、拖动、缩放、题干预览和进度隔离。运行 `node scripts/map-reader-check.cjs --offline` 检查从导图再次进入题目、例解及论文时的定位，以及阅读器的刷新与后退。两条命令都可以把 `--offline` 换成站点根网址。
+- 在第二条命令末尾加 `--links`，可在三种浏览器环境中各抽查 35 个跳转，确认新页面中的目标标题或控件能被直接点到。
 - GitHub Pages 从 main 分支根目录发布。
 
 学习路线的组织方式参考 [AGI 大锅烩的中文学习路线](https://tianyi-zhang-02.github.io/cooking-agi/learn/index.zh.html)。数值例子为教学构造。引用论文的实验、定理和使用条款请查阅各自原文。本仓库尚未为教材正文或站点代码指定开放许可。

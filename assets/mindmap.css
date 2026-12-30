@@ -43,6 +43,9 @@ main{min-height:0;flex:1;position:relative;overflow:hidden}
 #nodes{position:absolute;inset:0}
 #wires{position:absolute;width:100%;height:100%;overflow:visible;pointer-events:none;stroke-width:1.65}
 #loading,noscript{position:absolute;top:48%;width:100%;text-align:center;color:var(--muted)}
+#loading a,noscript a{color:var(--glow);text-decoration:underline}
+#loading p{font-size:14px;padding:0 12px;animation:showHelp 0s 5s backwards}
+@keyframes showHelp{from{visibility:hidden}to{visibility:visible}}
 .node{position:absolute;display:flex;align-items:center;width:max-content;max-width:338px;--fill:var(--sky);--ink:#bdcfe5;--edge:#96b7da}
 .d0{--fill:var(--lav);--ink:#d9d0ff;--edge:#b6aeff}
 .d2{--fill:var(--sea);--ink:#a6dfcf;--edge:#79c5b0}
@@ -76,8 +79,10 @@ main{min-height:0;flex:1;position:relative;overflow:hidden}
 #tip{position:absolute;right:22px;bottom:28px;color:var(--muted);background:var(--bg);font-size:13px;display:flex;padding:5px 0;border-radius:7px;pointer-events:none}
 #tip span{padding:0 12px}
 #tip span+span{border-left:1px solid var(--line)}
-#preview{position:absolute;right:18px;top:58px;max-height:calc(100% - 140px);width:min(362px,42%);padding:13px 20px 20px;background:var(--layer);border:1px solid var(--line);border-radius:16px;overflow:auto;overscroll-behavior:contain;box-shadow:var(--shadow);overflow-wrap:anywhere}
-.drawerTop{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--glow);font-size:13px}
+#preview{position:absolute;display:flex;flex-direction:column;right:18px;top:58px;max-height:calc(100% - 140px);width:min(362px,42%);padding:12px 18px 16px;background:var(--layer);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow-wrap:anywhere}
+#category{flex:1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#detailBody{overflow:auto;overscroll-behavior:contain}
+.drawerTop{display:flex;flex:none;align-items:center;gap:8px;color:var(--glow);font-size:13px}
 #dismiss{margin-right:-8px}
 h2{font-size:18px;line-height:1.5;margin:6px 0 0}
 #excerpt{font-size:15px;line-height:1.75;margin-top:12px;overflow:auto;color:var(--muted)}
@@ -85,7 +90,7 @@ h2{font-size:18px;line-height:1.5;margin:6px 0 0}
 #excerpt p{margin:0;white-space:normal}
 #excerpt p+p{margin-top:.65em}
 #excerpt math{font-size:1.1em}
-#open{display:inline-flex;margin-top:20px;background:var(--glow);color:var(--bar);border-radius:9px;font-size:14px;font-weight:580;padding:11px 15px}
+#open{flex:none;background:var(--glow);color:var(--bar);border-radius:9px;font-size:14px;font-weight:580;padding:9px 12px}
 @media(max-width:860px){
  header{gap:4px;padding-inline:10px}
  h1{margin-left:6px}
@@ -95,8 +100,6 @@ h2{font-size:18px;line-height:1.5;margin:6px 0 0}
 @media(max-width:679px){
  header{flex-wrap:wrap;padding:5px max(10px,env(safe-area-inset-right)) 9px max(10px,env(safe-area-inset-left));padding-top:max(5px,env(safe-area-inset-top))}
  header .separator,#full,#tip span:not(:last-child){display:none}
- main:has(#crumbs:not(:empty)) #stage{--path-space:47px}
- #stage{clip-path:inset(var(--path-space,0px) 0 max(67px,calc(58px + env(safe-area-inset-bottom))) 0)}
  #tip{right:7px;bottom:max(20px,calc(11px + env(safe-area-inset-bottom)));font-size:12px}
  #tip span+span{border:none;padding:0 8px}
  .back,#fold{padding-inline:5px}
@@ -114,17 +117,17 @@ h2{font-size:18px;line-height:1.5;margin:6px 0 0}
  .toggle,.dock .tool{width:44px;height:44px}
  .toggle svg{width:26px;height:26px}
  .dock{bottom:max(9px,env(safe-area-inset-bottom));left:11px;padding:2px}
- #preview{top:auto;right:9px;bottom:max(9px,env(safe-area-inset-bottom));max-height:48%;width:calc(100% - 18px);padding:8px 16px 16px}
- #open{margin-top:14px}
+ #preview{top:auto;right:9px;bottom:max(67px,calc(58px + env(safe-area-inset-bottom)));max-height:min(46%,calc(100% - 228px));width:calc(100% - 18px);padding:8px 14px 12px}
+ #open{padding:10px}
  h2{font-size:16px}
 }
 @media(max-width:339px){#fold span{display:none}#tip{right:2px}}
 @media(max-height:500px){
  #tip{display:none}
- #preview{top:4px;bottom:auto;max-height:calc(100% - 8px)}
+ #preview{top:50px;bottom:auto;right:8px;max-height:calc(100% - 58px);padding:8px 12px}
  #crumbs{max-width:58%}
  .dock{bottom:4px;left:6px}
 }
 @media(max-height:500px) and (max-width:679px){
- #preview{top:auto;bottom:5px;max-height:58%}
+ #preview{top:auto;bottom:60px;max-height:42%}
 }

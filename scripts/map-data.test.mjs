@@ -31,7 +31,7 @@ test('unique IDs and local destinations, including project and fast route anchor
     assert.ok(title.trim()&&(!note||typeof note==='string'),id);
     assert.ok(children?.length||href,id);
     if(!href)continue;
-    assert.match(href,/^(?:index|read|projects\/(?:index|fast))\.html#[\w-]+$/,id);
+    assert.match(href,/^(?:(?:index|read|projects\/(?:index|fast))\.html#|read\.html\?jump=map#review-)[\w-]+$/,id);
     const [file,key]=href.split('#');
     if(file==='index.html')assert.ok(study.trainRoute(key)||/^route-[1-7]$/.test(key),href);
     if(file==='projects/index.html')assert.ok(projects.includes('id="'+key+'"'),href);
@@ -73,7 +73,7 @@ test('20 foundation lessons, 7 parts, 28 chapters and 168 lesson branches in boo
 test('reader inventory, example placement and separate problem and solution paths',()=>{
   assert.equal(count(/^page-/),1090);
   assert.equal(count(/^e\d/),198);
-  assert.equal(nodes.filter(node=>node.href?.startsWith('read.html#review-r')).length,95);
+  assert.equal(nodes.filter(node=>node.href?.startsWith('read.html?jump=map#review-r')).length,95);
   assert.equal(count(/^q\d/),336);
   assert.equal(count(/^lab-/),32);
   assert.equal(count(/^work-\d+-\d$/),252);
@@ -81,12 +81,12 @@ test('reader inventory, example placement and separate problem and solution path
     const {n,q}=c;
     c.pages.forEach((_,i)=>target('page-'+n+'-'+(i+1),'read.html#c'+n+'p'+(i+1)));
     for(const [id,,,,page] of c.eg){
-      target(id,'read.html#review-'+id);
+      target(id,'read.html?jump=map#review-'+id);
       const section=c.starts.filter(p=>p<=page).length;
       assert.ok(children('sec-'+n+'-'+section).includes(id),id);
     }
     for(const [id,,,,,,status] of c.ref){
-      target(id,'read.html#review-'+id);
+      target(id,'read.html?jump=map#review-'+id);
       assert.equal(byId.get(id).tag==='部分核对',status==='partial');
     }
     for(const [page] of c.widgets||[[c.practice[1]]]){
@@ -96,7 +96,7 @@ test('reader inventory, example placement and separate problem and solution path
     }
     c.tests.forEach((_,i)=>{
       const id='q'+n+'-'+i;
-      target(id,'read.html#review-'+id);
+      target(id,'read.html?jump=map#review-'+id);
       assert.equal(children('page-'+n+'-'+(q+Math.floor(i/4)))[i%4],id);
       assert.equal(children('answers-'+n)[Math.floor(i/2)],'page-'+n+'-'+(q+3+Math.floor(i/2)));
       assert.ok(!byId.get(id).children&&!byId.get(id).note,id);
