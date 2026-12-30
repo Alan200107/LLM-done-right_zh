@@ -229,7 +229,7 @@ shards.forEach((data,i)=>out.set('assets/search/'+(i+1)+'.js','Study.addIndex('+
 // Invalidate the loader and its lazy chapters/indexes together after an update.
 const revision=s=>createHash('sha256').update(s).digest('hex').slice(0,12);
 const lazy=revision(json(chapters)+[...out.values()].join(''));
-const versioned=html=>html.replace(/((?:href|src)=")(assets\/[\w.-]+\.(?:js|css))(?:\?v=[\da-f]+)?"/g,(_,prefix,file)=>{
+const versioned=html=>html.replace(/((?:href|src)=")(assets\/[\w.-]+\.(?:js|css)|projects\/fast-data\.js)(?:\?v=[\da-f]+)?"/g,(_,prefix,file)=>{
   const content=out.get(file)??read(file);
   return prefix+file+'?v='+revision(content+(file==='assets/common.js'?lazy:''))+'"';
 });
@@ -281,16 +281,17 @@ for(const [i,d] of compactBook.entries()){
 out.set('assets/problems.js','const problems='+json(lessons)+';\nconst compactBook='+json(compactBook)+';\n');
 const index=versioned(read('index.html'));
 out.set('index.html',index);
+out.set('mindmap.html',versioned(read('mindmap.html')));
 out.set('read.html',versioned(template).replace('<!--PAPERS-->',()=>lite));
-out.set('learn/index.zh.html',index.replaceAll('href="assets/','href="../assets/').replaceAll('src="assets/','src="../assets/').replaceAll('href="read.html','href="../read.html?entry=learn'));
+out.set('learn/index.zh.html',index.replaceAll('href="assets/','href="../assets/').replaceAll('src="assets/','src="../assets/').replaceAll('href="read.html','href="../read.html?entry=learn').replaceAll('href="mindmap.html','href="../mindmap.html'));
 for(const [f,s] of out){
   if(f.endsWith('.js'))new Script(s,{filename:f});
   if(check)assert(read(f)===s,'生成文件未更新 '+f+'，请运行 node build.mjs');
   else {mkdirSync(f.slice(0,f.lastIndexOf('/')+1)||'.',{recursive:true});writeFileSync(f,s)}
 }
-for(const f of ['index.html','read.html','learn/index.zh.html']){
+for(const f of ['index.html','read.html','learn/index.zh.html','mindmap.html']){
   const html=out.get(f)||read(f);
-  for(const m of html.matchAll(/(?:href|src)="(?:\.\.\/)?(assets\/[^"]+)"/g)){
+  for(const m of html.matchAll(/(?:href|src)="(?:\.\.\/)?(assets\/[^"]+|projects\/fast-data\.js(?:\?v=[\da-f]+)?)"/g)){
     const path=m[1].split('?')[0];
     if(path.endsWith('.js'))new Script(read(path),{filename:path});
     else assert(read(path).length>0,path);

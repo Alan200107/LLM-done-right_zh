@@ -41,6 +41,13 @@ const chGroup=n=>groups.findIndex(([a,b])=>a<=n&&b>=n);
 const progress=(x,y)=>'<div class="track" role="progressbar" aria-label="已读章节" aria-valuenow="'+x+'" aria-valuemax="'+y+'"><i style="width:'+100*x/y+'%"></i></div>';
 function side(){
  const n=+view.split('-')[1], idx=Study.isWork(view)||view.startsWith('chapter-')?chGroup(n):view.startsWith('route-')?n-1:chGroup(+state.last||1);
+ const section=view.match(/^unit-(\d+)-read-([1-6])$/);
+ const unit=view.match(/^unit-\d+-(proof|papers|quiz|project|diagnose|exit)$/);
+ const unitMap={proof:'proof',papers:'papers',quiz:'quiz',project:'mini',diagnose:'work',exit:'exit'};
+ const branch=view==='chapter-0'?'#foundation':Study.basicRoute(view)?'#basic-'+view.slice(10):
+  section?'#sec-'+n+'-'+section[2]:unit?'#'+unitMap[unit[1]]+'-'+n:Study.isWork(view)?'#'+view:
+  /^(unit|chapter)-/.test(view)?'#ch-'+n:view.startsWith('route-')?'#part-'+n:'';
+ $('mindmapLink')?.setAttribute('href',root+'mindmap.html'+branch);
  $('chapterlist').innerHTML=Course.sideLinks()+'<a class="all" href="#routes">数学教材</a><a class="all" href="#questions">概念例解</a><a class="all" href="#quiz">自测题</a>'+groups.map(([a,b,name],i)=>
  '<details '+(idx===i?'open':'')+'><summary><small>'+num(i+1)+'</small>'+name+'</summary>'+chapters(i).map(c=>'<a class="chlink" href="#chapter-'+c.n+'"><small>'+num(c.n)+'</small><span>'+escapeHTML(c.name)+'</span>'+(done(c.n)?'✓':'')+'</a>').join('')+'</details>').join('')+
  '<a class="all" href="#index">全部章节</a><a class="all" href="#symbols">符号与记号</a>'+readTo('star','首轮重点','all')+readTo('topics','研究专题','all')+readTo('review-paperlist','论文索引','all');

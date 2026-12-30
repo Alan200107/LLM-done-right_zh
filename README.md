@@ -1,5 +1,7 @@
 # 大语言模型的数学原理
 
+[打开全书思维导图](https://alan200107.github.io/LLM-done-right_zh/mindmap.html)　点标题或圆形箭头展开分支，再点一次收起。试试[第 5 章的点积注意力](https://alan200107.github.io/LLM-done-right_zh/mindmap.html#sec-5-1)，点问题预览，点 ↗ 打开原文。可以拖动画布，也可以搜索后复制地址分享当前节点。导图不调用 AI，下载整仓后可离线打开根目录的 `mindmap.html`。
+
 [今日学习](https://alan200107.github.io/LLM-done-right_zh/) · [算法题库](https://alan200107.github.io/LLM-done-right_zh/#bank) · [企业实战](https://alan200107.github.io/LLM-done-right_zh/#jobs) · [模拟面试](https://alan200107.github.io/LLM-done-right_zh/#mock) · [我的复习](https://alan200107.github.io/LLM-done-right_zh/#drills)
 
 [数学教材](https://alan200107.github.io/LLM-done-right_zh/#routes) · [概念例解](https://alan200107.github.io/LLM-done-right_zh/#questions) · [全部章节](https://alan200107.github.io/LLM-done-right_zh/#index) · [符号与记号](https://alan200107.github.io/LLM-done-right_zh/#symbols) · [课后自测](https://alan200107.github.io/LLM-done-right_zh/#quiz) · [论文索引](https://alan200107.github.io/LLM-done-right_zh/read.html#review-paperlist)
@@ -125,6 +127,7 @@
 - 运行 `python3 scripts/check.py` 可独立复算全部 28 章互动实验的初始值，追加章号可单独验算，例如 `python3 scripts/check.py 22`。只使用 Python 标准库。
 - 可选的浏览器回归测试使用 Playwright。先启动上面的本地服务，安装 Playwright 及 Chromium、WebKit 后运行 `node scripts/browser-check.cjs http://127.0.0.1:8000/`。也可以把地址替换为已发布的站点根网址。测试使用独立浏览器上下文，模拟桌面、Android 和 iPhone，验证做题、跨日复习、报告以及电脑备份在手机上的恢复。环境变量 `CHROME_PATH` 可以指定 Chrome 可执行文件。
 - 已有上述浏览器测试环境时，在解压根目录执行 `node scripts/fast-check.cjs --offline`，会在禁用网络的新上下文中用本地文件检查两条快线、公式、书签与两份备份的恢复。
+- 运行 `node scripts/mindmap-check.cjs --offline` 检查导图的展开与收起、搜索、缩放、题干预览、跳转和进度隔离。也可将 `--offline` 换成站点根网址。
 - GitHub Pages 从 main 分支根目录发布。
 
 学习路线的组织方式参考 [AGI 大锅烩的中文学习路线](https://tianyi-zhang-02.github.io/cooking-agi/learn/index.zh.html)。数值例子为教学构造。引用论文的实验、定理和使用条款请查阅各自原文。本仓库尚未为教材正文或站点代码指定开放许可。

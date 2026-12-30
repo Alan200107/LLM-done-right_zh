@@ -171,7 +171,7 @@ function showHome(kind='contents'){
  let html='<div class="overline">大语言模型的数学原理</div><h1>'+tabNames[kind]+'</h1>';
  if(kind==='contents'){
     html='<div class="overline">理论推导　·　经典论文　·　习题详解</div><h1>大语言模型的数学原理</h1><p class="guide">7 篇　'+book.length+' 章　'+(book.length*6)+' 小节　'+book.length*12+' 道习题与详解</p>'+card+
-    '<div class="jump"><a href="index.html#chapter-0">第 0 章 · 数学基础</a>'+tagLink(1,1,'从第一章开始')+'<button data-recap="examples">概念例解</button><button data-recap="paperlist">论文索引</button><button data-recap="start">随身复习</button><button data-home="topics">专题路线</button><button data-home="star">★ 首轮重点</button><button data-home="recent">阅读历史</button><button data-home="marked">我的书签</button><button data-home="complete">已读章节</button></div>'+
+    '<div class="jump"><a href="mindmap.html">思维导图</a><a href="index.html#chapter-0">第 0 章 · 数学基础</a>'+tagLink(1,1,'从第一章开始')+'<button data-recap="examples">概念例解</button><button data-recap="paperlist">论文索引</button><button data-recap="start">随身复习</button><button data-home="topics">专题路线</button><button data-home="star">★ 首轮重点</button><button data-home="recent">阅读历史</button><button data-home="marked">我的书签</button><button data-home="complete">已读章节</button></div>'+
     parts.map(([a,b,title],j)=>!C[a]?'':'<section class="unit" id="part'+(j+1)+'"><h2><span>第'+'一二三四五六七'[j]+'篇</span>'+title+'</h2>'+book.filter(c=>c.n>=a&&c.n<=b).map(item).join('')+'</section>').join('');
  }else if(kind==='topics'){html+=explore()
  }else if(kind==='star'){
@@ -219,7 +219,7 @@ function addExerciseHints(c){
 }
 function renderRead(n){
  const c=C[n];active=n;desk.hidden=true;view.hidden=false;by('done').hidden=by('flag').hidden=by('homeTop').hidden=by('mini').hidden=false;document.title=chName(n)+' · 随身复习版';
- sideRead(c);let head='<div class="readerhead">'+tagLink(n,1,'开篇')+tagLink(n,2,'本章路线')+stage(c)+tagLink(n,c.paper,'论文')+tagLink(n,c.q,'习题')+tagLink(n,c.q+3,'解答')+'<a href="index.html#work-'+n+'-0">实战训练</a><span class="space"></span><span class="meta">'+(mode==='story'?'直觉选读':mode==='test'?'独立练习':'完整教材')+'</span></div>';
+ sideRead(c);let head='<div class="readerhead">'+tagLink(n,1,'开篇')+tagLink(n,2,'本章路线')+'<a href="mindmap.html#ch-'+n+'">本章导图</a>'+stage(c)+tagLink(n,c.paper,'论文')+tagLink(n,c.q,'习题')+tagLink(n,c.q+3,'解答')+'<a href="index.html#work-'+n+'-0">实战训练</a><span class="space"></span><span class="meta">'+(mode==='story'?'直觉选读':mode==='test'?'独立练习':'完整教材')+'</span></div>';
  const next=Study.following(n),previous=Study.core[Study.core.indexOf(n)-1];
  const back=previous&&previous!==n-1?resumeLink(previous,'← 主线第 '+previous+' 章'):'';
  const onward=next&&next!==n+1&&!Study.optional(n)?resumeLink(next,'主线第 '+next+' 章 →','featured'):'';

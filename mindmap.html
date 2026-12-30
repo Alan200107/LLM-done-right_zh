@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN" data-palette="night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#1d2127">
+  <title>全书思维导图 · 大语言模型的数学原理</title>
+  <meta name="description" content="从全书逐层展开到篇、章、小节、例解、习题与项目。可搜索、缩放、离线阅读。">
+  <link rel="icon" href="assets/icon.svg">
+  <link rel="stylesheet" href="assets/mindmap.css?v=a78d68834440">
+  <script defer src="assets/catalog.js?v=e01257124ee7"></script>
+  <script defer src="assets/common.js?v=1faeddc04062"></script>
+  <script defer src="assets/problems.js?v=212e6ef52aa9"></script>
+  <script defer src="projects/fast-data.js?v=4d90f10fa9bb"></script>
+  <script defer src="assets/map-data.js?v=9a99e1cda702"></script>
+  <script defer src="assets/mindmap.js?v=97f7fc740b51"></script>
+</head>
+<body>
+  <header>
+    <a class="back tool" href="index.html" aria-label="返回教材" title="返回教材"><svg viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg><span>教材</span></a>
+    <span class="separator"></span>
+    <h1>全书思维导图</h1>
+    <div id="search">
+      <div class="searchbox">
+        <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.7"/><path d="m15 15 5.5 5.5"/></svg>
+        <input id="query" type="search" placeholder="搜索章节、概念或题目" aria-label="在导图中搜索" autocomplete="off" autocapitalize="off" aria-controls="results" aria-expanded="false">
+        <kbd>/</kbd>
+      </div>
+      <div id="results" hidden></div>
+    </div>
+    <button id="fold" class="tool" title="收起分支，只看主干" aria-label="收起分支，只看主干">
+      <svg viewBox="0 0 24 24"><path d="m4 5 4 4 4-4M4 19l4-4 4 4M3 12h17M16 6h4m-4 12h4"/></svg><span>收起分支</span>
+    </button>
+    <button id="palette" class="tool" title="切换为浅色" aria-label="切换为浅色">
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1.8v2.3M12 19.9v2.3M1.8 12h2.3M19.9 12h2.3M4.8 4.8l1.6 1.6m11.2 11.2 1.6 1.6m0-14.4-1.6 1.6M6.4 17.6l-1.6 1.6"/></svg>
+      <svg class="moon" viewBox="0 0 24 24"><path d="M21 14a9 9 0 0 1-11-11 9.1 9.1 0 1 0 11 11Z"/></svg>
+    </button>
+    <button id="full" class="tool" aria-label="进入全屏" title="进入全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
+  </header>
+  <main>
+    <div id="stage" role="region" aria-label="教材思维导图，可拖动、缩放。方向键浏览分支，回车展开或收起。">
+      <div id="world">
+        <svg id="wires" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+        <div id="nodes"></div>
+      </div>
+      <div id="loading" role="status">正在整理教材目录…</div>
+      <noscript>需要允许本地 JavaScript 才能展开导图。<a href="read.html">返回教材</a></noscript>
+    </div>
+    <nav id="crumbs" aria-label="当前位置"></nav>
+    <div class="dock" role="group" aria-label="视图控制">
+      <button class="tool" id="zoomOut" title="缩小 (−)" aria-label="缩小"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button class="tool" id="scale" title="还原到 100%" aria-label="还原到原始大小">100%</button>
+      <button class="tool" id="zoomIn" title="放大 (+)" aria-label="放大"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <span class="separator"></span>
+      <button class="tool" id="fit" title="显示全部已展开的节点 (0)" aria-label="适应画布"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M3 16v4h4M21 8V4h-4m4 12v4h-4"/><rect x="7" y="8" width="10" height="8" rx="1.5"/></svg></button>
+    </div>
+    <div id="tip"><span>拖动画布</span><span>点箭头展开或收起</span><span>↗ 打开教材</span></div>
+    <aside id="preview" aria-label="节点详情" hidden>
+      <div class="drawerTop"><span id="category"></span><button id="dismiss" class="tool" aria-label="关闭详情"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+      <h2 id="detailTitle"></h2>
+      <div id="excerpt"></div>
+      <a id="open" target="_blank" rel="noopener">打开教材 ↗</a>
+    </aside>
+    <div class="sr" aria-live="polite" id="status"></div>
+  </main>
+</body></html>
