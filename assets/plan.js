@@ -242,10 +242,10 @@ const Plan=(()=>{
     const {id}=b;
     return '<article class="basics planChapter"><div class="breadcrumb">'+basicLink(0,'← 第 0 章 · 数学基础')+' / 0.'+id+'</div>'+
       '<h1>'+esc(b.title)+'</h1><p class="planLead">'+tex(b.ask)+'</p><div id="mathStatus" role="status"></div>'+
-      '<h2>先看定义</h2>'+b.defs.map(t=>'<p>'+tex(t)+'</p>').join('')+
-      '<h2>'+esc(b.proofTitle)+'</h2><ol class="planProof">'+b.proof.map(t=>'<li>'+tex(t)+'</li>').join('')+'</ol>'+
-      '<h2>回到开头的问题</h2><p>'+tex(b.example)+'</p><p class="baseLimit"><b>容易忽略的条件</b>　'+tex(b.pitfall)+'</p>'+
-      '<h2>自己试一试</h2><p>'+tex(b.quiz)+'</p>'+draft('0-'+id,'note','我的解法','写下条件、推导和还没想明白的地方')+
+      '<h2>先看定义</h2>'+b.defs.map((t,i)=>'<p id="def-'+id+'-'+(i+1)+'">'+tex(t)+'</p>').join('')+
+      '<h2 id="base-proof-'+id+'">'+esc(b.proofTitle)+'</h2><ol class="planProof">'+b.proof.map(t=>'<li>'+tex(t)+'</li>').join('')+'</ol>'+
+      '<h2 id="base-case-'+id+'">回到开头的问题</h2><p>'+tex(b.example)+'</p><p class="baseLimit"><b>容易忽略的条件</b>　'+tex(b.pitfall)+'</p>'+
+      '<h2 id="base-quiz-'+id+'">自己试一试</h2><p>'+tex(b.quiz)+'</p>'+draft('0-'+id,'note','我的解法','写下条件、推导和还没想明白的地方')+
       details('看提示','<p>'+tex(b.hint)+'</p>')+details('核对答案与推导','<p>'+tex(b.answer)+'</p>')+
       '<label class="baseCheck"><input type="checkbox" data-log="read" id="baseRead" '+(hasRead(b)?'checked':'')+'> 标记本节已读</label>'+
       '<h2>在模型中用到它的地方</h2><div class="planPages">'+b.links.map(n=>link(resumeUnit(units[n-1]),'第 '+n+' 章　'+esc(units[n-1].goal)+(done(n)&&!complete(n)?'　· 继续学习':''))).join('')+'</div>'+
@@ -263,6 +263,15 @@ const Plan=(()=>{
     }catch{
       status.innerHTML='公式暂以 LaTeX 显示。<button type="button">重试加载</button>';
       status.querySelector('button').onclick=()=>typeset(page);
+    }
+    // A map deep link targets the typeset paragraph. Preserve the lesson
+    // hash used for navigation and notes. Ignore stale, unrelated targets.
+    if(!page.isConnected||!location.search)return;
+    const key=new URLSearchParams(location.search).get('focus');
+    const target=key&&document.getElementById(key);
+    if(target&&page.contains(target)&&/^(def-|base-(proof|case|quiz)-)/.test(key)){
+      target.classList.add('fromMap');
+      target.scrollIntoView({block:'start'});
     }
   }
 

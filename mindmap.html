@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#1d2127">
   <title>全书思维导图 · 大语言模型的数学原理</title>
-  <meta name="description" content="从全书逐层展开到篇、章、小节、例解、习题与项目。可搜索、缩放、离线阅读。">
+  <meta name="description" content="从篇、章、主题和小节逐层展开到数学概念、模型推导、例解与习题。可按原问题或中英文术语搜索，支持离线阅读。">
   <link rel="icon" href="assets/icon.svg">
-  <link rel="stylesheet" href="assets/mindmap.css?v=375642a2cb32">
+  <link rel="stylesheet" href="assets/mindmap.css?v=52c5ad44307b">
   <script defer src="assets/catalog.js?v=e01257124ee7"></script>
   <script defer src="assets/common.js?v=1faeddc04062"></script>
-  <script defer src="assets/problems.js?v=212e6ef52aa9"></script>
+  <script defer src="assets/problems.js?v=4023f359872d"></script>
   <script defer src="projects/fast-data.js?v=4d90f10fa9bb"></script>
-  <script defer src="assets/map-data.js?v=16f7b0e89f73"></script>
-  <script defer src="assets/mindmap.js?v=9e55fc8e25ac"></script>
+  <script defer src="assets/map-concepts.js?v=39dd1a80a0b1"></script>
+  <script defer src="assets/map-data.js?v=8565f6413c27"></script>
+  <script defer src="assets/mindmap.js?v=c45cae2ae643"></script>
 </head>
 <body>
   <header>
@@ -56,10 +57,18 @@
     </div>
     <div id="tip"><span>拖动画布</span><span>点箭头展开或收起</span><span>↗ 打开教材</span></div>
     <aside id="preview" aria-label="节点详情" hidden>
-      <div class="drawerTop"><span id="category"></span><a id="open" target="_blank" rel="noopener">打开教材 ↗</a><button id="dismiss" class="tool" aria-label="关闭详情"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+      <div class="drawerTop">
+        <span id="category"></span>
+        <button id="jumpRelated" class="tool" aria-controls="related" hidden>关联 ↓</button>
+        <a id="open" target="_blank" rel="noopener">打开教材 ↗</a>
+        <button id="dismiss" class="tool" aria-label="关闭详情"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
       <div id="detailBody" tabindex="0" role="region" aria-labelledby="detailTitle">
         <h2 id="detailTitle"></h2>
+        <div id="original"></div>
         <div id="excerpt"></div>
+        <div id="keywords"></div>
+        <nav id="related" aria-label="导图中的关联知识"></nav>
       </div>
     </aside>
     <div class="sr" aria-live="polite" id="status"></div>

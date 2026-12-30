@@ -1,6 +1,8 @@
 # 大语言模型的数学原理
 
-[打开全书思维导图](https://alan200107.github.io/LLM-done-right_zh/mindmap.html)　点标题或圆形箭头展开分支，再点一次收起。试试[第 5 章的点积注意力](https://alan200107.github.io/LLM-done-right_zh/mindmap.html#sec-5-1)，点问题预览，点 ↗ 打开原文。可以拖动画布，也可以搜索后复制地址分享当前节点。导图不调用 AI，下载整仓后可离线打开根目录的 `mindmap.html`。
+[打开全书思维导图](https://alan200107.github.io/LLM-done-right_zh/mindmap.html)　按「篇 → 章 → 主题 → 小节 → 知识点」逐层展开，点圆形箭头收起，点 ↗ 打开原文。可以拖动画布，也可以按原问题、中英文术语或缩写搜索，复制地址分享当前节点。导图不调用 AI，下载整仓后可离线打开根目录的 `mindmap.html`。
+
+第一次读某章，先点「主线」。例如[第 5 章的注意力主线](https://alan200107.github.io/LLM-done-right_zh/mindmap.html#page-5-2)可以往回查[线性层的反向传播](https://alan200107.github.io/LLM-done-right_zh/mindmap.html#def-10-4)，也可以往后看[在线 Softmax 怎样分块合并](https://alan200107.github.io/LLM-done-right_zh/mindmap.html#sec-27-1)。复习时可直接查[为什么缩放点积](https://alan200107.github.io/LLM-done-right_zh/mindmap.html#page-5-4)，从预览进入对应论文卡。
 
 [今日学习](https://alan200107.github.io/LLM-done-right_zh/) · [算法题库](https://alan200107.github.io/LLM-done-right_zh/#bank) · [企业实战](https://alan200107.github.io/LLM-done-right_zh/#jobs) · [模拟面试](https://alan200107.github.io/LLM-done-right_zh/#mock) · [我的复习](https://alan200107.github.io/LLM-done-right_zh/#drills)
 
@@ -119,6 +121,7 @@
 下载与本机启动见[第一次离线使用](#第一次离线使用)。
 
 - 章节源文件是 `chapters/01.js` 至 `28.js`。每个文件用 `book.push(...)` 包裹一份多行 JSON。阅读器按需加载章节。主线与选读顺序见 `assets/common.js`。编辑入口用 `index.html`，编辑阅读器外壳用 `templates/read.html`。
+- 导图标题和检索词在 `map/00.json` 至 `28.json`，章内主线与跨章链接在 `map/paths.json`。构建时会核对主题、小节、页码和第 0 章定义数量，并生成 `assets/map-concepts.js`。题目回链的个别修订放在 `studySections`，键为章内训练题号，值为题名和精讲小节序号。导图和「回看精讲」共用修订，检索实验仍用 `practice/` 中原先的小节编号作为弱标签。不要把实验标签视为唯一正确的知识归属。
 - 改写段落时，可把旧版页面对应元素的标识保留为显式 `data-pid`（页内唯一，1 至 100 位英文字母、数字、下划线、连字符或点）。其余段落按内容识别。正文中可用 `#c章号p页码~标识` 跳到显式标记的段落。早期的数字位置书签仍可读取。
 - 新训练内容在 `practice/01.json` 至 `28.json`。每章按 quiz、tasks、project、interview 组织。诊断题选项下标从 0 开始，推荐练习和原书小节序号从 1 开始。修改后运行构建并提交生成的 `assets/problems.js` 及入口版本号。地址 `#work-章号-阶段` 中 0 为诊断，1–6 为六类主问题，7 为项目，8 为面试。不要调整已上线的阶段顺序，以免错配已有记录。
 - 章节数据中，第四个字段 `ps[i][3]` 为 `true` 表示扩写时新增的页面。`xref` 按原版页码记录对应的新版页码，首位是占位值 0。构建时会核对这两项。互动实验的容器使用 `div.widget`，图中的 SVG 元素不使用这个类。

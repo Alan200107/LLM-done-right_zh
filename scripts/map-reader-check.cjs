@@ -25,6 +25,7 @@ async function checkLinks(map,click){
   };
   for(const n of [5,14,18,28])targets['page-'+n+'-39']='#p39 h2';
   for(const id of ['work-5-2','work-5-7','basic-1','ch-19'])targets[id]='#content h1';
+  for(const id of ['def-10-4','base-proof-15','base-case-19','base-quiz-20'])targets[id]='#'+id+'.fromMap';
   for(const id of ['e5-1','q5-1','r05-01'])targets[id]='#review .rvbox .rvt';
   for(const [id,selector] of Object.entries(targets)){
     await map.goto(url('mindmap.html#'+id));

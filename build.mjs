@@ -278,6 +278,48 @@ for(const [i,d] of compactBook.entries()){
   assert([3,4].includes(d.pages.length)&&d.pages.every((p,j)=>valid(d.n,p)&&
     p>(d.pages[j-1]||0)&&p<catalog[d.n-1].paper),label+' 精读页');
 }
+// Check the map's short labels against the source, then bundle them offline.
+const mapBasics=JSON.parse(read('map/00.json'));
+const paths=JSON.parse(read('map/paths.json'));
+const captions=a=>a.every(t=>typeof t==='string'&&t.trim().length>0&&!/[<>$`]/.test(t));
+assert.deepEqual(mapBasics.groups.flatMap(([,ids])=>ids).sort((a,b)=>a-b),foundations.map(b=>b.id));
+assert.equal(mapBasics.lessons.length,foundations.length);
+mapBasics.lessons.forEach(({id,defs,proof,example,quiz},i)=>{
+  assert.equal(id,i+1);
+  assert.equal(defs.length,foundations[i].defs.length,'基础定义 0.'+id);
+  assert(captions([...defs,proof,example,quiz]),'基础标题 0.'+id);
+});
+assert.equal(paths.length,chapters.length);
+const mapChapters=chapters.map(c=>{
+  const data=JSON.parse(read('map/'+pad(c.n)+'.json'));
+  const {n,topics,sections,pages,aliases={}}=data;
+  assert.equal(n,c.n);
+  // practice/ also defines the original math-search weak labels. Apply
+  // teaching links only to the browser data used by both the map and guide.
+  for(const [k,[title,section]] of Object.entries(data.studySections||{})){
+    const task=lessons[n-1].tasks[Number(k)-1];
+    assert.equal(task?.[0],title,'训练题回链 '+n+'-'+k);
+    assert(Number.isInteger(section)&&section>=1&&section<=sections.length);
+    task[1]=section;
+  }
+  delete data.studySections;
+  assert.equal(topics.length,c.sec.length);
+  assert.equal(sections.length,c.labs.length);
+  assert(captions([...topics,...sections,...Object.values(pages)]),'导图标题 '+n);
+  const expected=c.ps.slice(2,c.paper-1).map((_,i)=>i+3);
+  assert.deepEqual(Object.keys(pages).map(Number),expected,'导图页码 '+n);
+  for(const [p,a] of Object.entries(aliases))assert(pages[p]&&Array.isArray(a)&&captions(a),'导图关键词 '+n+'/'+p);
+  const review=[];
+  for(const p of expected){
+    const [,mode,tag]=c.ps[p-1];
+    if(!tag){assert.equal(mode,'test');review.push(p);continue}
+    const k=c.starts.filter(start=>start<=p).length-1;
+    assert.equal(tag,c.labs[k][0],'导图页归属 '+n+'/'+p);
+    assert(tag.startsWith(c.sec[Math.floor(k/2)][0]+'.'),'导图主题 '+tag);
+  }
+  return {...data,review,originalTopics:c.sec,path:paths[n-1]};
+});
+out.set('assets/map-concepts.js','const mapConcepts='+json([mapBasics,...mapChapters])+';\n');
 out.set('assets/problems.js','const problems='+json(lessons)+';\nconst compactBook='+json(compactBook)+';\n');
 const index=versioned(read('index.html'));
 out.set('index.html',index);

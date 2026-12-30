@@ -94,6 +94,8 @@ async function check([name,engine,options]) {
     await expanded('part-2',true);
     await click(at('ch-5').locator('.label'));
     await expanded('ch-5',true);
+    await click(toggle('topic-5-1'));
+    await expanded('topic-5-1',true);
     for(const key of ['.label','a','.toggle']){
       assert(await hit(at('sec-5-1').locator(key)),name+' missing first section '+key);
     }
@@ -109,6 +111,8 @@ async function check([name,engine,options]) {
     // Direct links and search must reveal the path without opening a reader.
     await page.goto(url('mindmap.html#ch-5'));
     await expanded('ch-5',true);
+    assert.match(await at('topic-5-1').innerText(),/从对齐到因果预测/);
+    await click(toggle('topic-5-1'));
     assert.match(await at('sec-5-1').innerText(),/加性对齐与缩放点积/);
     await page.locator('#crumbs button').first().waitFor();
     await click(page.locator('#fold'));
@@ -152,6 +156,35 @@ async function check([name,engine,options]) {
     assert.deepEqual(await progress(),original);
     assert.equal(ctx.pages().length,1);
 
+    // Original questions, English aliases and linked math work offline too.
+    await query.fill('从零启动的平均值为什么偏小');
+    await click(page.locator('#results button').first());
+    assert.match(await page.locator('#detailTitle').innerText(),/Adam.*偏差校正/);
+    assert.match(await page.locator('#original').innerText(),/从零启动/);
+    await query.fill('scaled dot product attention');
+    await click(page.locator('#results button').first());
+    assert.equal(new URL(page.url()).hash,'#page-5-4');
+    await page.locator('#related a[href="#r05-01"]').waitFor();
+    await page.goto(url('mindmap.html#page-5-2'));
+    await page.locator('#related a[href="#sec-27-1"]').waitFor();
+    assert.match(await page.locator('#excerpt').innerText(),/正温度/);
+    await click(page.locator('#jumpRelated'));
+    assert(await hit(page.locator('#related a').first()),name+' related section obscured');
+    await click(page.locator('#related a[href="#def-10-4"]'));
+    await page.locator('#excerpt math').first().waitFor();
+    assert.equal(await page.locator('#open').getAttribute('href'),'index.html?focus=def-10-4#chapter-0-10');
+    await click(page.locator('#related a[href="#base-case-10"]'));
+    await page.locator('#related a[href^="#ch-"]').first().waitFor();
+    await click(page.locator('#related a[href="#base-quiz-10"]'));
+    await page.locator('#excerpt math').first().waitFor();
+    assert.match(await page.locator('#excerpt').innerText(),/两条路径/);
+    assert.doesNotMatch(await page.locator('#excerpt').innerText(),/提示|答案|解答/);
+    await page.goto(url('mindmap.html#work-23-2'));
+    await click(page.locator('#related a[href="#sec-23-6"]'));
+    await expanded('sec-23-6',true);
+    assert.match(await at('page-23-27').innerText(),/生成失败与选择失败/);
+    assert.deepEqual(await progress(),original);
+
     // Local, read-only previews. A numbered question must not include
     // the solution, another question, or the reader's answer controls.
     await page.goto(url('mindmap.html#page-5-3'));
@@ -161,6 +194,7 @@ async function check([name,engine,options]) {
     await page.locator('#preview').waitFor({state:'hidden'});
     await page.goto(url('mindmap.html#q5-1'));
     await page.locator('#excerpt p').first().waitFor();
+    assert(await page.locator('#jumpRelated').isHidden());
     for(const id of ['open','dismiss','scale','fit'])assert(await hit(page.locator('#'+id)),name+' obscured '+id);
     assert.match(await page.locator('#excerpt').innerText(),/未来信息/);
     assert.doesNotMatch(await page.locator('#excerpt').innerText(),/解答|协方差/);
@@ -190,7 +224,12 @@ async function check([name,engine,options]) {
       await expanded('ch-9',true);
       const conflicts=await page.evaluate(()=>{
         const ch=mindTree.children.flatMap(p=>p.children||[]).find(v=>v.id==='ch-9');
-        for(const v of ch.children)document.querySelector('[data-id="'+v.id+'"] .toggle').click();
+        for(const v of ch.children){
+          if(v.children)document.querySelector('[data-id="'+v.id+'"] .toggle').click();
+          if(v.id.startsWith('topic-')){
+            for(const s of v.children)document.querySelector('[data-id="'+s.id+'"] .toggle').click();
+          }
+        }
         const rects=[...document.querySelectorAll('.node')].map(n=>({
           x:n.offsetLeft,y:n.offsetTop,w:n.offsetWidth,h:n.offsetHeight,id:n.dataset.id
         }));

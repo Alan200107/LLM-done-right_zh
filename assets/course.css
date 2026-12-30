@@ -322,6 +322,7 @@
 .basics.planChapter{max-width:46em;font-size:clamp(17px,1.32vw,19px);line-height:1.95;overflow-wrap:anywhere}
 .basics.planChapter h2{font-size:1.28em;line-height:1.55;margin:1.6em 0 .65em}
 .basics.planChapter p{margin:1em 0}
+.basics .fromMap{scroll-margin-top:calc(var(--top) + 20px);border-inline-start:3px solid var(--green);padding-inline-start:12px}
 .basics.planChapter :is(p,li){color:var(--ink)}
 .basics .planProof li+li{margin-top:1em}
 .basics .planProof li::marker,.baseCheck{color:var(--green);font-weight:650}

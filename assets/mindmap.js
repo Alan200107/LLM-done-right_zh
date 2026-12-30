@@ -8,13 +8,14 @@ const book=[];
   const preview=by('preview'),query=by('query'),results=by('results'),crumbs=by('crumbs');
   const svg='http://www.w3.org/2000/svg';
   const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
-  const clean=s=>s.normalize('NFKC').toLowerCase().replace(/[\s·_-]/g,'');
+  const clean=s=>s.normalize('NFKC').toLowerCase().replace(/[\s·_‐‑–—-]/g,'');
   const name=v=>[v.tag,v.title].filter(Boolean).join(' ');
   const all=new Map();
   function index(row,parent=null,depth=0){
     const v={...row,parent,depth,el:null};
     v.terms=clean(name(v));
-    v.more=clean(v.note||'');
+    v.synonyms=[v.original,...(v.aliases||[])].filter(Boolean).map(clean);
+    v.more=clean(v.note||v.math?.join(' ')||'');
     all.set(v.id,v);
     v.children=(row.children||[]).map(c=>index(c,v,depth+1));
     return v;
@@ -318,19 +319,52 @@ const book=[];
   async function detail(v){
     select(v);
     const cat=by('category'),excerpt=by('excerpt');
-    cat.textContent=[v.parent.title,v.tag].filter(Boolean).join(' · ');
+    cat.textContent=[v.parent.tag||v.parent.title,v.tag].filter(Boolean).join(' · ');
     by('detailTitle').textContent=v.title;
+    by('original').textContent=v.original&&v.original!==v.title&&v.tag!=='主线'?v.original:'';
+    by('keywords').textContent=(v.aliases||[]).filter(t=>!clean(v.title).includes(clean(t))).join(' · ');
+    const related=by('related');
+    related.replaceChildren();
+    by('jumpRelated').hidden=!v.related?.length;
+    if(v.related?.length){
+      by('jumpRelated').textContent='关联 '+v.related.length+' ↓';
+      const heading=v.tag==='主线'?'数学基础与关联章节':v.tag==='先修'?'回顾先修知识':
+        v.id.startsWith('work-')?'回到对应小节':v.id.startsWith('page-')?'相关论文卡':'在导图中继续';
+      related.append(el('span','',heading));
+      for(const id of v.related){
+        const dest=all.get(id);
+        const prefix=id.startsWith('def-')?dest.parent.tag+' · ':'';
+        const a=el('a','',prefix+name(dest)+' →');
+        a.href='#'+id;
+        related.append(a);
+      }
+    }
     const link=by('open');
     link.href=v.href;
     const question=v.id.match(/^q(\d+)-(\d+)$/);
-    link.textContent=(question?'去做题':v.href.startsWith('projects/')?'打开实操':/^e\d+-/.test(v.id)?'查看例解':'打开教材')+' ↗';
+    link.textContent=(question||v.id.startsWith('base-quiz-')?'去做题':v.href.startsWith('projects/')?'打开实操':/^e\d+-/.test(v.id)?'查看例解':'打开教材')+' ↗';
     excerpt.textContent=question?'先独立作答，再打开提示或核对解答。':v.note||'';
+    if(v.note?.includes('```')){
+      excerpt.replaceChildren(...v.note.split('```').map((s,i)=>i%2?
+        el('pre','',s.replace(/^\w*\n/,'').trimEnd()):document.createTextNode(s.trim())));
+    }
     const page=v.id.match(/^page-(\d+)-(\d+)$/);
     const answer=v.parent.id.startsWith('answers-');
     if(answer)excerpt.textContent='这里包含分步解答，建议先完成对应习题。';
     preview.hidden=false;by('detailBody').scrollTop=0;excerpt.scrollLeft=0;
     reveal(v,false);
-    if((!page&&!question)||answer)return;
+    if(v.math){
+      excerpt.textContent=v.math.join('\n\n');
+      try{
+        await Study.script('assets/basics.js',()=>typeof foundationMath!=='undefined');
+        if(active!==v||preview.hidden)return;
+        excerpt.innerHTML=v.math.map(s=>'<p>'+s.split('$').map((t,i)=>
+          i%2?foundationMath[t]||Study.esc(t):Study.esc(t)).join('')+'</p>').join('');
+      }catch{/* An incomplete offline copy can still show the TeX source. */}
+      if(active===v&&!preview.hidden)reveal(v,false);
+      return;
+    }
+    if((!page&&!question)||answer||v.tag==='主线')return;
     const n=+(page||question)[1];
     try{
       const chapter=()=>book.find(c=>c.n===n);
@@ -376,6 +410,11 @@ const book=[];
     if(!preview.hidden){preview.hidden=true;paint()}
   }
   by('dismiss').onclick=()=>{closeDetail();refocus(active)};
+  by('jumpRelated').onclick=()=>{
+    const links=by('related'),body=by('detailBody');
+    body.scrollTop+=links.getBoundingClientRect().top-body.getBoundingClientRect().top;
+    links.querySelector('a')?.focus({preventScroll:true});
+  };
   by('fold').onclick=()=>navigate(root);
   by('zoomIn').onclick=()=>zoomButton(1.2);
   by('zoomOut').onclick=()=>zoomButton(1/1.2);
@@ -391,9 +430,10 @@ const book=[];
     if(!term){hideSearch();return}
     const matches=[];
     for(const v of all.values()){
-      const rank=clean(v.title)===term?0:v.terms.startsWith(term)?1:v.terms.includes(term)?2:
-        v.more.includes(term)?3:4;
-      if(rank<4)matches.push({v,rank});
+      const rank=clean(v.title)===term?0:v.synonyms.includes(term)?1:
+        v.terms.startsWith(term)?2:v.terms.includes(term)?3:
+        v.synonyms.some(t=>t.includes(term))?4:v.more.includes(term)?5:6;
+      if(rank<6)matches.push({v,rank});
     }
     matches.sort((a,b)=>a.rank-b.rank||a.v.depth-b.v.depth);
     results.replaceChildren();
@@ -401,6 +441,8 @@ const book=[];
     if(!matches.length)results.append(el('small','','没有找到匹配项，试试章节名或更短的关键词。'));
     for(const {v} of matches.slice(0,30)){
       const b=el('button','',name(v));
+      const match=[v.original,...(v.aliases||[])].find(t=>t&&clean(t).includes(term));
+      if(match&&!v.terms.includes(term))b.append(el('small','',match));
       b.append(el('small','',path(v.parent).slice(1).map(name).join(' › ')||'全书'));
       b.onclick=()=>{
         query.value='';query.blur();hideSearch();

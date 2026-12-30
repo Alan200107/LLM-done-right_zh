@@ -51,6 +51,7 @@ main{min-height:0;flex:1;position:relative;overflow:hidden}
 .d2{--fill:var(--sea);--ink:#a6dfcf;--edge:#79c5b0}
 .d3{--fill:var(--gold);--ink:#eac89d;--edge:#e6b779}
 .d4{--fill:var(--plum);--ink:#e1b7e2;--edge:#cd97da}
+.d5{--fill:var(--sky);--ink:#bed9f2;--edge:#8fb6dd}
 :root[data-palette=day] .node{--ink:color-mix(in srgb,var(--edge) 48%,#142536)}
 .tile{display:flex;align-items:stretch;max-width:100%;min-width:0;background:var(--fill);border-radius:8px;box-shadow:0 1px 2px #0001}
 .tile:hover,.tile:focus-within{box-shadow:0 0 0 1.5px var(--ink)}
@@ -81,6 +82,7 @@ main{min-height:0;flex:1;position:relative;overflow:hidden}
 #tip span+span{border-left:1px solid var(--line)}
 #preview{position:absolute;display:flex;flex-direction:column;right:18px;top:58px;max-height:calc(100% - 140px);width:min(362px,42%);padding:12px 18px 16px;background:var(--layer);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow-wrap:anywhere}
 #category{flex:1;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#jumpRelated{color:var(--glow);font-size:13px;padding-inline:5px;background:var(--over)}
 #detailBody{overflow:auto;overscroll-behavior:contain}
 .drawerTop{display:flex;flex:none;align-items:center;gap:8px;color:var(--glow);font-size:13px}
 #dismiss{margin-right:-8px}
@@ -90,6 +92,13 @@ h2{font-size:18px;line-height:1.5;margin:6px 0 0}
 #excerpt p{margin:0;white-space:normal}
 #excerpt p+p{margin-top:.65em}
 #excerpt math{font-size:1.1em}
+#original:not(:empty){margin-top:8px;color:var(--glow);font-size:14px}
+#keywords:not(:empty),#related:not(:empty){margin-top:14px;border-top:1px solid var(--line);padding-top:10px;color:var(--muted);font-size:13px}
+#related a{display:block;line-height:1.5;padding:9px 6px;color:var(--glow);border-radius:6px;font-size:14px}
+#related a:hover{background:var(--over)}
+#related a:focus-visible{outline-offset:-2px}
+#excerpt pre{background:var(--bg);white-space:pre;overflow:auto;padding:10px;font-size:13px;line-height:1.5}
+#detailBody{scrollbar-width:thin}
 #open{flex:none;background:var(--glow);color:var(--bar);border-radius:9px;font-size:14px;font-weight:580;padding:9px 12px}
 @media(max-width:860px){
  header{gap:4px;padding-inline:10px}
