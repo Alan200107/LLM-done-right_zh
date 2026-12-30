@@ -106,6 +106,8 @@
 
 算法训练与数学阅读共用备份，保留原页码和书签。合并时，同一训练项保留最近修改的一份，含其草稿、自评、收藏和验收状态。导出的 JSON 与实战报告可能含个人作答，请妥善保管。
 
+同时在两个标签页编辑同一道题的同一栏时，遇到版本冲突会暂停这一栏的自动保存。可先查看另一页的文本，按需复制或合并，再选「保留本页」或「载入另一页」。离开前请先处理提示。算法题的自评计划在[我的复习](https://alan200107.github.io/LLM-done-right_zh/#drills)，教材卡片的复习日期和书签在[我的阅读](https://alan200107.github.io/LLM-done-right_zh/#mine)。
+
 ## 运行与维护
 
 精编正文在 `compact-book.json`，章号与原书一致。可通过 [第 5 章第 3 节](https://alan200107.github.io/LLM-done-right_zh/#unit-5-read-3) 和 [第 5 章核心推导](https://alan200107.github.io/LLM-done-right_zh/#unit-5-proof) 这样的地址直接定位。修改章节后请运行构建和测试。`scripts/compact-check.test.mjs` 逐章复算精编实战中的代表性数字。

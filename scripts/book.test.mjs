@@ -329,6 +329,41 @@ test('26 diagrams render endpoints and defaults, including softmax overflow',()=
     }
   }
 });
+test('every slider step has valid coordinates and preserves the mathematical constraints',()=>{
+  const {run}=context();
+  for(let n=3;n<=28;n++){
+    const [,,,,lo,hi,step,,,,calc]=run('labs['+n+']');
+    const {frame}=run('chartFor('+n+')');
+    for(let i=0;i<=Math.round((hi-lo)/step);i++){
+      const x=+(lo+step*i).toFixed(6),rows=calc(x),{px,points,label}=frame(x,rows);
+      const where='chapter '+n+' at '+x;
+      assert(px>=54&&px<=322,where);
+      assert.doesNotMatch(label,/undefined|NaN|Infinity/,where);
+      for(const {py} of points)assert((n===27&&py===null)||(py!==null&&py>=18&&py<=148),where);
+      const values=rows.map(r=>r[1]);
+      // In chapter 27 only the deliberately naive expression may overflow.
+      assert(values.every((v,j)=>Number.isFinite(v)||(n===27&&j===2&&x>=710)),where);
+      const [a,b,c]=values;
+      const same=(u,v)=>assert(Math.abs(u-v)<1e-10,where);
+      if(n===3)same(a+b,c);
+      if(n===5)same(2*a+b,1);
+      if(n===6){same(a,c);same(b,c)}
+      if(n===7){same(a,0);assert(b>=0&&b<c)}
+      if(n===9)same(b**4,c);
+      if(n===15){same(a+b,1);same(.75*a+.25*b,c)}
+      if(n===17)same(a-b,c);
+      if(n===20)same(b-a,c);
+      if(n===21)same(a-b,c);
+      if(n===22)same(a+b+c,1);
+      if(n===23)assert(c>=Math.max(a,b));
+      if(n===24){same(a+b,.5);same(2*b,c)}
+      if(n===25)same(a+c,1);
+      if(n===26)same(a-b,c);
+      if(n===27){same(b,44/7);if(x<=700)same(b,c)}
+      if(n===28)same(b-2*x*.49*a+a*a,c);
+    }
+  }
+});
 test('independent Python checks agree with each displayed default',()=>{
   const {run}=context();
   const lines=execFileSync('python3',['scripts/check.py'],{encoding:'utf8'}).trim().split('\n');

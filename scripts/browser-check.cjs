@@ -356,6 +356,11 @@ async function test([label,engine,options],desktopBackup){
     await click('#backToMap');
     await page.waitForFunction(()=>document.activeElement?.id==='step-read-3');
     assert.equal(await get('#plan-note').inputValue(),'先写清可见集合。');
+    // A case has the same return point as the full lesson beside it.
+    await click('#step-read-3 details summary');
+    await click('#step-read-3 details a.planTask');
+    await click('#rvHead a[data-map]');
+    await page.waitForFunction(()=>location.hash==='#unit-5-read-3'&&document.activeElement?.id==='step-read-3');
     await click('#step-math a.planTask');
     await get('.questionBody').waitFor();
     await page.goBack();
@@ -408,6 +413,56 @@ async function test([label,engine,options],desktopBackup){
     await second.goto(new URL('learn/index.zh.html#work-5-7',base).href);
     await second.locator('.sheet #grading summary').waitFor();
     assert.match(await second.locator('#grading').innerText(),/最近 2 次/);
+    // Same-field edits must never silently replace newer work, even if
+    // another tab also changes a different field or the user keeps typing.
+    const task=new URL('index.html#work-6-7',base).href;
+    await second.goto(task);
+    const draft='textarea[data-field=draft]',peer=await other.newPage();
+    await peer.goto(task);
+    await second.bringToFront();
+    await second.locator(draft).fill('第一版');
+    const editInPeer=async text=>{
+      await peer.locator(draft).evaluate((el,s)=>{
+        el.value=s;el.dispatchEvent(new Event('input',{bubbles:true}));
+      },text);
+      await second.locator('textarea[data-conflict]').waitFor();
+    };
+    await peer.waitForFunction(sel=>document.querySelector(sel)?.value==='第一版',draft);
+    await editInPeer('另一版 <b>备忘</b>');
+    await second.locator(draft).fill('尚未确认');
+    const conflict=second.locator('.sheet .planConflict');
+    await conflict.locator('summary').click();
+    assert.equal(await conflict.locator('p').innerText(),'另一版 <b>备忘</b>');
+    assert.equal(await peer.locator(draft).inputValue(),'另一版 <b>备忘</b>');
+    await conflict.locator('button').first().click();
+    assert.equal(await second.locator(draft).inputValue(),'另一版 <b>备忘</b>');
+    await second.locator(draft).focus();
+    await editInPeer('新改动');
+    await second.locator(draft).fill('已合并两份');
+    await conflict.locator('button').last().click();
+    await second.reload();
+    assert.equal(await second.locator(draft).inputValue(),'已合并两份');
+    await peer.close();
+    // Yesterday's open solution cannot complete today's review.
+    await other.close();
+    const overnight=await context(),card=await overnight.newPage();
+    await card.clock.setFixedTime(new Date(day));
+    await card.goto(new URL('read.html#review-q23-5',base).href);
+    await card.locator('#review .rvshow').click();
+    await card.locator('#review [data-days="1"]').click();
+    assert(await card.locator('#rvSol').isVisible());
+    await card.clock.setFixedTime(new Date(day+240000));
+    await card.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    assert(await card.locator('#rvSol').isHidden());
+    const done=card.locator('#rvDock [data-rc=done]');
+    assert.match(await done.innerText(),/查看答案/);
+    await done.click();
+    assert(await card.locator('#rvSol').isVisible());
+    assert.match(await done.innerText(),/完成复习/);
+    assert(await card.evaluate(()=>Study.due(revState(),'q23-5')));
+    await done.click();
+    await card.waitForFunction(()=>revState().plans['q23-5']?.at===0);
+    await overnight.close();
     assert.deepEqual(errors,[]);
     console.log(label,'通过精编全书、诊断、导航、分级提示、解析、草稿、复习、报告和备份还原');
     return backup;

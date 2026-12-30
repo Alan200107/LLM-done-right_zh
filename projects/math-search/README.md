@@ -44,7 +44,7 @@ python3 projects/math-search/search.py --split dev --mode rerank --submission "$
 
 ### 同题比较
 
-[查看逐章回放](https://alan200107.github.io/LLM-done-right_zh/projects/index.html#paired) · [20 分钟独立手算](https://alan200107.github.io/LLM-done-right_zh/projects/fast.html#pairs)
+[查看逐章回放](https://alan200107.github.io/LLM-done-right_zh/projects/index.html#paired) · [20 分钟独立手算](https://alan200107.github.io/LLM-done-right_zh/projects/fast.html#pairExercise)
 
 “对”只指来源小节排在首位。逐题配对，先计算新排名的前十倒数分减去 BM25 的前十倒数分，再对所有题求平均。先算差再舍入。
 

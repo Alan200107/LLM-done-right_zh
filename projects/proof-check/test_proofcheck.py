@@ -72,6 +72,14 @@ class VerifierTests(unittest.TestCase):
         result = evaluate(rows, list(predict(weights, rows)))
         self.assertTrue(0 < result["brier"] < 1)
 
+    def test_classifier_rejects_invalid_training_labels(self):
+        sample = [row("a", ["Q & P", "P | Q", "P & Q"])]
+        for label in (-1, 4, "2", 2.5, True, None):
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, "first_error"):
+                fit(sample, [{"id": "a", "first_error": label}], epochs=1)
+        with self.assertRaisesRegex(ValueError, "first_error"):
+            fit(sample, [{"id": "a"}], epochs=1)
+
     def test_bad_scores_must_not_shrink_denominator(self):
         rows = [row("a", ["Q & P"])]
         p = {"id": "a", "score": 0.6, "first_error": 0}

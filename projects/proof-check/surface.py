@@ -33,7 +33,12 @@ def fit(train, labels, epochs=150):
     train, labels = keyed(train), keyed(labels)
     if train.keys() != labels.keys():
         raise ValueError("训练集与标签 ID 不一致")
-    pairs = [(features(r), labels[uid]["first_error"]) for uid, r in train.items()]
+    pairs = []
+    for uid, row in train.items():
+        label = labels[uid].get("first_error")
+        if type(label) is not int or not 0 <= label <= 3:
+            raise ValueError(f"{uid} 的训练标签 first_error 必须是整数 0、1、2 或 3")
+        pairs.append((features(row), label))
     width = len(pairs[0][0])
     weights = [[0.0] * width for _ in range(4)]
     for _ in range(epochs):

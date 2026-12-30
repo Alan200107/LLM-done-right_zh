@@ -23,7 +23,9 @@ class Checks(unittest.TestCase):
 
     def test_2_shift(self):
         tokens = torch.tensor([[4, 0, 2, 5], [4, 3, 1, 5]])
-        x, y = self.solution.shift(tokens.clone())
+        source = tokens.clone()
+        x, y = self.solution.shift(source)
+        torch.testing.assert_close(source, tokens, msg="切分输入和目标时，不能改写原序列")
         torch.testing.assert_close(x, torch.tensor([[4, 0, 2], [4, 3, 1]]))
         torch.testing.assert_close(y, torch.tensor([[0, 2, 5], [3, 1, 5]]))
         x, y = self.solution.shift(tokens[:1, :2])
@@ -46,6 +48,9 @@ class Checks(unittest.TestCase):
             full = model(x)
             self.assertEqual(tuple(full.shape), (2, 6, VOCAB))
             self.assertTrue(torch.isfinite(full).all())
+            # 只测前缀截断抓不住批内样本混淆，例如把第一条的注意力广播给整批。
+            separate = torch.cat([model(row[None, :]) for row in x])
+            torch.testing.assert_close(full, separate, msg="同一行单独预测和整批预测应一致，请检查批维")
             for cut in (1, 3, 5):
                 changed = x.clone()
                 changed[:, cut:] = (x[:, cut:] + 1) % 4

@@ -52,8 +52,47 @@ const Course=(()=>{
     const el=$('training-status');
     if(el)el.textContent=volatile?'未能写入本机。请先复制草稿，离开页面会丢失本轮改动。':s;
   }
+  // A keystroke can precede the storage event. Track what the field loaded,
+  // independently of changes to other fields, stars and review dates.
+  const draftBase=new WeakMap();
+  function conflict(el,other){
+    const label=el.closest('label');
+    let box=label.nextElementSibling;
+    if(!el.dataset.conflict){
+      el.dataset.conflict='true';
+      box=document.createElement('div');
+      box.className='planConflict';box.setAttribute('role','alert');
+      box.innerHTML='另一页也改了这一栏。本页的修改尚未保存，离开前请选择要保留的内容。'+
+        '<details><summary>查看另一页的内容</summary><p class="written"></p></details>'+
+        '<button type="button">载入另一页</button><button type="button">保留本页</button>';
+      label.after(box);
+      box.onclick=e=>{
+        if(e.target.tagName!=='BUTTON')return;
+        if(e.target===box.lastElementChild){
+          if(!saveDraft(el))return;
+        }else{
+          el.value=draftBase.get(el);
+          label.querySelector('.saveHint').textContent='已载入另一页';
+        }
+        delete el.dataset.conflict;box.remove();el.focus();
+        status('已处理这一栏的版本差异。');
+      };
+    }
+    draftBase.set(el,other);
+    box.querySelector('p').textContent=other||'（空白）';
+    label.querySelector('.saveHint').textContent='待选择';
+    status('另一标签页修改了此栏。本页内容尚未保存。');
+  }
+  function saveDraft(el){
+    const k=el.dataset.field;
+    if(save(t=>({[k]:el.value,[k+'At']:Date.now(),cycle:cycle(t)}),false,el)===false)return false;
+    draftBase.set(el,el.value);
+    const hint=el.parentElement?.querySelector('.saveHint');
+    if(hint)hint.textContent=volatile?'保存失败，请先复制':'已保存在本机';
+    return true;
+  }
   // Only change the edited practice fields on a fresh snapshot, never the book cursor.
-  function save(patch={},visit=false){
+  function save(patch={},visit=false,field){
     const id=view;
     if(!current())return;
     const apply=old=>({...old,...(typeof patch==='function'?patch(old||{}):patch),time:Date.now()});
@@ -63,6 +102,13 @@ const Course=(()=>{
       const profile=raw===null?{format:'math-llm-study-2',last:0,at:{},finish:{},seen:{},fav:[],log:[],review:{}}:JSON.parse(raw);
       if(profile?.format!=='math-llm-study-2'||!Array.isArray(profile.fav)||!profile.at)throw Error('profile');
       const next=Study.training(profile.training);
+      if(field){
+        const previous=draftBase.get(field)??field.defaultValue??'';
+        const stored=latest(next.items[id]||{},field.dataset.field)??'';
+        if(stored!==previous&&stored!==field.value){
+          conflict(field,stored);return false;
+        }
+      }
       next.last=id;
       if(!visit)next.items[id]=apply(next.items[id]);
       profile.training=next;
@@ -81,23 +127,21 @@ const Course=(()=>{
     load(raw);
     if(JSON.stringify(before)===JSON.stringify(rec(view)))return;
     const active=document.activeElement;
-    if(reading.contains(active)&&active.matches('textarea[data-field]')){
+    if((reading.contains(active)&&active.matches('textarea[data-field]'))||reading.querySelector('textarea[data-conflict]')){
       // Don't interrupt an IME composition, selection, or the phone's on-screen keyboard.
       const item=rec(view),star=reading.querySelector('.star');
       star.setAttribute('aria-pressed',String(!!item.star));star.textContent=item.star?'★ 已收藏':'☆ 收藏';
       for(const el of reading.querySelectorAll('textarea[data-field]')){
         const field=el.dataset.field;
-        if(el!==active&&latest(before,field)!==latest(item,field)){
-          el.value=latest(item,field)||'';
-          el.previousElementSibling.textContent='已同步另一标签页';
-        }
+        if(latest(before,field)===latest(item,field))continue;
+        const other=latest(item,field)||'';
+        if(el.dataset.conflict||(el===active&&el.value!==other)){conflict(el,other);continue}
+        el.value=other;
+        draftBase.set(el,other);
+        el.previousElementSibling.textContent='已同步另一标签页';
       }
       syncChecks();updateGrade();
       reading.querySelector('.sheet .kicker').textContent=stages[current().k]+(due(view)?'　·　已到期':'');
-      if(latest(before,active.dataset.field)!==latest(item,active.dataset.field)){
-        status('另一标签页修改了此栏。请先复制当前内容，刷新后核对。');
-        active.previousElementSibling.textContent='此栏在另一页有新版本';
-      }
       return;
     }
     draw(false);
@@ -155,7 +199,7 @@ const Course=(()=>{
   function overview(){
     const dueNow=overdue(),next=dueNow[0]||nextStep(),last=map.get(records.last);
     return '<div class="dash"><div>'+heading('大语言模型的数学原理　/　算法岗位训练','今日学习','')+'</div>'+
-      '<div class="tally">'+[['已练习',rows.filter(r=>rank(r.id)).length],['已自评项目',rows.filter(r=>r.k===7&&rank(r.id)).length],['今日到期',dueNow.length]].map(([l,v])=>'<div><b>'+v+'</b><small>'+l+'</small></div>').join('')+'</div></div>'+
+      '<div class="tally">'+[['已自评训练',rows.filter(r=>rank(r.id)).length],['其中企业实战',rows.filter(r=>r.k===7&&rank(r.id)).length],['训练已到期',dueNow.length]].map(([l,v])=>'<div><b>'+v+'</b><small>'+l+'</small></div>').join('')+'</div></div>'+
       Plan.home(recommendation(next))+
       (last&&last!==next?route(last.id,'<small>上次打开 · '+num(last.n)+' '+stages[last.k]+'</small>　'+esc(last.t)+' ↗','lastTask'):'')+
       resume()+
@@ -172,7 +216,7 @@ const Course=(()=>{
     bank:'先独立作答，卡住时逐级看提示，核对解析后再做变式。',
     jobs:'先写预判，再用 Codex 实现。核验结果后可导出报告。案例与指标均为教学模拟。',
     mock:'每章三轮。先口述理由，再核对回答要点。',
-    drills:'自评后按本机日期安排复习。到期重做时会折叠旧答案。'
+    drills:'这里记录算法训练。到期重做会折叠旧答案。教材例解和课后自测的复习计划在'+route('mine','我的阅读')+'。'
   };
   function skills(){
     return stages.slice(1).map((label,i)=>{
@@ -336,7 +380,7 @@ const Course=(()=>{
         (i<2?(i<round?'':control('round'+(i+1),'继续追问 →','primary')):grading())+'</section>').join('');
   }
   function grading(){
-    return '<section class="grade"><h2>自评与复习</h2><p>选择完成程度，安排下次复习。</p><div class="ratings">'+
+    return '<section class="grade"><h2>自评与复习</h2><p>按独立完成程度自评。复习从指定日期的本地零点开始，选「1 天后」就是明天。</p><div class="ratings">'+
       ratings.slice(1).map((t,i)=>control('rate'+(i+1),t+'<small>'+intervals[i+1]+' 天后</small>')).join('')+
       '</div><div id="grading" aria-live="polite"></div></section>';
   }
@@ -406,7 +450,11 @@ const Course=(()=>{
       b.textContent=linear?'恢复自动换行':'按原行显示';
     }else if(act==='star'){
       b.setAttribute('aria-pressed',String(!t.star));b.textContent=t.star?'☆ 收藏':'★ 已收藏';save({star:!t.star});
-    }else if(act==='download')report(r.n);
+    }else if(act==='download'){
+      const unresolved=document.querySelector?.('.sheet textarea[data-conflict]');
+      if(unresolved){unresolved.focus();status('先选择要保留的草稿，再导出报告。');return}
+      report(r.n);
+    }
     else if(act==='copy'){
       const s=promptFor(r);
       try{await navigator.clipboard.writeText(s);b.textContent='已复制任务 ✓'}
@@ -452,9 +500,7 @@ const Course=(()=>{
     shell.oninput=e=>{
       const el=e.target;
       if(el.dataset.field){
-        save(t=>({[el.dataset.field]:el.value,[el.dataset.field+'At']:Date.now(),cycle:cycle(t)}));
-        const hint=el.parentElement?.querySelector('.saveHint');
-        if(hint)hint.textContent=volatile?'保存失败，请先复制':'已保存在本机';
+        if(!el.dataset.conflict)saveDraft(el);
       }else if(el.hasAttribute('data-check')){
         save(t=>{
           const checks=Array.from({length:4},(_,i)=>!!latest(t,'checks')?.[i]);

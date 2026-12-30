@@ -40,7 +40,7 @@
       const count = 2 ** new Set(row.question.match(/[A-Z]/g)).size;
       box.append(el('p', '共有 ' + count + ' 种赋值。每种赋值下，四行公式的真值都相同，因而每个相邻变换都成立。'));
     }
-    box.append(el('p', '字符分类器判断为' + verdict(row.predicted[0]) + '，整链有效分 ' + row.scores[0].toFixed(3) +
+    box.append(el('p', '字符分类器判断为' + verdict(row.predicted[0]) + '，整链有效分 ' + row.scores[0].toFixed(6) +
       '。Qwen3 判断为' + verdict(row.predicted[1]) + '，整链有效分 ' + row.scores[1].toFixed(2) + '。'));
   }
   $('prev').onclick = () => showChain(current - 1);
@@ -136,7 +136,7 @@
   $('lookup').onsubmit = e => { e.preventDefault(); retrieve(); };
   retrieve();
   const link = id => chapter(pilot.search.lookup[id]);
-  const methods = {bm25:'BM25', rerank:'线性重排', submission:'Qwen3', reverse:'倒序输入'};
+  const methods = {bm25:'BM25', rerank:'线性重排', submission:'Qwen3', reverse:'Qwen3 倒序'};
   function displayQuery(i) {
     const row = queries[i];
     $('stem').textContent = row.text;
@@ -156,10 +156,12 @@
   displayQuery(10);
   function showPairs(method) {
     const report = pilot.search.paired[method];
-    const cap = report.coverage_at_20;
-    $('poolBoundary').textContent = '已按题核对 BM25 的 20 个候选。' +
-      '只调顺序，首位命中最多 ' + cap.bm25_hits + '/' + report.queries +
-      '（' + (100 * cap.bm25_top1_ceiling).toFixed(1) + '%）。';
+    // The submitted lists keep all 20 IDs, but Qwen3 only sees the first five.
+    const visible = method === 'rerank' ? 20 : 5;
+    const hits = queries.filter(q => q.ranks.bm25 !== null && q.ranks.bm25 <= visible).length;
+    $('poolBoundary').textContent = '每题保留 BM25 的 20 个候选。' + methods[method] +
+      '可从前 ' + visible + ' 项选出首位，参考节在其中的有 ' + hits + '/' + report.queries +
+      ' 题，所以首位命中率最多为 ' + (100 * hits / report.queries).toFixed(1) + '%。';
     const rows = [['全部', report], ...Object.entries(report.by_chapter)];
     $('pairRows').replaceChildren(...rows.map(([name, stats]) => {
       const tr = el('tr', ''), top = stats.top1, d = stats.mrr10_delta;

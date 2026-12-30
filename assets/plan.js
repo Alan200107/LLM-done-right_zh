@@ -120,7 +120,7 @@ const Plan=(()=>{
     if(kind==='case'){
       const x=raw.cases[i];
       return '<ol>'+x.steps.map(([,k,t])=>'<li><b>'+esc(k)+'</b>　'+esc(t)+'</li>').join('')+'</ol>'+
-        '<p>换种方法　'+esc(x.alt)+'</p><p>适用边界　'+esc(x.lim)+'</p>'+source(n,'read','review-'+x.id,'在复习卡中打开 ↗','planTask');
+        '<p>换种方法　'+esc(x.alt)+'</p><p>适用边界　'+esc(x.lim)+'</p>'+source(n,i<6?'read-'+(i+1):'read','review-'+x.id,'在复习卡中打开 ↗','planTask');
     }
     const p=raw.papers[i];
     return '<p>'+esc(p.answer)+'</p><p>'+esc(p.scope)+'</p><small>'+esc(p.author)+'　·　'+esc(p.loc)+(p.status==='partial'?'　·　部分核对':'')+'</small><br>'+

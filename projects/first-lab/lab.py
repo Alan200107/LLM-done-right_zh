@@ -43,6 +43,12 @@ class PythonChecks(unittest.TestCase):
         lines = [good, "", "not JSON", "[]", "null", "{}", bad.replace("~X", "Y"), bad]
         self.assertEqual(solution.audit(iter(lines)), [0, None, None, None, None, None, None, 2])
         self.assertEqual(solution.audit([]), [])
+        # 样例里的 0 和 2 不能覆盖全部类别，核对真正送入训练的标签及其顺序。
+        train = frozen.rows("train")
+        expected = [frozen.judge(r["question"], r["steps"])["first_error"] for r in train]
+        labels = solution.audit(json.dumps(r) for r in train)
+        self.assertEqual(labels, expected, "批量标签必须与逐条核对的结果一致，且顺序不能变")
+        self.assertTrue(all(type(i) is int for i in labels), "首错编号应为整数，不能用布尔值代替")
 
     def test_3_own_case(self):
         q, s, i, witness = solution.counterexample()

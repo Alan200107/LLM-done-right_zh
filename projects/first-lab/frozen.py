@@ -56,13 +56,13 @@ def run(solution, torch):
         for row, p in zip(dev, prob, strict=True)
     ]
     report = evaluate(dev, predictions)
-    print("开发集审计（按同题四条的原顺序，0 表示全对，编号从 1 起）")
+    print("开发集审计（按同题四条的原顺序。标签 0 表示全对，1–3 表示首错步骤，选项编号为 1–4）")
     for start in range(0, len(dev), 4):
         group = predictions[start:start+4]
         target = [judge(row["question"], row["steps"])["first_error"]
                   for row in dev[start:start+4]]
         best = max(range(4), key=lambda j: group[j]["score"])
-        scores = [round(p["score"], 5) for p in group]
+        scores = "[" + ", ".join(format(p["score"], ".9g") for p in group) + "]"
         print(f"题 {1 + start // 4}　标签 {target}　有效分 {scores}　选 {best + 1}")
     print(f"开发集首错或全对判准率 {report['first_error_accuracy']:.1%}（24 条）")
     print("同一开发集 6 题，每题 4 条。并列取靠前一条。")

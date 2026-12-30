@@ -421,6 +421,13 @@ const Study=(()=>{
     if(kind==='q'&&!e.repeat&&e.key.toLowerCase()==='a')return 'solution';
     return '';
   }
+  // Calendar days can be longer or shorter than 24 hours. Returning from
+  // sleep is handled independently by pageshow, focus and visibilitychange.
+  function atMidnight(refresh){
+    const now=new Date(),next=new Date(now);
+    next.setHours(24,0,0,0);
+    globalThis.setTimeout?.(()=>{atMidnight(refresh);refresh()},next-now+50);
+  }
   return {main,extra,core,optional,chapterMatch,chapterOptions,following,isWork,basicRoute,planRoute,planLog,trainRoute,training,esc,script,addIndex,loadIndex,indexedSearch,body,terms,results,snippet,highlight,search,editing,shortcut,needs,
-    blockId,assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,bookmarks,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey};
+    blockId,assignIds,locate,merged,rebase,spot,matchesSpot,savedDest,sameBookmark,bookmarks,due,needsAnswer,planLabel,plan,complete,neighbor,reviewKey,atMidnight};
 })();

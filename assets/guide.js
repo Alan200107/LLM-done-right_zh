@@ -308,4 +308,5 @@ addEventListener('pageshow',e=>{if(e.persisted)stale=true;refreshRecords()});
 addEventListener('focus',refreshRecords);
 document.addEventListener('visibilitychange',refreshRecords);
 $('lookup').addEventListener('close',refreshRecords);
+Study.atMidnight(refreshRecords);
 draw(false);

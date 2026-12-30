@@ -1004,6 +1004,25 @@ function refreshReview(){
    rvScroll.querySelector('[data-days="0"]').hidden=!date;
  }
 }
+// A phone may resume the same open card on the day it is due. The answer
+// from yesterday must not count as checking today's attempt.
+let reviewDay=new Date().toDateString();
+function checkReviewDay(){
+ const today=new Date().toDateString();
+ if(reviewDay===today||document.hidden)return;
+ reviewDay=today;
+ if(!rvSession||!by('opening').hidden)return;
+ const r=revState(),v=rvCurrent();
+ if(v.type==='q'&&Study.due(r,v.id)){
+  r.show=false;r.top=rvSavedTop=0;
+  if(!rvTab){rvDraw(0);return}
+ }
+ refreshReview();
+}
+window.addEventListener('pageshow',checkReviewDay);
+window.addEventListener('focus',checkReviewDay);
+document.addEventListener('visibilitychange',checkReviewDay);
+Study.atMidnight(checkReviewDay);
 function rvDraw(top=0){
  let r=revState(),v=rvCurrent();
  if(!rvTab&&!C[v.n].loaded)return withChapter(v.n,()=>rvDraw(top));
@@ -1035,6 +1054,7 @@ function rvDraw(top=0){
  for(const a of rvH.querySelectorAll('[data-map]')){a.href=by('backToMap').href;if(by('backToMap').textContent==='返回')a.innerHTML=rvIcon('prev',18)+'返回导览'}rvURL()
 }
 function rvMove(action){
+ checkReviewDay();
  const v=rvCurrent(),r=revState(),pool=rvPool(),i=pool.indexOf(v);
  if(action==='index'){
   if(!rvTab){saveCardPosition();rvSavedTop=rvScroll.scrollTop;rvTab=true;rvDraw(rvListPos)}
