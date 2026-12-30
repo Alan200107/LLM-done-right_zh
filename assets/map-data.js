@@ -9,6 +9,15 @@ const mindTree=(()=>{
   const project=id=>'projects/index.html#'+id;
   const sequence=(start,end,make)=>Array.from({length:end-start},(_,i)=>make(i+start));
   const intro=text=>text.match(/[^。？！]+[。？！]?/g).slice(0,2).join('');
+  // The parent opens the complete card. Its three leaves link to individual
+  // sections of that card. Full text and MathML are loaded per chapter.
+  function review(n,key){
+    const id=(n?'page-'+n+'-':'def-')+key;
+    return {id,deck:String(n).padStart(2,'0'),cardKey:String(key),
+      children:[['formula','核心公式'],['idea','直观理解'],['demo','应用例子']].map(([part,title])=>({
+        id:part+'-'+id,part,title
+      }))};
+  }
   function basic(id){
     const b=foundations[id-1], names=mapConcepts[0].lessons[id-1];
     const href=guide('chapter-0-'+id);
@@ -17,7 +26,7 @@ const mindTree=(()=>{
       id:'basic-'+id,tag:'0.'+id,title:b.title,note:b.ask,href,
       children:[
         ...names.defs.map((title,j)=>({
-          id:'def-'+id+'-'+(j+1),tag:'概念',title,href:focus('def-'+id+'-'+(j+1)),math:[b.defs[j]],
+          ...review(0,id+'-'+(j+1)),tag:'概念',title,href:focus('def-'+id+'-'+(j+1)),math:[b.defs[j]],
           related:['base-proof-'+id,'base-case-'+id]
         })),
         {id:'base-proof-'+id,tag:'推导',title:names.proof,href:focus('base-proof-'+id),
@@ -57,7 +66,7 @@ const mindTree=(()=>{
       }));
       return {
         id:'sec-'+n+'-'+(i+1),tag,title:map.sections[i],original,note:intro(unit.sections[i]),href:step('read-'+(i+1)),
-        children:[...sequence(start,end,p=>p).filter(here).map(page),...examples,...experiments]
+        children:[...sequence(start,end,p=>p).filter(here).map(p=>({...page(p),...review(n,p)})),...examples,...experiments]
       };
     });
     const topics=map.topics.map((title,i)=>({

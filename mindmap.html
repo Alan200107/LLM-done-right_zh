@@ -7,14 +7,14 @@
   <title>全书思维导图 · 大语言模型的数学原理</title>
   <meta name="description" content="从篇、章、主题和小节逐层展开到数学概念、模型推导、例解与习题。可按原问题或中英文术语搜索，支持离线阅读。">
   <link rel="icon" href="assets/icon.svg">
-  <link rel="stylesheet" href="assets/mindmap.css?v=52c5ad44307b">
+  <link rel="stylesheet" href="assets/mindmap.css?v=93cb8bd84afa">
   <script defer src="assets/catalog.js?v=e01257124ee7"></script>
-  <script defer src="assets/common.js?v=1faeddc04062"></script>
+  <script defer src="assets/common.js?v=a07922a6a534"></script>
   <script defer src="assets/problems.js?v=4023f359872d"></script>
   <script defer src="projects/fast-data.js?v=4d90f10fa9bb"></script>
   <script defer src="assets/map-concepts.js?v=39dd1a80a0b1"></script>
-  <script defer src="assets/map-data.js?v=8565f6413c27"></script>
-  <script defer src="assets/mindmap.js?v=c45cae2ae643"></script>
+  <script defer src="assets/map-data.js?v=12897d4efa10"></script>
+  <script defer src="assets/mindmap.js?v=1c1df8728192"></script>
 </head>
 <body>
   <header>
@@ -55,7 +55,7 @@
       <span class="separator"></span>
       <button class="tool" id="fit" title="显示全部已展开的节点 (0)" aria-label="适应画布"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M3 16v4h4M21 8V4h-4m4 12v4h-4"/><rect x="7" y="8" width="10" height="8" rx="1.5"/></svg></button>
     </div>
-    <div id="tip"><span>拖动画布</span><span>点箭头展开或收起</span><span>↗ 打开教材</span></div>
+    <div id="tip"><span>点知识点看复习卡</span><span>点箭头展开或收起</span><span>↗ 打开教材</span></div>
     <aside id="preview" aria-label="节点详情" hidden>
       <div class="drawerTop">
         <span id="category"></span>
@@ -65,11 +65,18 @@
       </div>
       <div id="detailBody" tabindex="0" role="region" aria-labelledby="detailTitle">
         <h2 id="detailTitle"></h2>
+        <div id="quick" hidden aria-live="polite"></div>
         <div id="original"></div>
+        <button id="peek" aria-controls="excerpt" aria-expanded="false" hidden>查看原文摘录</button>
         <div id="excerpt"></div>
         <div id="keywords"></div>
         <nav id="related" aria-label="导图中的关联知识"></nav>
       </div>
+      <nav id="cardPager" hidden aria-label="本章复习卡">
+        <button class="tool" id="prevCard">← 上一张</button>
+        <span id="cardIndex"></span>
+        <button class="tool" id="nextCard">下一张 →</button>
+      </nav>
     </aside>
     <div class="sr" aria-live="polite" id="status"></div>
   </main>

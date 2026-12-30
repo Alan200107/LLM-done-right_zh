@@ -4,6 +4,7 @@ import {strict as assert} from 'node:assert';
 import {fileURLToPath} from 'node:url';
 import {Script} from 'node:vm';
 import {createHash} from 'node:crypto';
+import {compileCards} from './scripts/map-cards.mjs';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 const read=f=>readFileSync(f,'utf8');
 const check=process.argv.includes('--check');
@@ -229,9 +230,9 @@ shards.forEach((data,i)=>out.set('assets/search/'+(i+1)+'.js','Study.addIndex('+
 // Invalidate the loader and its lazy chapters/indexes together after an update.
 const revision=s=>createHash('sha256').update(s).digest('hex').slice(0,12);
 const lazy=revision(json(chapters)+[...out.values()].join(''));
-const versioned=html=>html.replace(/((?:href|src)=")(assets\/[\w.-]+\.(?:js|css)|projects\/fast-data\.js)(?:\?v=[\da-f]+)?"/g,(_,prefix,file)=>{
+const versioned=(html,version=lazy)=>html.replace(/((?:href|src)=")(assets\/[\w.-]+\.(?:js|css)|projects\/fast-data\.js)(?:\?v=[\da-f]+)?"/g,(_,prefix,file)=>{
   const content=out.get(file)??read(file);
-  return prefix+file+'?v='+revision(content+(file==='assets/common.js'?lazy:''))+'"';
+  return prefix+file+'?v='+revision(content+(file==='assets/common.js'?version:''))+'"';
 });
 // The guide loads the exercises as a classic script so the offline site works too.
 const lessons=chapters.map(({n})=>{
@@ -320,10 +321,18 @@ const mapChapters=chapters.map(c=>{
   return {...data,review,originalTopics:c.sec,path:paths[n-1]};
 });
 out.set('assets/map-concepts.js','const mapConcepts='+json([mapBasics,...mapChapters])+';\n');
+const cardVersions=[];
+for(const [n,chapter] of [mapBasics,...mapChapters].entries()){
+  const keys=n?Object.keys(chapter.pages).filter(k=>!chapter.review.includes(+k)):
+    chapter.lessons.flatMap(b=>b.defs.map((_,i)=>b.id+'-'+(i+1)));
+  const [file,bundle]=compileCards(pad(n),keys,check);
+  out.set(file,bundle);
+  cardVersions.push(revision(bundle));
+}
 out.set('assets/problems.js','const problems='+json(lessons)+';\nconst compactBook='+json(compactBook)+';\n');
 const index=versioned(read('index.html'));
 out.set('index.html',index);
-out.set('mindmap.html',versioned(read('mindmap.html')));
+out.set('mindmap.html',versioned(read('mindmap.html'),lazy+cardVersions.join('')));
 out.set('read.html',versioned(template).replace('<!--PAPERS-->',()=>lite));
 out.set('learn/index.zh.html',index.replaceAll('href="assets/','href="../assets/').replaceAll('src="assets/','src="../assets/').replaceAll('href="read.html','href="../read.html?entry=learn').replaceAll('href="mindmap.html','href="../mindmap.html'));
 for(const [f,s] of out){

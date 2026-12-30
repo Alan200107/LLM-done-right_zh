@@ -159,11 +159,17 @@ async function check([name,engine,options]) {
     // Original questions, English aliases and linked math work offline too.
     await query.fill('从零启动的平均值为什么偏小');
     await click(page.locator('#results button').first());
+    await page.locator('#quick math').first().waitFor();
     assert.match(await page.locator('#detailTitle').innerText(),/Adam.*偏差校正/);
     assert.match(await page.locator('#original').innerText(),/从零启动/);
     await query.fill('scaled dot product attention');
     await click(page.locator('#results button').first());
+    await page.waitForURL(url('mindmap.html#page-5-4'));
     assert.equal(new URL(page.url()).hash,'#page-5-4');
+    await page.locator('#quick math').first().waitFor();
+    assert.match(await page.locator('#quick .demo').innerText(),/73.1/);
+    assert.match(await page.locator('#quick .idea').innerText(),/方差/);
+    assert(await page.locator('#excerpt').isHidden());
     await page.locator('#related a[href="#r05-01"]').waitFor();
     await page.goto(url('mindmap.html#page-5-2'));
     await page.locator('#related a[href="#sec-27-1"]').waitFor();
@@ -171,6 +177,8 @@ async function check([name,engine,options]) {
     await click(page.locator('#jumpRelated'));
     assert(await hit(page.locator('#related a').first()),name+' related section obscured');
     await click(page.locator('#related a[href="#def-10-4"]'));
+    await page.locator('#quick math').first().waitFor();
+    await click(page.locator('#peek'));
     await page.locator('#excerpt math').first().waitFor();
     assert.equal(await page.locator('#open').getAttribute('href'),'index.html?focus=def-10-4#chapter-0-10');
     await click(page.locator('#related a[href="#base-case-10"]'));
@@ -188,13 +196,33 @@ async function check([name,engine,options]) {
     // Local, read-only previews. A numbered question must not include
     // the solution, another question, or the reader's answer controls.
     await page.goto(url('mindmap.html#page-5-3'));
+    await page.locator('#quick math').first().waitFor();
+    await click(page.locator('#peek'));
     await page.locator('#excerpt p').first().waitFor();
     assert.match(await page.locator('#excerpt').innerText(),/垫子/);
     await click(page.locator('#dismiss'));
     await page.locator('#preview').waitFor({state:'hidden'});
+    await click(toggle('page-5-3'));
+    await expanded('page-5-3',true);
+    await click(at('demo-page-5-3').locator('.label'));
+    await page.locator('#quick .demo.chosen').waitFor();
+    assert.match(await page.locator('#quick .demo').innerText(),/垫子/);
+    assert(await page.locator('#prevCard').isDisabled());
+    await click(page.locator('#nextCard'));
+    await page.waitForURL(url('mindmap.html#page-5-4'));
+    await page.locator('#quick math').first().waitFor();
+    assert.match(await page.locator('#quick .demo').innerText(),/73.1/);
+    await click(page.locator('#prevCard'));
+    await page.waitForURL(url('mindmap.html#page-5-3'));
+    await page.locator('#quick .demo').waitFor();
+    await click(page.locator('#dismiss'));
+    await click(at('page-5-3').locator('.label'));
+    await page.locator('#quick .formula math').first().waitFor();
+    assert.equal(ctx.pages().length,1);
     await page.goto(url('mindmap.html#q5-1'));
     await page.locator('#excerpt p').first().waitFor();
     assert(await page.locator('#jumpRelated').isHidden());
+    assert(await page.locator('#quick').isHidden()&&await page.locator('#cardPager').isHidden());
     for(const id of ['open','dismiss','scale','fit'])assert(await hit(page.locator('#'+id)),name+' obscured '+id);
     assert.match(await page.locator('#excerpt').innerText(),/未来信息/);
     assert.doesNotMatch(await page.locator('#excerpt').innerText(),/解答|协方差/);

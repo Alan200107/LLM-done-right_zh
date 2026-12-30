@@ -1,7 +1,7 @@
 'use strict';
-// Only the selected leaf may need a chapter. Use the reader's local scripts
-// for these excerpts, without creating a reading or review record.
-const book=[];
+// Load one review deck at a time. The full chapter is only needed for an
+// excerpt. Neither action creates reading or exercise records.
+const book=[],MapReview=Object.create(null);
 (()=>{
   const by=id=>document.getElementById(id);
   const stage=by('stage'),world=by('world'),nodes=by('nodes'),wires=by('wires');
@@ -10,17 +10,23 @@ const book=[];
   const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
   const clean=s=>s.normalize('NFKC').toLowerCase().replace(/[\s·_‐‑–—-]/g,'');
   const name=v=>[v.tag,v.title].filter(Boolean).join(' ');
-  const all=new Map();
+  const all=new Map(),decks=new Map();
   function index(row,parent=null,depth=0){
     const v={...row,parent,depth,el:null};
     v.terms=clean(name(v));
     v.synonyms=[v.original,...(v.aliases||[])].filter(Boolean).map(clean);
     v.more=clean(v.note||v.math?.join(' ')||'');
     all.set(v.id,v);
+    if(v.deck){
+      if(!decks.has(v.deck))decks.set(v.deck,[]);
+      decks.get(v.deck).push(v);
+    }
     v.children=(row.children||[]).map(c=>index(c,v,depth+1));
     return v;
   }
   const root=index(mindTree);
+  // Grouped math lessons need not appear in numerical order in the tree.
+  for(const cards of decks.values())cards.sort((a,b)=>a.cardKey.localeCompare(b.cardKey,'en',{numeric:true}));
   const path=v=>v?[...path(v.parent),v]:[];
   const expanded=new Set([root.id]);
   const narrow=()=>stage.clientWidth<680;
@@ -69,12 +75,17 @@ const book=[];
     if(v.children.length){
       const toggle=el('button','toggle');
       toggle.append(icon(arrow));
-      for(const button of [toggle,label]){
+      for(const button of v.deck?[toggle]:[toggle,label]){
         button.setAttribute('aria-expanded',String(isOpen(v)));
         hint(button,(isOpen(v)?'收起':'展开')+name(v)+'（'+v.children.length+' 项）');
       }
       element.append(toggle);
+      if(v.deck){
+        element.classList.add('hasCard');
+        hint(label,'查看复习卡 · '+name(v));
+      }
     }else hint(label,'查看详情 · '+name(v));
+    if(v.part)element.classList.add('facet',v.part);
     v.el=element;
     visible.push(v);
     return [element,...branches(v).flatMap(makeNode)];
@@ -304,7 +315,7 @@ const book=[];
   function navigate(v){
     preview.hidden=true;
     expanded.clear();
-    for(const a of path(v))if(a.children.length)expanded.add(a.id);
+    for(const a of path(v))if(a.children.length&&!(a===v&&v.deck))expanded.add(a.id);
     active=v;
     render();
     if(v===root)fit(true);
@@ -312,12 +323,79 @@ const book=[];
       const span=Math.max(...[v,...branches(v)].map(c=>c.x+c.w))-v.x;
       zoom=narrow()?1:clamp((stage.clientWidth-56)/span,.8,1);
       reveal(v,true,true);
-      if(!v.children.length)detail(v);
+      if(!v.children.length||v.deck)detail(v);
     }
     setHash(v);
   }
-  async function detail(v){
-    select(v);
+  const quick=by('quick'),pager=by('cardPager'),peek=by('peek');
+  const currentCard=()=>active.part?active.parent:active;
+  function turnCard(delta){
+    const v=currentCard(),deck=decks.get(v.deck);
+    if(!deck)return;
+    const next=deck[deck.indexOf(v)+delta];
+    if(next)navigate(next);
+  }
+  by('prevCard').onclick=()=>turnCard(-1);
+  by('nextCard').onclick=()=>turnCard(1);
+  function fitEquations(){
+    for(const box of quick.querySelectorAll('.equation')){
+      box.classList.remove('compact');
+      box.removeAttribute('tabindex');
+      box.removeAttribute('aria-label');
+      if(box.scrollWidth>box.clientWidth+1)box.classList.add('compact');
+      if(box.scrollWidth>box.clientWidth+1){
+        box.tabIndex=0;
+        box.setAttribute('aria-label','可横向滚动查看完整公式');
+      }
+    }
+  }
+  async function showCard(v,target){
+    const deck=decks.get(v.deck),index=deck.indexOf(v);
+    by('prevCard').disabled=index===0;
+    by('nextCard').disabled=index===deck.length-1;
+    by('cardIndex').textContent='第 '+Number(v.deck)+' 章 · '+(index+1)+' / '+deck.length;
+    quick.textContent='正在打开复习卡…';
+    try{
+      await Study.script('assets/review/'+v.deck+'.js',()=>!!MapReview[v.deck]);
+      if(active!==target||preview.hidden)return;
+      const [lines,idea,example]=MapReview[v.deck][v.cardKey];
+      const fragment=document.createDocumentFragment();
+      for(const {part,title} of v.children){
+        const section=el('section',part+(part===target.part?' chosen':''));
+        section.append(el('h3','',title));
+        if(part==='formula'){
+          for(const line of lines){
+            const box=el('div','equation');
+            box.innerHTML=line;
+            section.append(box);
+          }
+        }else section.append(el('p','',part==='idea'?idea:example));
+        fragment.append(section);
+      }
+      quick.replaceChildren(fragment);
+      fitEquations();
+      if(target.part){
+        const body=by('detailBody'),section=quick.querySelector('.chosen');
+        const rect=section.getBoundingClientRect(),viewport=body.getBoundingClientRect();
+        if(rect.bottom>viewport.bottom)body.scrollTop+=Math.min(rect.top-viewport.top-6,rect.bottom-viewport.bottom+6);
+      }
+    }catch{
+      if(active!==target||preview.hidden)return;
+      quick.textContent='复习卡暂时无法载入。可以先看下方的原文摘录。';
+      const retry=el('button','tool','重新加载');
+      retry.onclick=()=>showCard(v,target);
+      quick.append(retry);
+    }
+    reveal(target,false);
+  }
+  function detail(target){
+    select(target);
+    const v=currentCard();
+    preview.classList.toggle('reviewing',!!v.deck);
+    quick.hidden=pager.hidden=peek.hidden=!v.deck;
+    quick.replaceChildren();
+    peek.setAttribute('aria-expanded','false');
+    peek.textContent='查看原文摘录';
     const cat=by('category'),excerpt=by('excerpt');
     cat.textContent=[v.parent.tag||v.parent.title,v.tag].filter(Boolean).join(' · ');
     by('detailTitle').textContent=v.title;
@@ -348,20 +426,33 @@ const book=[];
       excerpt.replaceChildren(...v.note.split('```').map((s,i)=>i%2?
         el('pre','',s.replace(/^\w*\n/,'').trimEnd()):document.createTextNode(s.trim())));
     }
-    const page=v.id.match(/^page-(\d+)-(\d+)$/);
+    excerpt.hidden=!!v.deck;
+    preview.hidden=false;by('detailBody').scrollTop=0;excerpt.scrollLeft=0;
+    if(v.deck){
+      peek.onclick=()=>{
+        excerpt.hidden=!excerpt.hidden;
+        peek.setAttribute('aria-expanded',String(!excerpt.hidden));
+        peek.textContent=excerpt.hidden?'查看原文摘录':'收起原文摘录';
+        if(!excerpt.hidden&&!excerpt.childNodes.length)loadExcerpt(v,target);
+      };
+      showCard(v,target);
+    }else loadExcerpt(v,target);
+    reveal(target,false);
+  }
+  async function loadExcerpt(v,target){
+    const excerpt=by('excerpt');
+    const page=v.id.match(/^page-(\d+)-(\d+)$/),question=v.id.match(/^q(\d+)-(\d+)$/);
     const answer=v.parent.id.startsWith('answers-');
     if(answer)excerpt.textContent='这里包含分步解答，建议先完成对应习题。';
-    preview.hidden=false;by('detailBody').scrollTop=0;excerpt.scrollLeft=0;
-    reveal(v,false);
     if(v.math){
       excerpt.textContent=v.math.join('\n\n');
       try{
         await Study.script('assets/basics.js',()=>typeof foundationMath!=='undefined');
-        if(active!==v||preview.hidden)return;
+        if(active!==target||preview.hidden)return;
         excerpt.innerHTML=v.math.map(s=>'<p>'+s.split('$').map((t,i)=>
           i%2?foundationMath[t]||Study.esc(t):Study.esc(t)).join('')+'</p>').join('');
       }catch{/* An incomplete offline copy can still show the TeX source. */}
-      if(active===v&&!preview.hidden)reveal(v,false);
+      if(active===target&&!preview.hidden)reveal(target,false);
       return;
     }
     if((!page&&!question)||answer||v.tag==='主线')return;
@@ -369,7 +460,7 @@ const book=[];
     try{
       const chapter=()=>book.find(c=>c.n===n);
       await Study.script('chapters/'+String(n).padStart(2,'0')+'.js',chapter);
-      if(active!==v||preview.hidden)return;
+      if(active!==target||preview.hidden)return;
       const t=document.createElement('template');
       const p=question?chapter().q+Math.floor(+question[2]/4):+page[2];
       t.innerHTML=chapter().ps[p-1][4];
@@ -385,24 +476,24 @@ const book=[];
           if(block.textContent.trim())parts.push(block);
         }
         if(parts.length)excerpt.replaceChildren(...parts);
-        reveal(v,false);
+        reveal(target,false);
         return;
       }
       const paragraph=t.content.querySelector('p');
       if(paragraph){
         paragraph.querySelectorAll('a').forEach(a=>a.replaceWith(...a.childNodes));
         excerpt.replaceChildren(paragraph);
-        reveal(v,false);
+        reveal(target,false);
       }
     }catch{
-      if(active===v)excerpt.textContent='暂时无法显示摘录，请直接打开教材。';
+      if(active===target)excerpt.textContent='暂时无法显示摘录，请直接打开教材。';
     }
   }
   nodes.addEventListener('click',e=>{
     const b=e.target.closest('button');
     if(!b)return;
     const v=all.get(b.closest('.node').dataset.id);
-    if(v.children.length)toggle(v,b.classList.contains('toggle')?'.toggle':'.label');
+    if(v.children.length&&(!v.deck||b.classList.contains('toggle')))toggle(v,b.classList.contains('toggle')?'.toggle':'.label');
     else if(active===v&&!preview.hidden)closeDetail();
     else detail(v);
   });
@@ -430,6 +521,7 @@ const book=[];
     if(!term){hideSearch();return}
     const matches=[];
     for(const v of all.values()){
+      if(v.part)continue;
       const rank=clean(v.title)===term?0:v.synonyms.includes(term)?1:
         v.terms.startsWith(term)?2:v.terms.includes(term)?3:
         v.synonyms.some(t=>t.includes(term))?4:v.more.includes(term)?5:6;
@@ -513,13 +605,14 @@ const book=[];
   // Capture after the drag threshold so ordinary taps still reach the
   // buttons and reader links. Two touch points pan and zoom together.
   const fingers=new Map();
-  let dragged=false;
+  let dragged=false,mousePointer=null;
   function geometry(){
     const [a,b=a]=fingers.values();
     return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
   }
   stage.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
+    if(e.pointerType==='mouse')mousePointer=e.pointerId;
     if(!fingers.size)dragged=false;
     fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(fingers.size>1)dragged=true;
@@ -539,11 +632,19 @@ const book=[];
     else paint();
   });
   function release(e){
+    if(mousePointer===e.pointerId)mousePointer=null;
+    if(stage.hasPointerCapture(e.pointerId))stage.releasePointerCapture(e.pointerId);
     fingers.delete(e.pointerId);
     if(!fingers.size)stage.classList.remove('dragging');
   }
   window.addEventListener('pointerup',release);
   window.addEventListener('pointercancel',release);
+  // A drag interrupted by a touch or lost window focus can lack pointerup
+  // in WebKit. Do not let mouse capture steal the next tap on the drawer.
+  const endMouse=()=>{if(mousePointer!==null)release({pointerId:mousePointer})};
+  window.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')endMouse()},true);
+  window.addEventListener('mouseup',endMouse);
+  window.addEventListener('blur',endMouse);
   stage.addEventListener('click',e=>{
     if(dragged&&e.detail){e.preventDefault();e.stopPropagation();return}
     if(!e.target.closest('.node'))closeDetail();
@@ -597,6 +698,7 @@ const book=[];
     cancelAnimationFrame(frame);
     frame=requestAnimationFrame(()=>{
       position();breadcrumb();
+      if(!preview.hidden&&!quick.hidden)fitEquations();
       if(active===root)fit(true);
       else{zoom=1;reveal(active,true,true)}
     });

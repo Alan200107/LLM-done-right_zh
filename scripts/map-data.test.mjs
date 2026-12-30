@@ -27,12 +27,12 @@ test('unique IDs and local destinations, including project and fast route anchor
   assert.equal(nodes.length,byId.size);
   const slots=Object.values(fastUnits).flat();
   const fast=read('projects/fast.html'),projects=read('projects/index.html');
-  for(const {id,title,children,href,note,related=[]} of nodes){
+  for(const {id,title,children,href,note,related=[],part,deck} of nodes){
     assert.match(id,/^[a-z][a-z0-9-]*$/);
     assert.ok(title.trim()&&(!note||typeof note==='string'),id);
-    assert.ok(children?.length||href,id);
+    assert.ok(children?.length||href||part,id);
     assert.equal(related.length,new Set(related).size,id);
-    for(const k of related)assert.ok(byId.has(k)&&k!==id&&!children?.length,id+' → '+k);
+    for(const k of related)assert.ok(byId.has(k)&&k!==id&&(!children?.length||deck),id+' → '+k);
     if(!href)continue;
     assert.match(href,/^(?:(?:index|read|projects\/(?:index|fast))\.html#|read\.html\?jump=map#review-|index\.html\?focus=[\w-]+#chapter-0-)[\w-]+$/,id);
     const [file,key]=href.split('#');
@@ -154,5 +154,53 @@ test('reader inventory, example placement and separate problem and solution path
 test('practice links address the unit being tested',()=>{
   for(const [n,j,s] of [[11,6,2],[13,6,1],[15,4,6],[17,5,4],[23,2,6]]){
     assert.equal(byId.get('work-'+n+'-'+j).related[0],'sec-'+n+'-'+s);
+  }
+});
+
+test('861 self-contained reviews, each with three local links and one independent example',()=>{
+  const library={MapReview:{}};
+  const cards=nodes.filter(v=>v.deck);
+  assert.equal(cards.length,861);
+  assert.equal(nodes.filter(v=>v.part).length,cards.length*3);
+  const examples=new Set();
+  for(let n=0;n<=28;n++){
+    const key=String(n).padStart(2,'0');
+    const file='assets/review/'+key+'.js';
+    runInContext(read(file),createContext(library),{filename:file});
+    const data=library.MapReview[key],deck=cards.filter(v=>v.deck===key);
+    assert.equal(Object.keys(data).length,deck.length,key);
+    for(const v of deck){
+      assert.equal(v.id,(n===0?'def-':'page-'+n+'-')+v.cardKey);
+      if(n!==0){
+        assert(+v.cardKey>=3&&+v.cardKey<catalog[n-1].paper);
+        assert(!concepts[n].review.includes(+v.cardKey));
+      }
+      assert.deepEqual(children(v.id),['formula','idea','demo'].map(p=>p+'-'+v.id));
+      const [eq,idea,demo]=data[v.cardKey];
+      assert(eq.length>0&&eq.every(t=>t.startsWith('<math ')&&t.includes('<annotation ')&&t.endsWith('</math>')),v.id);
+      for(const s of [idea,demo])assert.match(s,/[\u3400-\u9fff]/,v.id);
+      assert(!examples.has(demo),v.id);
+      examples.add(demo);
+    }
+  }
+  assert.equal(cards.filter(v=>v.deck==='00').length,113);
+  assert.equal(nodes.filter(v=>v.part&&(v.href||v.children||v.note)).length,0);
+  for(const n of [1,2])for(const p of concepts[n].review)assert.equal(byId.get('page-'+n+'-'+p).deck,undefined);
+});
+
+test('recalculate selected attention, evaluation, memory and quantization examples',()=>{
+  const demo=(chapter,key)=>read('map/cards/'+chapter+'.txt').split('\n')
+    .find(row=>row.startsWith(key+'|')).split('|')[3].replaceAll(' ','');
+  const p=s=>100/(1+Math.exp(-s));
+  assert(demo('05',4).includes(p(8/Math.sqrt(64)).toFixed(1)+'%'));
+  assert(demo('05',4).includes(p(8).toFixed(2)+'%'));
+  assert(demo('09',12).includes(((1-.99)*2**2).toFixed(2)));
+  assert(demo('25',3).includes((1-3*2/(5*4))*100+'%'));
+  assert(demo('25',12).includes((100*Math.sqrt((10-100*.02**2)/(100*99))).toFixed(2)));
+  assert(demo('26',3).includes(String((2*4+6*2)/8)));
+  assert(demo('27',18).includes(2*32*1024*8*128*2/2**20+'MiB'));
+  for(const [i,j] of [[0,1],[1,0]]){
+    const x=i-.49,y=j-.45;
+    assert(demo('28',23).includes((x*x+1.8*x*y+y*y).toFixed(4)));
   }
 });
